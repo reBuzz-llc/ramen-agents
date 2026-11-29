@@ -21,8 +21,6 @@ import { providerIssue } from "./health";
 import { describe, readBoard as readProposals } from "./ceo-proposals";
 
 // retired: the owner retired it (RETIRED.md in its folder, no launch agents): drawn on its own mat, "Bring back".
-/** `reason`: the first line of the STOP file, when a script wrote one (restart-bot.sh for a migration, e.g. "migration:
- *  tasks move, maintainer, back in ~20 min"); the owner's own Stop writes an empty file. */
 // by: whose STOP it is, at: the
 // STOP file's time (HH:MM), reason: its first line without the "Owner: "
 export type Stopped = { slug: string; name: string; since: string; retired?: boolean; reason?: string; by?: "owner" | "script"; at?: string };

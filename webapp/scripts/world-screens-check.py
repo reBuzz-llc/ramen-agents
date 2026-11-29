@@ -1,12 +1,3 @@
-"""The world's HTML screens in a real browser: at 1280, 1024 and 390 px wide, every member has a
-screen box, no screen text is under 13 px, the page never scrolls sideways, and a click on a box opens the member's
-dialogue. The full form shows the header line over an activity feed that scrolls inside the box
-(the box keeps its height), and no screen carries the guards any more (no "% refused", no "ok · 30m"). Against a
-running dashboard:
-
-    PLAYWRIGHT_SKIP_BROWSER_GC=1 npm run test:world-screens            # http://127.0.0.1:3000
-    WORLD_URL=http://localhost:3105 PLAYWRIGHT_SKIP_BROWSER_GC=1 npm run test:world-screens
-"""
 from __future__ import annotations
 
 import os

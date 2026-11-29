@@ -57,14 +57,12 @@ export async function body(req: Request): Promise<Record<string, unknown> | null
   }
 }
 
-/** A write's answer: {<noun>, created, written, refused}, 201 when created; 404 / 409 (with existing_id) / 400 otherwise. */
 export function answer(noun: "lead" | "task" | "package", r: WriteResult) {
   if (r.ok) return NextResponse.json({ [noun]: r.row, created: r.created, written: r.written, refused: r.refused as Refusal[] }, { status: r.created ? 201 : 200 });
   const status = r.code === "not_found" ? 404 : r.code === "duplicate_row" ? 409 : 400;
   return fail(status, r.code, r.message, r.existingId ? { existing_id: r.existingId } : {});
 }
 
-/** A read with its ETag: 304 and no body when the reader already holds it. */
 export function withEtag(req: Request, etag: string, data: Record<string, unknown>) {
   if (req.headers.get("if-none-match") === etag) return new NextResponse(null, { status: 304, headers: { etag } });
   return NextResponse.json(data, { headers: { etag, "cache-control": "no-store" } });

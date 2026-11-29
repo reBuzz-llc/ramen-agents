@@ -1,7 +1,4 @@
 "use client";
-// The public office's page: the dashboard's home, read-only. The world (screens, ticker, Director,
-// Time-lapse, the member dialogue as information), the calm pause line and the Validator's tick line, then the Team tile.
-// No chat, no "Needs a human", no decisions, no CEO proposals, no controls. Built by scripts/world-public-build.mjs.
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { Board } from "@/lib/board-read";

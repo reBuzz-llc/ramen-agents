@@ -105,8 +105,6 @@ const BANDS: Record<DayPhase["phase"], Band> = {
   night: { sky: ["#0b1026", "#0d152e", "#0f1c38", "#122741", "#153349", "#183d52"], moonX: 365, milky: true, snow: "#b3c3e6", snowShade: "#6f7fa6", rock: "#3d4769", rockShade: "#2c3452", ridgeFar: "#25392f", ridgeNear: "#1a2a22", tree: "#17271c", treeLight: "#213a28", wall: "#8f8c96", roof: "#5e3f3a", roofShade: "#472f2c", water: "#14244a", waterDeep: "#0d1a38", ripple: "#3d5384" },
 };
 
-// The range's skyline and the green ridges in front, as (x, y) points in logical px, from the photo (1920 px wide ->
-// 384; its summits ~45 -> 6, the range's foot ~200 -> 44).
 const RANGE: [number, number][] = [
   [0, 26], [18, 22], [34, 14], [46, 10], [54, 12], [60, 13], [70, 16], [78, 15], [86, 14], [96, 17], [104, 19], [120, 21], [132, 19],
   [142, 15], [150, 11], [154, 8], [157, 4], [159, 8], [161, 6], [163, 9], [167, 14], [172, 19], [180, 21], [188, 18], [192, 17], [198, 19], [208, 24],
@@ -796,7 +794,6 @@ export function drawZzz(c: Ctx, x: number, y: number, t: number) {
   }
 }
 
-/** A small round bubble with one sign: "!" (red, blocked), "?" (grey, silent) or "II" (blue, paused by the owner). */
 export function drawSign(c: Ctx, x: number, y: number, sign: "!" | "?" | "II") {
   const bg = sign === "!" ? "#d63b3b" : sign === "II" ? "#3d5a99" : "#8a8a8a";
   r(c, x - 4, y - 9, 9, 9, bg);
@@ -1177,10 +1174,6 @@ export function drawBin(c: Ctx, x: number, y: number, count: number) {
   r(c, x, y + 7, 7, 1, "#374151");
 }
 
-/** A bee carrying a line from the owner or a reply to the owner: about 12 px, side view: an oval yellow body with three black stripes, a dark round head with a white eye,
- *  two light-blue outlined wings over its back flapping between two frames at 8 Hz. It flips with its way and leans at
- *  most 15 degrees (insectPose), never spinning; a soft glow at night; the orange dot when it lands next. `t` null
- *  (reduced motion): wings still. */
 export function drawBee(c: Ctx, p: { x: number; y: number }, o: { face: 1 | -1; tilt: number; next: boolean; night: boolean; t: number | null }) {
   if (o.night) {
     const g = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, 10);

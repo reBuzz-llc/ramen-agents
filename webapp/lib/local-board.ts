@@ -1,17 +1,3 @@
-// The local board: the Leads, Tasks and
-// Packages boards in one SQLite file on this Mac, common-data/local-board.sqlite3 (git-ignored), served by this dashboard
-// with the same paths and answers as the hosted portal's board API (app/v1/...). The agents (the engine's
-// portal_store), the Validator and these pages read and write the same rows, so a later move to the hosted portal is a
-// change of [leads] portal_url, nothing else.
-//
-// The rules are the portal's:
-//   - a cell the team keeps (status, sent by, result ...) is refused to an agent: "human_only";
-//   - a cell a person wrote last is refused to an agent: "person_wins";
-//   - with fill_only, a filled cell is left: "filled";
-//   - domain, city and state are worked out from website and location: a write to one is "derived";
-//   - one lead per business: the same website domain (or, with no website, the same business name) is "duplicate_row".
-// Every applied and refused cell is kept in `history`. Each write takes the board's next revision, so a reader asks for
-// the rows changed since the revision it holds (?since=), and an ETag on the newest revision answers 304 when nothing moved.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -196,7 +182,6 @@ function normalise(f: FieldSpec, v: unknown): { value: unknown } | { error: stri
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** "https://www.Example.com/menu" -> "example.com". */
 export function domainOf(website: unknown): string | null {
   if (!website) return null;
   try {
@@ -207,7 +192,6 @@ export function domainOf(website: unknown): string | null {
     return null;
   }
 }
-/** "Springfield, IL 62701" -> {city: "Springfield", state: "IL"}; the first two comma parts otherwise. */
 export function placeOf(location: unknown): { city: string | null; state: string | null } {
   const parts = String(location ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (!parts.length) return { city: null, state: null };

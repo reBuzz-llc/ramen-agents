@@ -1,5 +1,3 @@
-// Run: npm test. The office world's pure parts on a fixture board (2026-10-30): what each state
-// looks like, the dialogue box, the speech bubble a new action brings, the walks between spots and each member's look.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore TS5097
@@ -163,7 +161,6 @@ test("screen: what the big screen shows for a page, a search, a document and res
   // the counts line (words in full): the last word of the output's label, "refused" spelled out
   assert.equal(screenFor({ ...card(open), output: { label: "lead update", today: 4 }, refusedShare: 0.3 } as never).foot, "4 updates · 30% refused");
   assert.equal(screenFor({ ...card(open), output: { label: "package or task", today: 1 }, refusedShare: 0 } as never).foot, "1 task · 0% refused");
-  // working after a rest (The CEO, 10-31): what it is doing and its plan step, never the rest's own word
   const ceo = screenFor({ ...card({ kind: "other", domain: "", title: "rest" }, "rested"), on: "Weekly OKR · step 2 of 3: score the leads" } as never);
   assert.deepEqual([ceo.word, ceo.lines], ["working", ["thinking…", "Weekly OKR · step 2 of 3: score the leads"]]);
   assert.deepEqual(screenFor(card({ kind: "other", domain: "", title: "update plan" }, "updated its plan") as never).lines, ["updating its plan"]);
@@ -838,7 +835,6 @@ test("busy between steps: only while working, from the last action and the membe
   assert.equal(busyOf({ slug: "lead-gen", anim: "working", actType: "search", t: 7000, still: false, playing: true }), null, "a real action wins");
   // reduced motion: the pose holds, no prop moving
   assert.deepEqual(busyOf({ slug: "lead-gen", anim: "working", actType: "search", t: 7000, still: true, playing: false }), { what: "scan", pose: "stand", prop: null, k: 0, facing: null, dx: 0 });
-  // a little life every 10-20 s, 1.5 s long: stretch, sip or two steps and back
   const lives: number[] = [];
   let inLife = false;
   for (let t = 0; t < 120_000; t += 100) {

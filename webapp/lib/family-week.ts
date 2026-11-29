@@ -1,6 +1,3 @@
-// "This week in the family" on the dashboard's home: the newest entry of
-// common-data/family-weeks.json (scripts/family_week.py writes it on Sundays) with its link to the public post, the same card the portal's Family page
-// shows. weekOf is pure, for the tests; readFamilyWeek reads the file.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 

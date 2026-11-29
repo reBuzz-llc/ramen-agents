@@ -1,8 +1,3 @@
-// The public starter carries nothing of the family's own (a link to one of the family's
-// Notion pages shipped in work-plan-view.tsx): every tracked file of this repository is scanned for a Notion link or page
-// id, a 32-hex id that is not an obvious placeholder, a Supabase project ref, a tailnet name and a timestamp with a local
-// UTC offset. The family's own names are checked from the maintainers' private list (RAMEN_PRIVATE_WORDS), never written here. A placeholder reads as one: "<project-ref>", "<mac>.<tailnet>.ts.net", a run of one
-// character, or an id starting 0123 / 1234 / abcd / dead.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -76,8 +71,6 @@ test("the docs credit no member the starter does not ship", () => {
   assert.deepEqual(found, []);
 });
 
-// The maintainers' own names (a machine, products, repos, members the starter never shipped) stay in their private list.
-// Without that list this one check is skipped and says so; a name itself is never printed.
 const NAMES_HEADER = "# own names the public tests refuse";
 const LIST = process.env.RAMEN_PRIVATE_WORDS ?? "";
 const HAS_LIST = Boolean(LIST) && existsSync(LIST);
@@ -95,7 +88,7 @@ function ownNames(): string[] {
   return names;
 }
 
-test("no tracked file or path holds a private name", { skip: HAS_LIST ? false : "RAMEN_PRIVATE_WORDS is not set: this check needs the maintainers' list" }, () => {
+test("no tracked file or path holds a private name", { skip: HAS_LIST ? false : "RAMEN_PRIVATE_WORDS is not set: this check needs your private word list" }, () => {
   const rx = new RegExp(`(?<![A-Za-z0-9])(?:${ownNames().map((n) => n.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("|")})(?![A-Za-z0-9])`, "i");
   const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
   const found: string[] = [];

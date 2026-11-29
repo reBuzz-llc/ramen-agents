@@ -18,7 +18,7 @@ const DELETED = path.join(KEYS_DIR, "deleted");
 export type ProviderRow = ProviderEntry & {
   group: Group;
   hasKey: boolean;
-  keyOpen: boolean; // the key file can be read by others: chmod 600 it
+  keyOpen: boolean;
   usedBy: string[];
   own: OwnMark | null;
 };
@@ -65,7 +65,6 @@ export async function memberKeys(): Promise<MemberKeys[]> {
         strings: [...cfg.values()].filter((v): v is string => typeof v === "string"),
       });
     } catch {
-      /* a member whose config cannot be read uses nothing we can name */
     }
   }
   return out;
@@ -99,7 +98,6 @@ export async function providerRows(): Promise<{ rows: ProviderRow[]; skipped: st
   return { rows, skipped };
 }
 
-/** Write the key, private (chmod 600), atomically. The key is never returned or logged. */
 export async function saveProviderKey(p: ProviderEntry, key: string): Promise<void> {
   if (needsTermsScript(p.name)) throw new Error(TERMS_FIRST);
   await mkdir(/*turbopackIgnore: true*/ KEYS_DIR, { recursive: true, mode: 0o700 });

@@ -1,7 +1,4 @@
 "use client";
-// Settings -> Providers -> All providers: every provider ramen-agents knows (common-data/providers.json), grouped by how it
-// stands, each with Add key, Test, Delete and the person's own mark. An unusable or set-aside provider shows its reason and
-// date first; its key goes in only after "Add a key anyway". Keys never come back to this page.
 import { useState } from "react";
 import { sendJson } from "@/lib/client";
 import { GROUPS, markLine, needsConfirm, type TestOutcome } from "@/lib/providers-list";

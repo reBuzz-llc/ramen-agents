@@ -11,7 +11,6 @@ test("a Gemini key goes through the script that asks; other keys do not", () => 
   for (const name of ["groq", "zai", "openrouter", "tavily"]) assert.equal(needsTermsScript(name), false);
   assert.match(TERMS_FIRST, /sh scripts\/add-key\.sh gemini/);
   assert.ok(TERMS_FIRST.trim().length > 40, "the refusal always says what to do");
-  // the dashboard reaches it through lib/ext-key-terms.ts (written by the maintainers' sync): it must be this file's
   const ext = new URL("../lib/ext-key-terms.ts", import.meta.url);
   if (existsSync(ext)) assert.match(readFileSync(ext, "utf8"), /export \{ needsTermsScript, TERMS_FIRST \} from "\.\/key-terms";/);
 });

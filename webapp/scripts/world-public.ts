@@ -1,11 +1,3 @@
-// The public office's server: 127.0.0.1:3200, three routes, nothing else.
-//   GET /       the read-only world (dist/world-public/index.html, built by scripts/world-public-build.mjs)
-//   GET /state  the masked state it polls (from the dashboard's /api/world-public, kept at most 15 s)
-//   anything    404
-// Both need a link signed by the team portal (?t=, then the x-world-token header or the cookie it sets): HMAC-SHA256 with the
-// address. One log line per request in common-data/logs/world-public.log (never the token). The owner exposes it with
-// `tailscale funnel --bg 3200` (docs/world-public.md); the dashboard itself stays on 127.0.0.1:3000, unexposed.
-//   node --experimental-strip-types scripts/world-public.ts
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { homedir } from "node:os";

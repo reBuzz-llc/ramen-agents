@@ -210,7 +210,6 @@ function Spark({ hours, hour }: { hours: number[]; hour: number }) {
   );
 }
 
-/** The List view's "In the air": the same planes the world flies, oldest first; the oldest of three lands next. */
 function InTheAir({ messages, at, cards }: { messages: Board["messages"]; at: string; cards: BotCard[] }) {
   const handleOf = (name: string) => cards.find((c) => c.name === name)?.handle || name.split(/[\s-]/)[0];
   const up = inTheAir(messages, Date.parse(at)); // the board's own read time, so server and browser render the same

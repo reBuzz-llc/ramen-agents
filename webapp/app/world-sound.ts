@@ -1,12 +1,3 @@
-// The office's sounds ("like wind blowing";
-// "almost none"): no loop, no drone, no hum. Short, soft one-shots, each under 0.6 s: a click when a message
-// takes off, a chime for a published package or a new CEO proposal, a page-flip when a draft goes to the post box, a
-// pencil tick for a note, a pop for a pinned lead, a low muted thud for a refusal (at most once a minute), a soft rise
-// when a member wakes from a rest, a tiny buzz when a bee lands, and one quiet ambient one-shot every 90-120 s (a bird
-// call or a water lap, never the same twice in a row; lib/sound-plan.ts has the rules). They never stack (one at a
-// time, at least 0.7 s apart; a sound asked for meanwhile is dropped), and the AudioContext is suspended between them,
-// so nothing runs while no event fires. Off by default; the toggle is remembered per browser and starts audio itself,
-// and after a reload with sound on the first click or key anywhere starts it (a browser allows audio only after one).
 import type { Cue } from "@/lib/sound-plan";
 
 const KEY = "world-sound";

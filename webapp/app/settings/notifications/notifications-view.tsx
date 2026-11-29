@@ -64,8 +64,6 @@ export default function NotificationsView() {
   const types = new Map(view.types.map((t) => [t.key, t]));
   // An alert of a type you switched off is muted: kept, but out of the way until you ask for it.
   const muted = view.alerts.filter((a) => !types.get(a.type)?.notify);
-  // The board down blocks every write at once: the newest such alert of the last day stays pinned on top, until the
-  // all-clear ("The board answers again") takes it down.
   const lastBoard = view.alerts.find((a) => a.type === "board");
   const boardDown =
     lastBoard && !lastBoard.title.startsWith("The board answers again") && now > 0 && now - new Date(lastBoard.at).getTime() < 24 * 3600e3 ? lastBoard : undefined;
@@ -197,9 +195,6 @@ export default function NotificationsView() {
   );
 }
 
-/** "<name> answered you at HH:MM" for each agent whose reply in the owner's chat is not read yet; computed
- *  from the agents' last reply times and what this browser has seen, so no alert is written. Opening the agent's Chat
- *  tab on the home page clears it. */
 function ChatReplies() {
   const poll = usePoll<{ replies: Record<string, string | null>; names: Record<string, string> }>("chat/replies", 30000);
   const seen = useChatSeen();

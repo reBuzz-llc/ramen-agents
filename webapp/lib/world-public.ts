@@ -1,10 +1,3 @@
-// The public office: the agents' world, read-only, for the team on the portal's Office page. A small server on 127.0.0.1:3200 (scripts/world-public.ts) answers three routes, reached through the
-// owner's `tailscale funnel`; this file is its rules, pure so the tests and the dashboard share them:
-// - masking: no email addresses, phone numbers or web addresses anywhere; a lead's business reduced to its first word
-//   and the next word's initial ("Pine R."), a lead's contact and a teammate to their first name;
-// - what of the Board leaves the Mac: no decisions, proposals, chat lines or replies;
-// - the signed link: t = base64url("<exp>.<person>") + "." + base64url(HMAC-SHA256(secret, "<exp>.<person>")), exp in
-// - a per-address rate limit.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const TOKEN_MAX_S = 2 * 60 * 60;
@@ -26,7 +19,6 @@ export const DROP_KEYS = new Set(["url", "href", "shot", "link", "domain", "emai
 /** Keys holding times: left as they are (a timestamp is no phone number). */
 const TIME_KEYS = new Set(["ts", "at", "since", "from", "to", "until", "newest", "last_at", "lastAt", "time"]);
 
-/** "Pine Ridge Partners LLC" -> "Pine R."; one word stays as it is. */
 export function shortBusiness(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return words[0] ?? "";
@@ -112,8 +104,6 @@ export function publicState(input: { board: Record<string, unknown>; web: unknow
 /** True when a masked text still holds an address or a long number. */
 export function leaksText(text: string): boolean {
   if (ISO.test(text)) return false;
-  // a date with its time, "2026-11-12T14:22" or a file name's stamp "2026-11-12-142233" (a package's file: it read as a
-  // 14-digit phone and stopped the whole public world), is not a number to hide
   const digits = text.replace(/\d{4}-\d\d-\d\d(?:[T ][\d:.]+|-\d{4,6}\b)/g, "").replace(/[ ()./-]/g, "");
   return /[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(text) || /https?:\/\//i.test(text) || /\bwww\./i.test(text) || /\+?\d{9,}/.test(digits);
 }

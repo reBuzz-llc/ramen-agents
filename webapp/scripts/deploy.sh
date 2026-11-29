@@ -1,15 +1,4 @@
 #!/bin/sh
-# Rebuild and restart the dashboard without taking it down (2026-10-05: a build that failed on a typo left it down,
-# and every rebuild removed the live .next before the new one existed).
-#
-#   1. type-check and lint;
-#   2. build into .next-staging while the live dashboard keeps serving .next;
-#   3. start the staged build on a spare port and check a few pages;
-#   4. swap: .next -> .next-previous, .next-staging -> .next, restart the launch agent;
-#   5. check the live dashboard; if it does not answer, swap back and restart again.
-# Any failure before step 4 leaves the live dashboard exactly as it was.
-#
-#   sh ~/bots/webapp/scripts/deploy.sh        (or: npm run deploy)
 . "$(dirname "$0")/../../scripts/read-only-guard.sh"     # the copy on the main branch is for reading: stop here
 set -eu
 cd "$(dirname "$0")/.."

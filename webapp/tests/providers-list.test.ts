@@ -8,7 +8,7 @@ import {
 
 const base: ProviderEntry = {
   name: "groq", who: "Groq", use: "model", key_file: "groq.key", add_key: "sh scripts/add-key.sh groq", where: "https://console.groq.com/keys",
-  status: "chain", free: true, card: "Free.", added: "2026-11-14", changed: "2026-11-21", mark: "usable", mark_by: "maintainers",
+  status: "chain", free: true, card: "Free.", added: "2026-11-14", changed: "2026-11-21", mark: "usable", mark_by: "team",
   mark_date: "2026-11-06", mark_note: "", test: { kind: "models", url: "https://api.groq.com/openai/v1/models", auth: "bearer" },
 };
 const e = (over: Partial<ProviderEntry>): ProviderEntry => ({ ...base, ...over });
@@ -26,8 +26,8 @@ test("each provider lands in one group: removed, unusable and set aside before c
 test("the mark line says who judged it and when; a set-aside row never names a judge", () => {
   assert.equal(markLine(e({ mark: "unusable", mark_by: "owner", mark_date: "2026-11-18", mark_note: "Pay-as-you-go from the first call." })),
     "Unusable (owner, 2026-11-18): Pay-as-you-go from the first call.");
-  assert.equal(markLine(e({ mark: "rejected", mark_by: "maintainers", mark_date: "2026-11-06", mark_note: "Asked for a card." })),
-    "Set aside by the maintainers (2026-11-06): Asked for a card.");
+  assert.equal(markLine(e({ mark: "rejected", mark_by: "team", mark_date: "2026-11-06", mark_note: "Asked for a card." })),
+    "Set aside on paper (2026-11-06): Asked for a card.");
   assert.equal(markLine(e({ mark: null })), "Listed, not judged yet.");
 });
 

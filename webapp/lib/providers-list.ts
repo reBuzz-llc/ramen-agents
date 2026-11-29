@@ -1,12 +1,3 @@
-// Every provider ramen-agents knows, as common-data/providers.json lists it: the one list the Providers page, add-key.sh
-// and setup-check.py read. Pure (no file or network access), so Node's own test runner can load it.
-//
-// A provider's "mark" says how it was judged, and by whom:
-//   usable    worth a key (by the owner or the maintainers);
-//   unusable  tested by the owner and found wanting (needs a card, not free, not an API), with the reason and the date;
-//   rejected  set aside by the maintainers on paper, without the owner's test, with the reason and the date;
-//   null      listed, not judged yet: what its own page says, and when it was read.
-// A marked provider can still take a key, but only behind its note; nothing marked is ever suggested.
 
 export type Mark = "usable" | "unusable" | "rejected" | null;
 export type Use = "model" | "email-check" | "search" | "tool" | "board";
@@ -25,7 +16,7 @@ export type ProviderEntry = {
   added: string;
   changed: string;
   mark: Mark;
-  mark_by: "owner" | "maintainers" | "";
+  mark_by: "owner" | "team" | "";
   mark_date: string;
   mark_note: string;
   test: TestSpec;
@@ -42,7 +33,7 @@ export const GROUPS: { key: Group; title: string; line: string }[] = [
   { key: "paid", title: "Only if you pay", line: "Not free. Add one only if you choose to pay; setup never asks for it." },
   { key: "listed", title: "Listed, not judged yet", line: "What each provider's own page says, and when we read it. Nobody has tested these yet." },
   { key: "unusable", title: "Unusable", line: "Tested by the owner and found wanting. The reason and the date are on each row." },
-  { key: "set-aside", title: "Set aside by the maintainers", line: "Judged on paper, not tested: the reason and the date are on each row." },
+  { key: "set-aside", title: "Set aside on paper", line: "Judged on paper, not tested: the reason and the date are on each row." },
   { key: "removed", title: "No longer used", line: "Kept here so an old key file makes sense." },
 ];
 
@@ -55,11 +46,10 @@ export function groupOf(p: ProviderEntry): Group {
   return p.free ? "free" : "paid";
 }
 
-/** What the mark says, in one line: "Unusable: Pay-as-you-go from the first call." */
 export function markLine(p: ProviderEntry): string {
   if (p.mark === null) return "Listed, not judged yet.";
-  const who = p.mark === "rejected" ? "Set aside by the maintainers" : p.mark === "unusable" ? "Unusable" : "Usable";
-  const by = p.mark === "rejected" ? "" : p.mark_by;
+  const who = p.mark === "rejected" ? "Set aside on paper" : p.mark === "unusable" ? "Unusable" : "Usable";
+  const by = p.mark === "rejected" || !p.mark_by ? "" : p.mark_by === "owner" ? "owner" : "team";
   const meta = [by, p.mark_date].filter(Boolean).join(", ");
   return `${who}${meta ? ` (${meta})` : ""}${p.mark_note ? `: ${p.mark_note}` : "."}`;
 }

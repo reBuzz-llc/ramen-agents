@@ -258,7 +258,6 @@ export default function World({ data, below }: { data: Board; below?: React.Reac
   const tickerHover = useRef(false);
   const lapse = useRef<{ h: number; t: number } | null>(null);
   const offscreen = useRef<HTMLCanvasElement | null>(null);
-  // "Record 60 s": the canvas (inset and ticker included) to a WebM download; nothing leaves this browser
   const [rec, setRec] = useState<Rec>({ state: "idle", until: 0 });
   const recorder = useRef<MediaRecorder | null>(null);
   const startRec = () => {
@@ -666,8 +665,6 @@ export default function World({ data, below }: { data: Board; below?: React.Reac
           draw: () => {
             drawMat(c, x, y, !!s0.retired);
             drawPerson(c, x, y, lookOf(slug), "lie", 0, false, personaRects(slug, "lie"));
-            // a retired one's grey mat carries an "R"; a script's STOP with a reason (a migration's) puts its first word by
-            // the name ("Desk: migration"); the owner's Stop a second line under it: "owner 12:32: <reason>"
             const tag = s0.reason && s0.by !== "owner" ? s0.reason.split(/[:,;]/)[0].trim().slice(0, 12) : "";
             text(c, `${s0.name.split(/[\s-]/)[0]}${tag ? `: ${tag}` : ""}`, x, y - 7, { size: 4, color: "#5b4f6b" });
             if (s0.by === "owner") drawMatNote(c, `owner ${s0.at ?? ""}: ${s0.reason ?? ""}`, x, y + 11, 44);
@@ -895,7 +892,6 @@ export default function World({ data, below }: { data: Board; below?: React.Reac
       }
     }
   };
-  // "/#mailbox" and "/#bulletin" open that panel (a decision's link lands on the mailbox)
   useEffect(() => {
     const open = () => {
       const h = window.location.hash;
@@ -953,7 +949,6 @@ export default function World({ data, below }: { data: Board; below?: React.Reac
         <div className="mx-auto" style={{ maxWidth: cssW }}>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <p className="min-w-0 text-xs text-muted">{downtimeLine(data.down, Date.parse(data.at))}</p>
-            {/* wraps under the line on a phone instead of pushing the page sideways (476 px at 390) */}
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
             {(["director", "ticker", "lapse"] as const).map((k) => (
               <button
@@ -1182,7 +1177,6 @@ function TextBox({ data, win, latest, onClose }: { data: Board; win: Window | nu
                 stopped={win.kind === "sleeper"}
                 retired={!!data.stopped.find((s) => s.slug === target)?.retired}
                 stopReason={win.kind === "sleeper" ? (() => {
-                  // the owner's own Stop reads plain "Start"; a script's STOP with a reason reads "Start anyway"
                   const st = data.stopped.find((s) => s.slug === target);
                   return st?.by === "owner" ? undefined : st?.reason;
                 })() : undefined}
@@ -1481,9 +1475,6 @@ function NowBlock({ now }: { now: { word: string; doing: string; counts: string;
 function ScreenLayer({ slots, cards, f, unread, onOpen }: { slots: Record<string, { x: number; y: number; flag?: string }>; cards: Board["cards"]; f: number; unread: Set<string>; onOpen: (slug: string) => void }) {
   const w = SCREEN.w * f;
   const h = SCREEN.h * f;
-  // 13-17 characters fit a 14 px line from about 120 px wide (measured at 1280 with the panel open: 138 px). At phone
-  // width the box keeps its size in the room, and a state other than working is an orange stripe on the tab (its word
-  // in the label), so the name keeps the tab.
   const { form, lines: fit } = screenForm(w, h);
   const compact = form !== "full";
   const tiny = form === "tiny";

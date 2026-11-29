@@ -1,8 +1,3 @@
-// The local board's rows, the hosted portal's paths and answers:
-//   GET  /v1/boards/leads/rows?since=<rev>&limit=<1..500>&fields=all  -> {leads, next, more}, ETag (304 when unchanged)
-//   GET  /v1/boards/tasks/rows?since&limit&status&archived            -> {tasks, next, more}
-//   POST /v1/boards/leads/rows {actor, fields}                        -> 201 {lead, created, written, refused}; 409 duplicate_row
-//   POST /v1/boards/tasks/rows {actor, fields, details_append?}       -> 201 {task, ...}; a bot's task starts "Not started"
 import { answer, body, botActor, fail, keyed, num, queryHash, withEtag } from "@/lib/board-api";
 import { boardRev, listRows, writeRow } from "@/lib/local-board";
 

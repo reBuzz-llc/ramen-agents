@@ -9,8 +9,6 @@ import { useVisibleInterval } from "./hooks";
 
 const BRAND = "#ff6600";
 
-// The member panel's Screen and Feed tabs (2026-10-31: no pop-up anywhere): what the bot sees now
-// and its last 20 actions, both from /api/shoulder, refreshed with every board poll while the tab is open.
 
 /** /api/shoulder for one bot, again whenever `tick` changes (the board's read time, every 12 s). */
 function useShoulder(slug: string, tick: string): { s: Shoulder | null; error: string } {
@@ -177,11 +175,6 @@ export function WebTab({ web }: { web: WebData | null }) {
   );
 }
 
-/** Chat: the owner's private conversation with this one agent, nothing else. The owner's lines on the right,
- *  the agent's on the left in its colour; polled every 2 s while the tab is open (the engine's quick reply
- *  answers in seconds, so the tab must not be the wait). After a post, "<name> is typing…" shows until the reply lands
- *  or 20 s pass, then "still thinking, the reply comes here"; a new reply is scrolled into view. Enter posts,
- *  Shift+Enter is a new line (stored as a space). The post also lands in the bot's inbox. */
 export function ChatTab({ slug, name }: { slug: string; name: string }) {
   const [chat, setChat] = useState<{ slug: string; lines: ChatLine[]; asleep: boolean; at: number } | null>(null);
   const [error, setError] = useState("");

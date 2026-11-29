@@ -1,8 +1,3 @@
-// The home page's office world (2026-10-30, owner: "a 2D world, the agents as pixel characters,
-// with a window that shows what each one is working on"). The pure parts, kept apart from the canvas so the tests run
-// with Node's own runner: what each state looks like, where everything stands in the room, the paths between, the
-// dialogue box's lines, the speech bubbles a poll brings, and each member's look (the same everywhere it is drawn).
-// All data comes from /api/board (lib/board-read.ts); nothing here reads a file.
 import type { BotCard, Screen, WebEvent } from "./board";
 
 export const TILE = 16;
@@ -26,7 +21,6 @@ export function animOf(state: { word: string }): Anim {
 /** A thundercloud over the head: the model provider is failing for this member. */
 export const stormOf = (state: { word: string }) => /model provider/.test(state.word);
 
-/** "resting until 14:40" -> "14:40", for the resting member's dimmed screen. */
 export const restUntil = (state: { word: string }) => /until (\d{2}:\d{2})/.exec(state.word)?.[1] ?? "";
 
 export type Pt = { x: number; y: number }; // tiles
@@ -77,7 +71,6 @@ export const TERMINAL: Pt = { x: 17.75, y: 5.5 };
 /** Where a member stands to drop a letter in the post box, and to pin a note on the notice board. */
 export const POST_SPOT: Pt = { x: 1.25, y: 5.5 };
 export const NOTICE_SPOT: Pt = { x: 14.5, y: 5.5 }; // on the shore path in front of the board, clear of the screens
-/** A count on a badge (the mailbox's drafts, the terminal's pages opened today): 999+ past 999. */
 export const badgeText = (n: number) => (n > 999 ? "999+" : String(n));
 /** The terminal's hover line: today's three web counts across the family. */
 export const webTitle = (t: { opens: number; searches: number; refused: number }) =>
@@ -237,7 +230,6 @@ export function route(from: Pt, to: Pt, beds: Pt[] = [], n: number = MAX_DESKS):
   const ok = walkable(from, to, beds, n);
   const s = cellOf(from);
   const g = cellOf(to);
-  // Dijkstra over (cell, heading): a step costs 1000, a turn 1, so length comes first and turns break ties
   const best = new Map<number, number>();
   const prev = new Map<number, number>();
   const sk = (i: number, j: number, d: number) => (j * GX + i) * 4 + d;
@@ -344,8 +336,6 @@ export function lookOf(slug: string): Look {
   return SPARE[h % SPARE.length];
 }
 
-/** The dialogue box for a member: its lines, top to bottom. Questions and interests come before the last action (owner,
- *  10-30, as on the bot page); the model line names the provider its last call used, never the configured fallback. */
 export function dialogue(c: BotCard, o: { now?: boolean } = {}): { title: string; lines: string[]; href: string } {
   // `now`: the world's dialogue shows the state, what it is doing and today's counts in its own block above,
   // so the list leaves those two lines out
@@ -358,7 +348,7 @@ export function dialogue(c: BotCard, o: { now?: boolean } = {}): { title: string
   const out = c.output ? `${c.output.today} ${c.output.label}${c.output.today === 1 ? "" : "s"} today` : `${c.actionsToday} actions today`;
   if (!o.now) lines.push(c.refusedShare === null ? out : `${out} · refused ${Math.round(c.refusedShare * 100)}%`);
   if (c.model) lines.push(`Model: ${c.model.label} (last call ${c.model.ts.slice(11, 16)})`);
-  const gear = gearWords(c.slug); // what it carries: "Lead Gen lgA · binoculars"
+  const gear = gearWords(c.slug);
   return { title: `${c.name} ${c.handle}`.trim() + (gear ? ` · ${gear}` : ""), lines, href: `/work-plan#${c.slug}` };
 }
 
@@ -367,8 +357,6 @@ const capital = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 /** A thought over a member for 3 s after its action (the speech bubble of its last words before). */
 export type Bubble = { slug: string; text: string; until: number };
 
-/** The "7 days" tab of a member's text box (the Family review's numbers): actions and refused share,
- *  accepted outputs by type, crashes, and how long since its last output of its own kind ("late" when overdue). */
 type Week7Like = {
   actions: number;
   refused: number;
@@ -397,8 +385,6 @@ export function week7Lines(w: Week7Like | undefined): string[] {
 export function downtimeLine(d: { off: Span[]; quiet: Span[] } | null, now: number): string {
   if (!d) return "";
   if (!d.off.length && !d.quiet.length) return "Last 24 h: the Mac was on and nobody was quiet.";
-  // each span dated and in the past tense once it is over ("Yesterday 15:20-22:12 quiet while Steam ran (6 h
-  // 51 min)"); the present tense only for a quiet still open now. Every bot logs the same quiet: one line per span.
   const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
   const today = localDay(now);
   const yesterday = localDay(now - 86_400_000);
@@ -426,8 +412,6 @@ const localDay = (ms: number) => {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-/** The engine's quiet reason as " while <App> ran" (or "is running" while still quiet): "steam_osx is running" ->
- *  Steam, "Steam is in front" -> was in front. Any other reason in brackets. */
 function quietWhy(reason: string, open: boolean): string {
   const r = reason.trim();
   if (!r) return "";
@@ -460,12 +444,8 @@ export type BigScreen = {
   mark: "web" | "search" | "";
 };
 
-// What a working member is doing when its last action is neither a page, a search nor a document (The CEO
-// read "working" over "rested", the words of its last rest).
 const DOING: Record<string, string> = { plan: "updating its plan", update_plan: "updating its plan", journal: "writing its journal", ask: "asking a question", wait: "waiting a moment" };
 
-/** Today's output and refused share, in full words: "4 updates · 30% refused" (no "ref."; it reads in the
- *  member's dialogue, at normal size, over its own meter). */
 export function screenFoot(c: Pick<BotCard, "output" | "actionsToday" | "refusedShare">): string {
   const n = c.output ? c.output.today : c.actionsToday;
   const word = c.output ? (c.output.label.split(" ").pop() ?? c.output.label) : "action";
@@ -476,10 +456,8 @@ export function screenFoot(c: Pick<BotCard, "output" | "actionsToday" | "refused
 type ScreenCard = Pick<BotCard, "name" | "state" | "last" | "output" | "actionsToday" | "refusedShare"> &
   Partial<Pick<BotCard, "item" | "modelAgo" | "window" | "goal" | "model" | "questions" | "slug">> & { on?: string };
 
-/** "4 h ago" -> "4h", "3 min ago" -> "3m", "40 s ago" -> "40s", "2 d ago" -> "2d" (the screens' short age). */
 export const shortAgo = (s: string) => s.replace(/^(\d+) (s|min|h|d) ago$/, (_, n: string, u: string) => `${n}${u === "min" ? "m" : u}`);
 
-/** "api.z.ai/glm-4.5-flash" -> "z.ai"; "gemini/flash" -> "gemini". */
 export const providerOf = (label: string) => (label.split("/")[0] ?? "").replace(/^api\./, "");
 
 export function screenFor(c: ScreenCard, o: { compact?: boolean; noise?: boolean } = {}): BigScreen {
@@ -490,7 +468,6 @@ export function screenFor(c: ScreenCard, o: { compact?: boolean; noise?: boolean
   const cut = (lines: string[]) => (o.compact ? lines.filter(Boolean).slice(0, 1) : lines.filter(Boolean).slice(0, 2));
   const pick = (): Omit<BigScreen, "four" | "mark"> => {
     if (o.noise) return { ...base, mode: "static", lines: [], foot };
-    // resting ("resting un…" was cut): the header says "resting", line 2 until when, line 3 why
     if (anim === "resting") return { ...base, word: "resting", mode: "dark", lines: cut([restUntil(c.state) ? `until ${restUntil(c.state)}` : "", c.state.why]), foot };
     if (anim === "quiet") return { ...base, mode: "dark", lines: cut([c.state.why]), foot };
     if (anim === "blocked") return { ...base, mode: "alert", lines: cut([c.state.why]), foot };
@@ -507,8 +484,6 @@ export function screenFor(c: ScreenCard, o: { compact?: boolean; noise?: boolean
   // the owner's four lines, one each, data-true: nothing shown that the card does not carry
   const n = c.output ? c.output.today : c.actionsToday;
   const noun = c.output ? (c.output.label.split(" ").pop() ?? c.output.label) : "action";
-  // the screens' short wording (13-17 characters fit a line): "11 updates today", a plain count (the owner,
-  // 11-11: the limits are lifted, so no "/goal"); "z.ai · 4h"; "9/13 ok · 30m"
   const made = madeToday(n, noun);
   const working = out.mode === "web" || out.mode === "search" || out.mode === "doc";
   // line 2: the item it is on; else the Analyst's question; else its page or search; resting or stuck: until when, why
@@ -524,14 +499,8 @@ export function screenFor(c: ScreenCard, o: { compact?: boolean; noise?: boolean
   return { ...out, foot: footer, four, mark };
 }
 
-/** Today's output as a plain count: "148 drafts today", "1 action today". */
 const madeToday = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"} today`;
 
-/** The member's screen: the header line (today's
- *  output against the goal, as line 1 was), then a feed of what it is doing, newest first: a first line "resting until
- *  HH:MM · why" (any state other than working) or "stuck: <the last refusal's reason>" (three refusals in a row), then
- *  its newest allowed actions with their times; page and search lines carry the orange square. The refused share, the
- *  30-minute pace and the last model call moved to the dialogue's Now block. */
 export type FeedLine = { text: string; mark: "web" | "search" | "" ; state?: boolean };
 export function screenFeed(
   c: ScreenCard & { activity?: { hhmm: string; words: string; kind: "web" | "search" | "other" }[]; refusal?: { words: string; reason: string } | null; refusedRun?: number },
@@ -574,9 +543,6 @@ type BoardPrompts = {
   decisions: { id: string; since: string; text: string; options: string[]; link: { label: string; href: string } | null }[];
 };
 
-/** The bulletin board's prompts, one at a time: each open CEO proposal (Yes = approve, No = decline), then each open
- *  owner's decision with its own options, Done and Later, each until answered in this visit; "done" when
- *  nothing is pinned. */
 export function nextPrompt(b: BoardPrompts, answered: ReadonlySet<string>): Prompt {
   const p = b.proposals.find((x) => !answered.has(x.id));
   if (p) {
@@ -668,18 +634,6 @@ export function saveTab(t: PanelTab) {
   }
 }
 
-// ---- The room's simulation (2026-10-31 overnight) ----
-// The characters' state machine as it runs, kept apart from the canvas so a recorded day can be replayed through it:
-//   poll (every 12 s, simPoll): each bot is "run" (a card) or "stop" (asleep under the tree). A change counts only when
-//     two polls in a row agree, so one flicker in the data never flips the scene. Its animation (animOf of its state
-//     word) is debounced the same way. Slots, shore places, mats and the signboard are reserved per bot and kept
-//     stable: a bot keeps its slot while it exists, whatever the order of the cards.
-//   step (every frame, simStep): a member at rest picks where it should be (its spot by its screen by default; a shore
-//     place while resting; the WEB signboard when it has just opened or searched something (simWeb), one visitor at a
-//     time; its mat when the owner stopped it) and walks there along the paths with eased speed. A walk always
-//     finishes: quiet stops new walks, never one under way. Reduced motion: no walks, everyone simply is where they
-//     belong.
-//   figures: where each member is drawn and in which pose; there is always a pose, and only a walker is off a spot.
 
 export const SPEED = 3; // tiles per second at full pace
 const AT_TERMINAL = 3_000; // at the signboard, the post box or the notice board
@@ -957,7 +911,6 @@ export function figures(sim: Sim, t: number, o: { quiet: boolean; still: boolean
 // ---- The owner's private chat with one agent ----
 /** Who has no chat: the Validator never answers one (its inbox only turns into a report note). */
 export const hasChat = (slug: string) => slug !== "validator";
-/** "14:05" today, "10-30 14:05" before; from the bots' local "YYYY-MM-DDTHH:MM:SS". */
 export function chatTime(ts: string, now: number): string {
   const d = new Date(now);
   const p = (n: number) => String(n).padStart(2, "0");
@@ -973,9 +926,6 @@ export function chatRows(lines: { ts: string; from: string; text: string }[], sl
 
 export const chatEmpty = (name: string) => `Nothing yet. Write to ${name}; it answers here, usually within seconds.`;
 
-/** While the owner waits for a reply: "typing" from their post until the agent's reply lands or 20 s pass,
- *  then "slow" (still thinking, the reply comes here) for up to 10 minutes; null once the agent has answered. Chat
- *  times are local ISO without a zone, as owner-chat.ts writes them. */
 export const TYPING_MS = 20_000;
 export function chatWait(lines: { ts: string; from: string }[], now: number): "typing" | "slow" | null {
   const last = lines[lines.length - 1];
@@ -986,8 +936,6 @@ export function chatWait(lines: { ts: string; from: string }[], now: number): "t
   return waited < 10 * 60_000 ? "slow" : null;
 }
 
-/** The agents with a reply the owner has not seen: a reply newer than the last one seen in its Chat tab.
- *  `seen` is what this browser remembers; with nothing remembered, any reply is unread. */
 export function unreadReplies(replies: Record<string, string | null> | undefined, seen: Record<string, string>): string[] {
   return Object.entries(replies ?? {})
     .filter(([slug, ts]) => !!ts && (!seen[slug] || ts > seen[slug]))
@@ -1068,8 +1016,6 @@ export function carouselFrames(c: Carousel, count: number, single = false, wake 
   return frames.sort((a, b) => a.rect.w - b.rect.w);
 }
 
-/** A page's fallback card when it has no picture, and its caption: the domain large, the title under it, a strip in
- *  the bot's colour; "<bot> · <domain> · <ago>". */
 export function pageCard(p: { slug: string; name: string; domain: string; title: string; ago: string }) {
   const domain = p.domain.replace(/^www\./, "");
   return { domain, title: p.title, color: lookOf(p.slug).shirt, caption: `${p.name} · ${domain} · ${p.ago}` };
@@ -1230,7 +1176,6 @@ export function airStep(air: Air, now: number) {
   }
 }
 
-/** A plane's caption: "<from> → <to> · HH:MM". */
 export const captionOf = (m: AirMsg) => `${m.from} → ${m.to} · ${m.ts.slice(11, 16)}`;
 
 /** A plane's free flight: from waypoint `a` to `b` in `dur` ms with an eased start and stop, the
@@ -1326,7 +1271,6 @@ export function separate(ps: { x: number; y: number }[], gap = AIR_GAP): { x: nu
   return out;
 }
 
-/** A short label with handles, for the List view's "In the air". */
 export function airLabel(m: AirMsg, handleOf: (name: string) => string): string {
   const who = (name: string) => (/^owner$/i.test(name) ? "owner" : /^(everyone|all)$/i.test(name) ? "all" : handleOf(name));
   return `${who(m.from)} → ${who(m.to)}`;
@@ -1361,7 +1305,6 @@ export const PERSONAS: Record<string, { gear: Gear[]; moves: Partial<Record<ActA
   scout: { gear: ["backpack", "compass"], moves: { binoculars: "compass" } },
 };
 export const gearOf = (slug: string): Gear[] => PERSONAS[slug]?.gear ?? [];
-/** The gear in words, for the Info card's first line ("Lead Gen · binoculars"). */
 const GEAR_WORDS: Record<Gear, string> = { clipboard: "clipboard", watch: "watch", binoculars: "binoculars", magnifier: "magnifying glass", pencil: "pencil", sketchpad: "sketch pad", book: "book", glasses: "glasses", backpack: "backpack", compass: "compass" };
 export const gearWords = (slug: string) => gearOf(slug).map((g) => GEAR_WORDS[g]).join(" & ");
 /** The signature move a real action plays for this member (its own prop), or null: the plain animation then. */
@@ -1540,8 +1483,6 @@ export function prankStep(
   return pr.gag;
 }
 
-/** What a gag does to one figure at time `now`: a dodge sideways, gone (out in the boat), a sign
- *  over its head ("!" woken, "?" puzzled). */
 export function gagFigure(g: Gag | null, slug: string, now: number): { dx: number; hide: boolean; sign: "!" | "?" | null } {
   const none = { dx: 0, hide: false, sign: null };
   if (!g || !g.actors.includes(slug) || now >= g.until) return none;
@@ -1563,10 +1504,6 @@ export function gagFigure(g: Gag | null, slug: string, now: number): { dx: numbe
 /** The boat's way out and back during a boat trip (px left of its mooring), 0 otherwise. */
 export const boatOut = (g: Gag | null, now: number) => (g?.kind === "boat" && now < g.until ? Math.round(Math.sin(Math.PI * Math.min(1, (now - g.start) / (g.until - g.start))) * 70) : 0);
 
-// ---- Made for video ----
-// All off by default and remembered per browser: a director's picture-in-picture inset, a ticker of live numbers along
-// the bottom, a 10x time-lapse of day and night in director mode (visual only), and "Record 60 s" (the canvas, inset and
-// ticker included, to a WebM download; nothing is uploaded).
 
 /** The director: whoever acted gets 2x for 3 s, then the next who acted; nobody: a slow pan across the scene. */
 export type Director = { queue: string[]; focus: string | null; since: number };
@@ -1627,7 +1564,6 @@ export const TICKER_SPEED = 14; // px a second
 /** The ticker's scroll: it moves on unless the pointer is over it. */
 export const tickerScroll = (x: number, dt: number, paused: boolean, width: number) => (paused ? x : (x + TICKER_SPEED * dt) % Math.max(1, width));
 
-/** "Record 60 s": idle, recording until a time, or unsupported (a note that recording needs Chrome, for 6 s). */
 export type Rec = { state: "idle" | "recording" | "unsupported"; until: number };
 export const REC_MS = 60_000;
 export const recStart = (rec: Rec, now: number, supported: boolean): Rec => (rec.state === "recording" ? rec : supported ? { state: "recording", until: now + REC_MS } : { state: "unsupported", until: now + 6000 });
@@ -1672,8 +1608,6 @@ export function wingColor(from: string, cards: { slug: string; name: string }[])
 export const flyerOf = (m: { from: string; to: string }): "bee" | "butterfly" => (/^owner$/i.test(m.from) || /^owner$/i.test(m.to) ? "bee" : "butterfly");
 /** A bee's flight on its path: no zigzag, a small 1 px bob. */
 export const beeBob = (seed: number, t: number) => Math.sin(t / 160 + (seed % 97)) * 1;
-// ---- The butterfly (12-13 px, mirror-symmetric, two lobes a side with a notch, an
-// outline so a navy shirt colour still reads over water and sky, antennae with tips, a 3-frame flap, hops and glides) ----
 export type BflyFrame = "open" | "half" | "up";
 type Px = [number, number];
 // The left wings' pixels, body column at x = 0, head at y = -4; the right side is their mirror (x -> -x).
@@ -1695,8 +1629,6 @@ const BFLY_LEFT: Record<BflyFrame, { upper: Px[]; lower: Px[] }> = {
   },
 };
 const mirror = (ps: Px[]): Px[] => ps.map(([x, y]) => [-x, y] as Px);
-/** Every pixel of a butterfly frame, by layer, relative to its body (x = 0) and head (y = -4). The marker for "lands
- *  next" is a ring under the body, clear of the head. */
 export function butterflyPixels(frame: BflyFrame, next = false) {
   const L = BFLY_LEFT[frame];
   const wing = [...L.upper, ...L.lower, ...mirror([...L.upper, ...L.lower])];
@@ -1743,8 +1675,6 @@ export function insectPose(angle: number): { face: 1 | -1; tilt: number } {
   const max = (15 * Math.PI) / 180;
   return { face, tilt: Math.max(-max, Math.min(max, lean)) };
 }
-/** The card a hovered (or, under 1024 px, tapped) butterfly or bee shows: "<from> → <to>" in full names,
- *  the time, then the message's first 120 characters. */
 export const insectCard = (m: AirMsg): string[] => [`${m.from} → ${m.to}`, m.ts.slice(11, 16), m.text120 || m.text60];
 export const CARD_W = 128;
 export const INSECT_HIT = 8; // half of the 16 px box a hover or tap finds it in
@@ -1762,14 +1692,6 @@ export function insectAt<T extends { x: number; y: number }>(shown: T[], x: numb
   return shown.filter((b) => Math.abs(b.x - x) <= INSECT_HIT && Math.abs(b.y - y) <= INSECT_HIT).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? null;
 }
 
-// ---- Busy between steps ----
-// A working member at its place never stands still between its real actions: it keeps at what its last action was,
-// with its own prop. After a search it scans the horizon (binoculars, or Scout's compass); after a page it reads its
-// tablet and flicks it every 2 s; after a write it types at its screen in bursts; after a message it looks toward the
-// one it wrote to; after a task or a plan it writes on a clipboard and checks the time. The Designer sketches, the
-// Analyst turns a page, the Enricher moves its magnifying glass. Every 10-20 s a little life: a stretch, a sip of tea,
-// two steps and back. It plays only while the state is "working" and no real action is playing (a real action, a rest,
-// a hold or a stall wins at once); reduced motion holds the pose.
 export type BusyKind = "scan" | "tablet" | "type" | "look" | "clipboard" | "sketch" | "page" | "magnify";
 export type Busy = { what: BusyKind | "stretch" | "sip" | "pace"; pose: "stand" | "type" | "use" | "stretch" | "sip" | "walk"; prop: string | null; k: number; facing: 1 | -1 | null; dx: number };
 const PAGE_KINDS = new Set(["open", "follow", "read", "back"]);
@@ -1793,14 +1715,13 @@ export function busyOf(o: { slug: string; anim: Anim; actType: string | null | u
   if (o.anim !== "working" || o.playing) return null;
   const kind = busyKindOf(o.slug, o.actType);
   if (o.still) return { what: kind, pose: kind === "type" ? "type" : "stand", prop: null, k: 0, facing: null, dx: 0 };
-  // a little life every 10-20 s, for 1.5 s
   const h = (() => {
     let x = 2166136261;
     for (const ch of o.slug) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0;
     return x;
   })();
   const n = Math.floor(o.t / 15_000);
-  const start = n * 15_000 + Math.floor(seeded(h, n) * 5000); // within each 15 s: 10-20 s apart
+  const start = n * 15_000 + Math.floor(seeded(h, n) * 5000);
   if (o.t >= start && o.t < start + 1500) {
     const life = (["stretch", "sip", "pace"] as const)[Math.floor(seeded(h, n + 7919) * 3)];
     const k = (o.t - start) / 1500;
@@ -1828,9 +1749,6 @@ export function busyOf(o: { slug: string; anim: Anim; actType: string | null | u
   }
 }
 
-/** A member's HTML screen box by its CSS width: "full" (the four lines and the footer, 14 px)
- *  from 120 px, "compact" (the tab and the item over up to three 13 px lines) from 80 px, "tiny" under that (phone
- *  width: the box keeps its size in the room and the item takes the 13 px lines that fit). */
 export function screenForm(width: number, height: number): { form: "full" | "compact" | "tiny"; lines: number } {
   if (width >= 120) return { form: "full", lines: 4 };
   if (width >= 80) return { form: "compact", lines: 3 };
