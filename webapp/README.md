@@ -51,7 +51,7 @@ The profile button at the top right opens Settings (`/settings`):
 - **AI providers:** each bot's model chain from the bot code (`scripts/providers-json.py`), with key presence,
   model, free-tier note and today's usage. Test a saved key (a model list plus a one-token completion), or add
   and replace keys. Keys are written only inside `~/bots/common-data/keys` (chmod 600), never returned to the
-  browser, and only from this app's own page (`lib/keys.ts`, `app/api/settings/keys`). Restart a bot after
+  browser, and only from this app's own page (`lib/keys.ts`, `app/api/provider-finds`). Restart a bot after
   changing its keys.
 - **Remote access:** Tailscale state, the tailnet address, what it forwards to, and who may open it.
 - **Notifications:** what the bell watches for.
@@ -60,15 +60,9 @@ The profile button at the top right opens Settings (`/settings`):
 
 ## Apple theme
 
-The look follows `applebrandkit.md`: Apple's iOS 27 Liquid Glass design translated to the web (system colors,
+The look follows Apple's iOS 27 Liquid Glass design, translated to the web (system colors,
 Dynamic Type sizes, glass toolbar and tab bar, Home Screen support). Tokens and glass utilities live in
 `app/globals.css`; shared pieces in `app/ui.tsx` and `app/page-shell.tsx`.
-
-The kit keeps itself current. `npm run brandkit:check` reads Apple's design updates, the guideline pages the
-kit depends on, Apple Developer news, the WebKit blog and `npm outdated`, and rewrites the kit's status
-section. It runs before every `npm run deploy` and weekly (launch agent `com.ramen-agents.brandkit-check`, Mondays
-09:00, with a macOS notification when something needs review). After updating the kit and theme for a
-change, run `npm run brandkit:accept`.
 
 ## Open it from your phone or another computer
 

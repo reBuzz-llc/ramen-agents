@@ -26,7 +26,7 @@ private: only this small server is exposed.
 - Your decisions, the CEO's proposals, the chat with the agents.
 - The controls (Stop, Start, Pause), the Screen tab (a lead's own web page), and screenshots.
 
-A lead's business is shortened to its first word and the next word's initial ("Cobot P."); a contact or a teammate is
+A lead's business is shortened to its first word and the next word's initial ("Pine R."); a contact or a teammate is
 shortened to a first name. If a state still holds an address or a long number after masking, it is not sent at all.
 
 **Framing.** The page may be shown only inside the pages you list in `WORLD_FRAME_ANCESTORS` (default `'self'`). Set it

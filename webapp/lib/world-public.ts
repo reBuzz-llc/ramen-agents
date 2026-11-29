@@ -1,7 +1,7 @@
 // The public office: the agents' world, read-only, for the team on the portal's Office page. A small server on 127.0.0.1:3200 (scripts/world-public.ts) answers three routes, reached through the
 // owner's `tailscale funnel`; this file is its rules, pure so the tests and the dashboard share them:
 // - masking: no email addresses, phone numbers or web addresses anywhere; a lead's business reduced to its first word
-//   and the next word's initial ("Cobot P."), a lead's contact and a teammate to their first name;
+//   and the next word's initial ("Pine R."), a lead's contact and a teammate to their first name;
 // - what of the Board leaves the Mac: no decisions, proposals, chat lines or replies;
 // - the signed link: t = base64url("<exp>.<person>") + "." + base64url(HMAC-SHA256(secret, "<exp>.<person>")), exp in
 // - a per-address rate limit.
@@ -14,7 +14,7 @@ export const STATE_MAX_AGE_MS = 15_000;
 
 // ---- masking ------------------------------------------------------------------------------------------------------------
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-// any host name: words joined by dots ending in two or more letters ("cobot.example", "sample-alpaca.example"), except file names
+// any host name: words joined by dots ending in two or more letters ("pineridge.example", "sample-alpaca.example"), except file names
 const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|\b(?:[a-z0-9-]+\.)+(?!(?:json|jsonl|md|py|ts|tsx|js|mjs|txt|csv|toml|png|jpe?g|pdf|html?|log|db|sqlite)\b)[a-z]{2,}\b(?:\/\S*)?/gi;
 const MODEL = /\bapi\.(?:[a-z0-9-]+\.)+[a-z]{2,}\/([\w.:-]+)/gi;
 const PHONE = /\+?\d[\d ()./-]{7,}\d/g;
@@ -26,7 +26,7 @@ export const DROP_KEYS = new Set(["url", "href", "shot", "link", "domain", "emai
 /** Keys holding times: left as they are (a timestamp is no phone number). */
 const TIME_KEYS = new Set(["ts", "at", "since", "from", "to", "until", "newest", "last_at", "lastAt", "time"]);
 
-/** "Cobot Partners LLC" -> "Cobot P."; one word stays as it is. */
+/** "Pine Ridge Partners LLC" -> "Pine R."; one word stays as it is. */
 export function shortBusiness(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return words[0] ?? "";

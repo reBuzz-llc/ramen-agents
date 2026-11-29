@@ -1,5 +1,5 @@
 // "This week in the family" on the dashboard's home: the newest entry of
-// blog/content/family-weeks.json (written on Sundays) with its link to the public post, the same card the portal's Family page
+// common-data/family-weeks.json (scripts/family_week.py writes it on Sundays) with its link to the public post, the same card the portal's Family page
 // shows. weekOf is pure, for the tests; readFamilyWeek reads the file.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -20,7 +20,7 @@ export function weekOf(raw: unknown, blog = BLOG_URL): FamilyWeek | null {
 
 export async function readFamilyWeek(bots: string): Promise<FamilyWeek | null> {
   try {
-    return weekOf(JSON.parse(await readFile(/*turbopackIgnore: true*/ path.join(bots, "blog", "content", "family-weeks.json"), "utf8")));
+    return weekOf(JSON.parse(await readFile(/*turbopackIgnore: true*/ path.join(bots, "common-data", "family-weeks.json"), "utf8")));
   } catch {
     return null;
   }

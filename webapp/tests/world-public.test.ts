@@ -10,25 +10,25 @@ import { FORBIDDEN, handler, stateFrom } from "../scripts/world-public.ts";
 
 const mask = makeMasker({
   leads: [
-    { business: "Cobot Partners LLC", contact: "Jane Doe" },
+    { business: "Pine Ridge Partners LLC", contact: "Jane Doe" },
     { business: "Penrose's Yarn Shop", contact: null },
     { business: "Quillon", contact: "Al" }, // one word, too short: left alone
   ],
-  team: ["Sam Example"],
+  team: ["Morgan Example"],
 });
 
 test("lead names become first word and initial; contacts and teammates their first name", () => {
-  assert.equal(shortBusiness("Cobot Partners LLC"), "Cobot P.");
+  assert.equal(shortBusiness("Pine Ridge Partners LLC"), "Pine R.");
   assert.equal(shortBusiness("Quillon"), "Quillon");
   assert.equal(shortBusiness("Joe & Pat's"), "Joe P."); // "&" has no letter: the next word's initial
-  assert.equal(mask("drafted an email for 'Cobot Partners LLC' to Jane Doe"), "drafted an email for 'Cobot P.' to Jane");
+  assert.equal(mask("drafted an email for 'Pine Ridge Partners LLC' to Jane Doe"), "drafted an email for 'Pine R.' to Jane");
   assert.equal(mask("updated lead 'penrose's yarn shop'"), "updated lead 'Penrose's Y.'");
-  assert.equal(mask("Sam Example sent it"), "Sam sent it");
+  assert.equal(mask("Morgan Example sent it"), "Morgan sent it");
   assert.equal(mask("Quillon is fine"), "Quillon is fine");
 });
 
 test("no email address, phone number or web address survives; dates and times do", () => {
-  const out = mask("wrote hi@cobot.example and +1 (555) 555-0100, read https://cobot.example/about and www.x.org and samplehvac.example on 2026-11-09 at 18:25");
+  const out = mask("wrote hi@example.com and +1 (555) 555-0100, read https://pineridge.example/about and www.x.org and samplehvac.example on 2026-11-09 at 18:25");
   assert.equal(out, "wrote [email] and [phone], read [link] and [link] and [link] on 2026-11-09 at 18:25");
   assert.equal(leaks(out), false);
   assert.equal(mask("last call api.z.ai/glm-4.5-flash · 28s"), "last call glm-4.5-flash · 28s");
@@ -41,13 +41,13 @@ test("no email address, phone number or web address survives; dates and times do
 });
 
 test("address keys are emptied, times kept, the Board's private parts dropped, Feeds trimmed", () => {
-  const m = maskDeep({ url: "https://x.com", shot: "/api/shot?bot=a", ts: "2026-11-09T18:25:52", title: "Cobot Partners LLC home", n: 3 }, mask);
-  assert.deepEqual(m, { url: "", shot: "", ts: "2026-11-09T18:25:52", title: "Cobot P. home", n: 3 });
+  const m = maskDeep({ url: "https://x.com", shot: "/api/shot?bot=a", ts: "2026-11-09T18:25:52", title: "Pine Ridge Partners LLC home", n: 3 }, mask);
+  assert.deepEqual(m, { url: "", shot: "", ts: "2026-11-09T18:25:52", title: "Pine R. home", n: 3 });
   const st = publicState(
     {
-      board: { at: "2026-11-09T10:00:00", cards: [{ slug: "ow", on: "writing for Cobot Partners LLC" }], decisions: [{ id: "d1", text: "x" }], proposals: [{ id: "p" }], chat: { ow: { owner: "secret" } }, replies: { ow: "hi" }, portalLocal: { url: "https://t.example" } },
-      web: { recent_pages: [{ url: "https://cobot.example", title: "Cobot Partners LLC", shot: "/api/x" }] },
-      feeds: { ow: { thought: "mail jane@cobot.example", feed: Array.from({ length: 30 }, (_, i) => ({ ts: "2026-11-09T10:00:00", words: `step ${i}`, verdict: "allowed", reason: null, page: "x" })) as never }, gone: null },
+      board: { at: "2026-11-09T10:00:00", cards: [{ slug: "ow", on: "writing for Pine Ridge Partners LLC" }], decisions: [{ id: "d1", text: "x" }], proposals: [{ id: "p" }], chat: { ow: { owner: "secret" } }, replies: { ow: "hi" }, portalLocal: { url: "https://t.example" } },
+      web: { recent_pages: [{ url: "https://pineridge.example", title: "Pine Ridge Partners LLC", shot: "/api/x" }] },
+      feeds: { ow: { thought: "mail jane@example.com", feed: Array.from({ length: 30 }, (_, i) => ({ ts: "2026-11-09T10:00:00", words: `step ${i}`, verdict: "allowed", reason: null, page: "x" })) as never }, gone: null },
       trial: null,
       tick: { text: "Last tick 10:00 (3 min ago)", stale: false },
     },
@@ -58,8 +58,8 @@ test("address keys are emptied, times kept, the Board's private parts dropped, F
   assert.deepEqual(st.board.chat, {});
   assert.deepEqual(st.board.replies, {});
   assert.equal(st.board.portalLocal, null);
-  assert.equal((st.board.cards as { on: string }[])[0].on, "writing for Cobot P.");
-  assert.deepEqual((st.web as { recent_pages: unknown[] }).recent_pages[0], { url: "", title: "Cobot P.", shot: "" });
+  assert.equal((st.board.cards as { on: string }[])[0].on, "writing for Pine R.");
+  assert.deepEqual((st.web as { recent_pages: unknown[] }).recent_pages[0], { url: "", title: "Pine R.", shot: "" });
   assert.equal(st.feeds.ow.feed.length, 20);
   assert.equal(st.feeds.ow.thought, "mail [email]");
   assert.equal("page" in st.feeds.ow.feed[0], false);
@@ -69,8 +69,8 @@ test("address keys are emptied, times kept, the Board's private parts dropped, F
 
 test("a signed link: round trip, expiry, tampering, too long", () => {
   const now = 1_800_000_000;
-  const t = signToken("s3cret-s3cret-s3cret-s3cret-s3cret!", "Sam Example", now + 7200);
-  assert.deepEqual(verifyToken("s3cret-s3cret-s3cret-s3cret-s3cret!", t, now), { person: "Sam Example", exp: now + 7200 });
+  const t = signToken("s3cret-s3cret-s3cret-s3cret-s3cret!", "Morgan Example", now + 7200);
+  assert.deepEqual(verifyToken("s3cret-s3cret-s3cret-s3cret-s3cret!", t, now), { person: "Morgan Example", exp: now + 7200 });
   assert.equal(verifyToken("s3cret-s3cret-s3cret-s3cret-s3cret!", t, now + 7200), null); // expired
   assert.equal(verifyToken("another-secret-another-secret-123", t, now), null);
   const [p, sig] = t.split(".");
@@ -106,7 +106,7 @@ test("the server: 403 without a link, the page with one (cookie, frame rule), /s
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
-    const t = signToken(secret, "Sam Example", Math.floor(Date.now() / 1000) + 3600);
+    const t = signToken(secret, "Morgan Example", Math.floor(Date.now() / 1000) + 3600);
     const bad = await fetch(`${base}/`);
     assert.equal(bad.status, 403);
     assert.match(await bad.text(), new RegExp(FORBIDDEN.slice(0, 30)));
@@ -122,7 +122,7 @@ test("the server: 403 without a link, the page with one (cookie, frame rule), /s
     assert.equal((await fetch(`${base}/api/board?t=${t}`)).status, 404);
     assert.equal((await fetch(`${base}/`)).status, 429); // the sixth request from this address in a minute
     assert.equal(lines.some((l) => l.includes(t) || l.includes("?t=")), false); // no token in the log
-    assert.ok(lines.some((l) => / GET \/ 200 Sam /.test(l)));
+    assert.ok(lines.some((l) => / GET \/ 200 Morgan /.test(l)));
     assert.equal(reads, 1);
   } finally {
     server.close();
