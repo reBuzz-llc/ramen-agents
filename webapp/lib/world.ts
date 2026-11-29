@@ -360,7 +360,7 @@ export function dialogue(c: BotCard, o: { now?: boolean } = {}): { title: string
   const out = c.output ? `${c.output.today} ${c.output.label}${c.output.today === 1 ? "" : "s"} today` : `${c.actionsToday} actions today`;
   if (!o.now) lines.push(c.refusedShare === null ? out : `${out} · refused ${Math.round(c.refusedShare * 100)}%`);
   if (c.model) lines.push(`Model: ${c.model.label} (last call ${c.model.ts.slice(11, 16)})`);
-  const gear = gearWords(c.slug); // what it carries: "Lead Gen leaA · binoculars"
+  const gear = gearWords(c.slug); // what it carries: "Lead Gen lgA · binoculars"
   return { title: `${c.name} ${c.handle}`.trim() + (gear ? ` · ${gear}` : ""), lines, href: `/work-plan#${c.slug}` };
 }
 
@@ -1329,7 +1329,7 @@ export function separate(ps: { x: number; y: number }[], gap = AIR_GAP): { x: nu
   return out;
 }
 
-/** A short label with handles ("outA → ceoA", "→ all" for everyone, "→ owner"), for the List view's "In the air". */
+/** A short label with handles ("owA → chA", "→ all" for everyone, "→ owner"), for the List view's "In the air". */
 export function airLabel(m: AirMsg, handleOf: (name: string) => string): string {
   const who = (name: string) => (/^owner$/i.test(name) ? "owner" : /^(everyone|all)$/i.test(name) ? "all" : handleOf(name));
   return `${who(m.from)} → ${who(m.to)}`;

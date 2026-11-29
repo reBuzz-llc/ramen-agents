@@ -461,7 +461,7 @@ test("pranks in the replay: members acting every 60-90 s, a gag every 2-4 minute
   assert.deepEqual(play(), once, "the same gags on a second run");
 });
 
-test("pranks between steps: a working member whose last action is 30 s old and next step 25 s away may play; a sleeper only as the dozer (queues 52, 57)", async () => {
+test("pranks between steps: a working member whose last action is 30 s old and next step 25 s away may play; a sleeper only as the dozer", async () => {
   // @ts-ignore TS5097
   const { betweenSteps, betweenWhy, newPranks, prankStep, PRANK_SETTLE_MS } = await import("../lib/world.ts");
   const now = new Date(2026, 9, 31, 15, 40, 0).getTime();

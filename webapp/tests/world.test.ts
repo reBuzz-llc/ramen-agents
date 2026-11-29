@@ -10,7 +10,7 @@ import { screenOf } from "../lib/board.ts";
 const card = (slug: string, extra: Record<string, unknown> = {}) => ({
   slug,
   name: "Lead Gen",
-  handle: "leaA",
+  handle: "lgA",
   state: { word: "working", tone: "good", why: "" },
   on: "Process NYC business candidates · step 2 of 3: Open new candidate sites",
   onKind: "plan",
@@ -43,7 +43,7 @@ test("state to animation", () => {
 
 test("dialogue: state, working on, questions and interests before the last action, output, the model used", () => {
   const d = dialogue(card("lead-gen", { state: { word: "resting until 14:40", tone: "muted", why: "work list empty" } }) as never);
-  assert.equal(d.title, "Lead Gen leaA · binoculars");
+  assert.equal(d.title, "Lead Gen lgA · binoculars");
   assert.deepEqual(d.lines, [
     "Resting until 14:40 · work list empty",
     "Working on: Process NYC business candidates, step 2 of 3: Open new candidate sites",
@@ -545,13 +545,13 @@ test("planes: reduced motion and quiet put the new plane straight in the loop an
 test("planes: the ribbon says handles only, the hover the whole line; the take-off's legs", async () => {
   // @ts-ignore TS5097
   const { airLabel, captionOf, takeoffLeg } = await import("../lib/world.ts");
-  const handles: Record<string, string> = { "Outreach Writer": "outA", "The CEO": "ceoA", Scout: "scoA" };
+  const handles: Record<string, string> = { "Outreach Writer": "owA", "The CEO": "chA", Scout: "scA" };
   const h = (n: string) => handles[n] ?? n;
   const m = (from: string, to: string) => ({ id: "x", ts: "2026-10-31T12:42:44", from, to, text60: "Do you have any research questions for me today?" });
-  assert.equal(airLabel(m("Outreach Writer", "The CEO"), h), "outA → ceoA");
-  assert.equal(airLabel(m("Outreach Writer", "everyone"), h), "outA → all");
-  assert.equal(airLabel(m("Scout", "Owner"), h), "scoA → owner");
-  assert.equal(airLabel(m("Owner", "Scout"), h), "owner → scoA");
+  assert.equal(airLabel(m("Outreach Writer", "The CEO"), h), "owA → chA");
+  assert.equal(airLabel(m("Outreach Writer", "everyone"), h), "owA → all");
+  assert.equal(airLabel(m("Scout", "Owner"), h), "scA → owner");
+  assert.equal(airLabel(m("Owner", "Scout"), h), "owner → scA");
   assert.equal(captionOf(m("Research Analyst", "The CEO")), "Research Analyst → The CEO · 12:42");
   assert.equal(takeoffLeg(0.1).leg, "out");
   assert.equal(takeoffLeg(0.5).leg, "touch");
@@ -807,7 +807,7 @@ test("the Info card's first line names the gear", async () => {
   assert.equal(gearWords("lead-gen"), "binoculars");
   assert.equal(gearWords("research-analyst"), "book & glasses");
   assert.equal(gearWords("validator"), "");
-  assert.equal(dialogue(card("lead-gen") as never).title, "Lead Gen leaA · binoculars");
+  assert.equal(dialogue(card("lead-gen") as never).title, "Lead Gen lgA · binoculars");
 });
 
 // busy between steps

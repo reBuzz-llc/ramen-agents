@@ -190,7 +190,7 @@ export default function World({ data, below }: { data: Board; below?: React.Reac
   }, []);
   const [win, setWin] = useState<Window | null>(null);
   const [latest, setLatest] = useState<{ name: string; text: string } | null>(null);
-  // The member panel (queues 24, 25): right of the room on desktop, under it on a phone; tabs Info, Screen, Feed.
+  // The member panel: right of the room on desktop, under it on a phone; tabs Info, Screen, Feed.
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
   const [panel, setPanel] = useState<Panel>({ open: true, tab: "info" });
   // the last tab comes back after a reload, read after mount like the sound setting
