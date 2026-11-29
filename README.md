@@ -67,13 +67,14 @@ Freedom to explore the web, with a fence you can read.
 
 | Agent | What it does | Where its work goes |
 |---|---|---|
-| **The CEO** | Sets what the family works on, decides which package fits each lead, writes one clear task a day for the human team | The Tasks board on your dashboard, messages to the others |
-| **Lead Gen** | Finds small businesses with a gap you fix (no online ordering, an outdated site, no website) and a published business email or WhatsApp | The Leads board on your dashboard |
-| **Package Designer** | Reads what comparable agencies sell and charge, and turns it into priced service packages | Packages handed to The CEO, then the Packages board |
+| **The CEO** | Sets what the family works on, decides which package fits each lead, writes one clear task a day for the human team | The Tasks board on Peek, messages to the others |
+| **Lead Gen** | Finds small businesses with a gap you fix (no online ordering, an outdated site, no website) and a published business email or WhatsApp | The Leads board on Peek |
+| **Package Designer** | Reads what comparable agencies sell and charge, and turns it into priced service packages | Packages handed to The CEO, then the Packages board on Peek |
 | **Research Analyst** | Answers one research question at a time from public pages, with a source for every note | Findings posts |
 | **Scout** | Finds free, card-free tools and model providers, and watches their terms | A list the owner reviews |
 | **Validator** | Checks every write against the owner's rules before and after it reaches a board | Refusals, flags, a weekly results digest |
-| **Dashboard** | A local web app: who is running, today's scoreboard, refusals, lead results, and the Leads, Tasks and Packages boards | `http://127.0.0.1:3000` |
+| **Dashboard** | A local web app: who is running, today's scoreboard, refusals and lead results | `http://127.0.0.1:3000` |
+| **Peek** | The team's board on this Mac: Leads, Tasks (the queue), Packages, Samples, Follow up, and each row's history | `http://127.0.0.1:3100` |
 
 Each agent is one folder with a `config.toml` and a `persona.md` (its instructions, in plain English). The engine is
 one Python program (`bot`), and all agents share it.
@@ -118,7 +119,7 @@ sh scripts/setup.sh       # a few questions and one free model key, then the fam
 ```
 
 `install.sh` checks or installs, one line per step, the Xcode command line tools and Homebrew (it stops and prints the
-command when one is missing), Python 3.11+ and Node.js 20+, the engine (cloned to `~/Projects/bot`), keyless search
+command when one is missing), Python 3.11+ and Node.js 22.12 or newer, the engine (cloned to `~/Projects/bot`), keyless search
 (SearXNG) and the dashboard. It never asks for a key and never signs in to anything.
 
 `setup.sh` asks who you are and who you sell to (your company, what you sell, who buys it, where), keeps the answers in
@@ -126,15 +127,16 @@ command when one is missing), Python 3.11+ and Node.js 20+, the engine (cloned t
 `sh scripts/add-key.sh zai`, starts the members you choose and opens the dashboard at http://127.0.0.1:3000. The
 same questions are on the dashboard's first-run page.
 
-Your leads, tasks and packages live on **the local board**: one file on your Mac, shown on the dashboard's Leads, Tasks
-and Packages pages, where you sort, filter, edit and import or export CSV. The board needs no account; real agents need one free provider account, for a key you create
+Your leads, tasks and packages live in **Peek**, the team's board on this Mac at http://127.0.0.1:3100. Setup sets it up
+after you type yes. Peek needs no account and nothing leaves the Mac. An install that has not moved yet keeps the
+dashboard's old board at /boards until `sh scripts/peek.sh setup`. Real agents need one free provider account, for a key you create
 yourself. Start with the default
 members, watch the first day on the dashboard, then add the rest. The full walk-through, with what each step does:
 [SETUP.md on the fleet branch](https://github.com/reBuzz-llc/ramen-agents/blob/fleet/SETUP.md).
 
 Optional: [reach the dashboard from your phone or another computer](https://github.com/reBuzz-llc/ramen-agents/blob/fleet/docs/remote-access.md)
 with Tailscale (your own account and your choice; check its plan's terms), or
-[a hosted team portal instead of the local board](https://github.com/reBuzz-llc/ramen-agents/blob/fleet/docs/advanced.md).
+[a hosted team portal instead of Peek on this Mac](https://github.com/reBuzz-llc/ramen-agents/blob/fleet/docs/advanced.md).
 
 ### Updating
 
@@ -202,9 +204,9 @@ common-data/keys or common-data/local. Suggest a paid provider only after setup 
 | | ramen-agents | Agent frameworks (CrewAI, AutoGen, now Microsoft Agent Framework) | Paid AI SDRs (Artisan, 11x) |
 |---|---|---|---|
 | **Monthly cost** | $0 in model fees on the default free tiers; keyless search | The framework is open source (MIT); you pay the model provider you choose | A paid subscription |
-| **Setup and UI** | Three commands on a Mac; a local dashboard with the Leads, Tasks and Packages boards | You write the agents in code; visual editors are offered too (Crew Studio, AutoGen Studio) | A hosted web platform |
+| **Setup and UI** | Three commands on a Mac; a local dashboard and Peek, the team's board | You write the agents in code; visual editors are offered too (Crew Studio, AutoGen Studio) | A hosted web platform |
 | **Safety guardrails** | A fence in code that no agent can edit (no accounts, no spending, no personal data beyond a business's public contact), and a Validator that checks every write | What you build and configure | Set by the vendor |
-| **Data and privacy** | Boards, keys and the agents' memories in files on your Mac; prompts go to the model provider you chose | Runs where you deploy it; prompts go to the model provider you choose | Your leads and messages live on the vendor's platform |
+| **Data and privacy** | Peek's boards, keys and the agents' memories on your Mac; prompts go to the model provider you chose | Runs where you deploy it; prompts go to the model provider you choose | Your leads and messages live on the vendor's platform |
 | **Email outreach** | Packages carry a ready-to-send email; your team sends it | Whatever you build | The vendor's agents send the outreach |
 
 ramen-agents is a complete small team you can read end to end, run on free tiers and change by editing plain-English
@@ -310,8 +312,8 @@ This repository has four branches, because the engine and the family are cloned 
 |---|---|---|
 | `main` | (read here) | This README, the fence, the licence, contribution guides, the docs site |
 | `engine` | `~/Projects/bot` | The `bot` program: the loop, the policy, the tests |
-| `fleet` | `~/bots` | The agents' folders, shared settings, the Validator, the dashboard with the local board, the install, setup and update scripts |
-| `portal` | anywhere (optional) | A hosted team portal in place of the local board: people take leads and tasks and record what they sent |
+| `fleet` | `~/bots` | The agents' folders, shared settings, the Validator, the dashboard, the install, setup and update scripts |
+| `portal` | anywhere (optional) | A hosted team portal in place of Peek on this Mac: people take leads and tasks and record what they sent |
 
 Both working branches ship with none of our data: no leads, notes, keys or logs.
 

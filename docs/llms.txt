@@ -51,8 +51,8 @@ Running in production since late September 2026: 1,200+ leads found by the agent
   `bot new "My Explorer" --fake --dir ./demo-fleet`, `bot --config ./demo-fleet/my-explorer/config.toml demo`.
 - The real setup, macOS only: `git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots`, then
   in `~/bots` `sh scripts/install.sh` (checks and installs everything) and `sh scripts/setup.sh` (a few questions, one
-  free model key, then the family starts). Leads, tasks and packages live on the local board: one file on the Mac,
-  shown on the dashboard. The board needs no account; real agents need one free provider account, for a key the person
+  free model key, then the family starts). Leads, tasks and packages live in Peek, the team's board on the Mac
+  (http://127.0.0.1:3100). Peek needs no account; real agents need one free provider account, for a key the person
   creates.
 - With an AI coding agent: it reads `AGENTS.md` on the `fleet` branch, runs the same commands and
   `python3 scripts/setup-check.py`. It never creates accounts or keys; it asks the person for each one.

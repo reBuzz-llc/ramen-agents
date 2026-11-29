@@ -58,7 +58,7 @@ first run with you. The software stays free; the setup is a paid service.
 
 - **What it costs:** $0 in model fees on the default free tiers. [Does it cost anything?](does-it-cost-anything.html)
 - **What it runs on:** free cloud model tiers, one free key to start, and keyless search. [Which free AI models and search engines does it use?](free-tiers.html)
-- **Where your leads go:** one file on your Mac, shown on your dashboard. [Where do my leads go?](leads-board.html)
+- **Where your leads go:** in Peek, the team's board on your Mac. [Where do my leads go?](leads-board.html)
 - **How it differs from other tools:** [How it compares](how-it-compares.html)
 - **Looking after it with Claude Code:** [How do I run ramen-agents with a team of Claude Code sessions?](claude-code-team.html)
 - **Everything else:** [Questions people ask](faq.html)
