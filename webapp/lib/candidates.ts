@@ -1,4 +1,4 @@
-// Server-side only: what Lead Gen's daily candidate lists achieve, per source (owner, 2026-10-05: are the NYC city
+// Server-side only: what Lead Gen's daily candidate lists achieve, per source (owner, 2026-10-05: are the city
 // list and FreeSerp worth it?). Reads the files scripts/candidates-feed.py writes (common-data/botBox/routed/lead-gen/
 // candidates-<market>-DATE.md, and a midday batch candidates-<market>-DATET12.md; a "## From ..." section
 // per source) and Lead Gen's own database: a candidate is

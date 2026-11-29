@@ -12,13 +12,13 @@ const fresh = () => closeBoard();
 
 test("a lead: created by an agent, the team's cells refused to it, domain and city worked out", () => {
   fresh();
-  const r = writeRow("leads", {}, { business: "Cobalt Bakery", website: "https://www.cobalt-bakery.example/menu", location: "Brooklyn, NY 11201", status: ["Email Sent"], pain_point: "no menu online" }, bot, { create: true });
+  const r = writeRow("leads", {}, { business: "Cobalt Bakery", website: "https://www.cobalt-bakery.example/menu", location: "Springfield, IL 62701", status: ["Email Sent"], pain_point: "no menu online" }, bot, { create: true });
   assert.ok(r.ok && r.created);
   if (!r.ok) return;
   assert.deepEqual(r.refused.map((x) => [x.field, x.reason]), [["status", "human_only"]]);
   assert.equal(r.row.domain, "cobalt-bakery.example");
-  assert.equal(r.row.city, "Brooklyn");
-  assert.equal(r.row.state, "NY");
+  assert.equal(r.row.city, "Springfield");
+  assert.equal(r.row.state, "IL");
   assert.equal(r.row.status, undefined);
 });
 
@@ -112,15 +112,15 @@ test("tasks: an agent's starts Not started; its status, assignees and checklist 
 
 test("packages: an agent's draft is updated in place, never published by it; a review is stamped on it", () => {
   fresh();
-  const a = handOverPackage({ name: "Starter Website", price: "$500", buyer: "a bakery", deliverables: "one page", by: "package-designer" }, { kind: "bot", name: "package-designer" });
+  const a = handOverPackage({ name: "Sample Package", price: "\$100", buyer: "a bakery", deliverables: "one page", by: "package-designer" }, { kind: "bot", name: "package-designer" });
   assert.ok(a.ok && a.created && a.row.status === "draft");
-  const b = handOverPackage({ name: "starter website", price: "$600", by: "package-designer" }, { kind: "bot", name: "package-designer" });
-  assert.ok(b.ok && !b.created && b.row.price === "$600");
+  const b = handOverPackage({ name: "sample package", price: "\$200", by: "package-designer" }, { kind: "bot", name: "package-designer" });
+  assert.ok(b.ok && !b.created && b.row.price === "\$200");
   if (!a.ok) return;
   writeRow("packages", { id: a.row.id }, { status: "published" }, person);
-  const c = handOverPackage({ name: "Starter Website", price: "$1", by: "package-designer" }, { kind: "bot", name: "package-designer" });
+  const c = handOverPackage({ name: "Sample Package", price: "$1", by: "package-designer" }, { kind: "bot", name: "package-designer" });
   assert.ok(c.ok && c.created); // the published one is left alone: a new draft
-  const r = reviewPackage({ name: "Starter Website", verdict: "revise", note: "price too low", by: "the-ceo" }, { kind: "bot", name: "the-ceo" });
+  const r = reviewPackage({ name: "Sample Package", verdict: "revise", note: "price too low", by: "the-ceo" }, { kind: "bot", name: "the-ceo" });
   assert.ok(r.ok);
   assert.ok(!reviewPackage({ name: "Nothing", verdict: "approve" }, { kind: "bot", name: "the-ceo" }).ok);
   closeBoard();

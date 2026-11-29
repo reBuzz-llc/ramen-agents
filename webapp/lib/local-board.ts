@@ -207,7 +207,7 @@ export function domainOf(website: unknown): string | null {
     return null;
   }
 }
-/** "Brooklyn, NY 11201" -> {city: "Brooklyn", state: "NY"}; the first two comma parts otherwise. */
+/** "Springfield, IL 62701" -> {city: "Springfield", state: "IL"}; the first two comma parts otherwise. */
 export function placeOf(location: unknown): { city: string | null; state: string | null } {
   const parts = String(location ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (!parts.length) return { city: null, state: null };

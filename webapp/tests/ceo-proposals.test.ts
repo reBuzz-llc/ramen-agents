@@ -28,7 +28,7 @@ async function fixture() {
     JSON.stringify({
       version: 1,
       proposals: [
-        prop("p-1-lead-gen", "lead-gen", { kind: "goal", text: "List 5 independent NYC shops a day with a working email" }, { validator_note: "Fits the OKR", validator_note_at: "2026-10-30T09:20:00", future: 1 }),
+        prop("p-1-lead-gen", "lead-gen", { kind: "goal", text: "List 5 independent Springfield shops a day with a working email" }, { validator_note: "Fits the OKR", validator_note_at: "2026-10-30T09:20:00", future: 1 }),
         prop("p-2-lead-gen", "lead-gen", { kind: "add_rule", text: "Skip chains and franchises" }),
         prop("p-3-lead-gen", "lead-gen", { kind: "drop_rule", rule_id: "r1", text: "Search for businesses, not articles or lists" }),
         prop("p-4-the-ceo", "the-ceo", { kind: "drop_rule", rule_id: "r7", text: "gone" }),
@@ -59,7 +59,7 @@ test("render: open ones oldest first, decided ones only from the last 7 days, ma
   assert.deepEqual(b.open.map((p: { id: string }) => p.id), ["p-1-lead-gen", "p-2-lead-gen", "p-3-lead-gen", "p-4-the-ceo", "p-5-lead-gen"]);
   assert.deepEqual(b.decided.map((p: { id: string }) => p.id), ["p-7-recent"]);
   assert.equal(b.open[0].validator_note, "Fits the OKR");
-  assert.equal(describe(b.open[0].change), "New goal: List 5 independent NYC shops a day with a working email");
+  assert.equal(describe(b.open[0].change), "New goal: List 5 independent Springfield shops a day with a working email");
   assert.equal(describe(b.open[2].change), "Drop rule r1: Search for businesses, not articles or lists");
   assert.equal(b.open[4].change, null);
   assert.deepEqual(board(parseProposals("not json"), NOW), { open: [], decided: [] });
@@ -70,14 +70,14 @@ test("approve a goal: work plan changed for that bot only, log line written, sta
   const r = await decide("p-1-lead-gen", true, "  yes,   try it  ", files, NOW);
   assert.equal(r.ok, true);
   const plan = JSON.parse(await readFile(files.plan, "utf8"));
-  assert.equal(plan.bots["lead-gen"].goal, "List 5 independent NYC shops a day with a working email");
+  assert.equal(plan.bots["lead-gen"].goal, "List 5 independent Springfield shops a day with a working email");
   assert.equal(plan.bots["lead-gen"].rules.length, 2);
   assert.deepEqual(plan.bots["package-designer"], { goal: "keep me", rules: [] });
   const log = (await readFile(files.applied, "utf8")).trim().split("\n").map((l) => JSON.parse(l));
   assert.equal(log.length, 1);
   assert.equal(log[0].id, "p-1-lead-gen");
   assert.equal(log[0].before.goal, "follow The CEO instructions.");
-  assert.equal(log[0].after.goal, "List 5 independent NYC shops a day with a working email");
+  assert.equal(log[0].after.goal, "List 5 independent Springfield shops a day with a working email");
   assert.equal(log[0].ts, "2026-10-30T12:00:00");
   const doc = JSON.parse(await readFile(files.proposals, "utf8"));
   const rec = doc.proposals[0];

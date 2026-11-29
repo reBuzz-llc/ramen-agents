@@ -11,7 +11,7 @@ test("robots is fence; held and failed are their own; a closed site apart; the r
   assert.equal(kindOf("rejected: robots.txt disallows /"), "fence");
   assert.equal(kindOf("held: the owner's packages page shows old prices: republish X"), "held");
   assert.equal(kindOf("failed: 'Cobot' already has a draft; it is done unless the Validator asks for a fix"), "failed");
-  assert.equal(kindOf("rejected: data.cityofnewyork.us shows us a captcha or no text, so the whole site is closed today"), "closed");
+  assert.equal(kindOf("rejected: data.city.example shows us a captcha or no text, so the whole site is closed today"), "closed");
   assert.equal(kindOf("rejected: you searched that today; the answer did not change"), "refused");
   assert.equal(kindOf("rejected: a personal mailbox is never the business's address"), "fence");
 });
@@ -20,7 +20,7 @@ test("reasons in plain words; a Validator rule by its code; an unknown one tidie
   assert.equal(reasonLabel("failed: 'Cobot' already has a draft; it is done unless the Validator asks for a fix"), "Tried a row that's already drafted");
   assert.equal(reasonLabel("rejected: you searched that today; the answer did not change. Open a result"), "Searched the same thing again");
   assert.equal(reasonLabel("rejected: that was refused or done already today; it stays blocked until tomorrow"), "Tried again what was refused or done today");
-  assert.equal(reasonLabel("held: the owner's packages page shows old prices: republish NYC Launchpad"), "Waiting for the owner to republish prices");
+  assert.equal(reasonLabel("held: the owner's packages page shows old prices: republish Sample Launchpad"), "Waiting for the owner to republish prices");
   assert.equal(reasonLabel("rejected: Validator rules: OWN: the Outreach Writer only fills the Draft email"), "Broke the Validator's rule OWN");
   assert.equal(reasonLabel("failed: 'Shop 12' already has Location"), "Filled a cell that's already filled");
   assert.equal(reasonLabel("rejected: That is the note you already have as 'x'"), "Wrote a note that already exists");

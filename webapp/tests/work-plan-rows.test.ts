@@ -62,7 +62,7 @@ test("no plan: a fixture bot without plan.json shows its last ended plan from pl
 });
 
 test("no plan header: the board's state and last action, or stopped by the owner", () => {
-  assert.equal(noPlanHeader({ state: "working", last: "opened bluecanary.com" }), "No plan right now · working: opened bluecanary.com");
+  assert.equal(noPlanHeader({ state: "working", last: "opened sample-canary.example" }), "No plan right now · working: opened sample-canary.example");
   assert.equal(noPlanHeader({ state: "resting", last: null }), "No plan right now · resting");
   assert.equal(noPlanHeader({}), "No plan right now");
   assert.equal(noPlanHeader({ stoppedSince: "2026-10-30", state: "working" }), "stopped by the owner since 2026-10-30");
@@ -79,7 +79,7 @@ test("sections are pages: each tab has its own path, and a path names its tab", 
 // the Past jobs page names repeated attempts, groups by day and keeps an open row on its job.
 test("past jobs: attempts of the same task, day headings, a stable key", () => {
   const j = (slug: string, task: string, started: string) => ({ slug, task, started, ended: started.replace("T0", "T1") });
-  const jobs = [j("lead-gen", "Find NYC leads", "2026-11-02T09:00:00"), j("lead-gen", "find nyc leads ", "2026-11-01T09:00:00"), j("scout", "Find NYC leads", "2026-11-02T08:00:00"), j("lead-gen", "Other", "2026-11-02T07:00:00")];
+  const jobs = [j("lead-gen", "Find Springfield leads", "2026-11-02T09:00:00"), j("lead-gen", "find springfield leads ", "2026-11-01T09:00:00"), j("scout", "Find Springfield leads", "2026-11-02T08:00:00"), j("lead-gen", "Other", "2026-11-02T07:00:00")];
   const a = attempts(jobs);
   assert.equal(a.get(pastKey(jobs[1])), "attempt 1 of 2");
   assert.equal(a.get(pastKey(jobs[0])), "attempt 2 of 2");

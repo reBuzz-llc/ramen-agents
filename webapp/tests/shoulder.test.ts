@@ -14,15 +14,15 @@ const PROMPT = [
   "Episode 12",
   "",
   "## Current page",
-  "URL: https://www.sbidc.org/meet-our-members",
+  "URL: https://www.business-assoc.example/meet-our-members",
   "Title: Meet Our Members",
   "Already noted: no.",
   "Text:",
-  "100 Sample Street, Brooklyn",
+  "100 Sample Street, Springfield",
   "",
   "",
   "",
-  "Phone: 718-555-0130",
+  "Phone: 555-555-0130",
   "",
   "## Your move",
   "Reply with JSON.",
@@ -30,10 +30,10 @@ const PROMPT = [
 
 test("trace page: URL, domain, title and the text the bot read; none without a page", () => {
   assert.deepEqual(tracePage(PROMPT), {
-    url: "https://www.sbidc.org/meet-our-members",
-    domain: "sbidc.org",
+    url: "https://www.business-assoc.example/meet-our-members",
+    domain: "business-assoc.example",
     title: "Meet Our Members",
-    text: "100 Sample Street, Brooklyn\n\nPhone: 718-555-0130",
+    text: "100 Sample Street, Springfield\n\nPhone: 555-555-0130",
   });
   assert.equal(tracePage("## Your state\n## Current page\nURL: (none)\n## Your move"), null);
   assert.equal(tracePage("no page at all"), null);
@@ -41,16 +41,16 @@ test("trace page: URL, domain, title and the text the bot read; none without a p
 
 test("feed rows: words, the verdict as one word, the reason for a refusal", () => {
   const rows = feedRows([
-    { ts: "2026-10-31T09:02:00", action_type: "lead", payload: '{"name":"Bloom"}', verdict: "allowed", thought: "a florist" },
+    { ts: "2026-10-31T09:02:00", action_type: "lead", payload: '{"name":"Fernwood"}', verdict: "allowed", thought: "a florist" },
     { ts: "2026-10-31T09:01:00", action_type: "open", payload: '{"url":"https://a.com"}', verdict: "rejected: you already opened this today", thought: "" },
-    { ts: "2026-10-31T09:00:00", action_type: "search", payload: '{"query":"nyc"}', verdict: "failed: timeout", thought: null },
+    { ts: "2026-10-31T09:00:00", action_type: "search", payload: '{"query":"springfield"}', verdict: "failed: timeout", thought: null },
   ]);
   assert.deepEqual(
     rows.map((r: { words: string; verdict: string; reason: string }) => [r.words, r.verdict, r.reason]),
     [
-      ["listed lead 'Bloom'", "allowed", ""],
+      ["listed lead 'Fernwood'", "allowed", ""],
       ["opened a.com", "refused", "you already opened this today"],
-      ["searched 'nyc'", "failed", "timeout"],
+      ["searched 'springfield'", "failed", "timeout"],
     ],
   );
 });
@@ -78,7 +78,7 @@ test("screenshot: shown when under 10 minutes old, not when older or missing; pa
   });
   const s = await shoulder(ws, db, now);
   assert.equal(s.shot, null);
-  assert.equal(s.page?.domain, "sbidc.org");
+  assert.equal(s.page?.domain, "business-assoc.example");
   assert.equal(s.feed.length, 20);
   assert.equal(s.feed[0].words, "opened s24.com");
   assert.equal(s.feed.find((f: { verdict: string }) => f.verdict === "refused")?.reason, "blocked for today");

@@ -44,7 +44,7 @@ test("okr-week.md: the objective and each key result with its progress line", ()
   const md = [
     "# This week's objective (2026-10-27 to 2026-11-02) -- PROPOSED, the owner edits",
     "",
-    "Objective: the first replies from New York small businesses.",
+    "Objective: the first replies from Springfield small businesses.",
     "",
     "Key results (what counts, measured on the Leads board):",
     "1. The team sends 30 drafted emails by hand, best Lead score first.",

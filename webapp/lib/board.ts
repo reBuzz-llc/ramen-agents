@@ -165,7 +165,7 @@ const host = (u: unknown) => {
 };
 const q = (v: unknown, n = 60) => `'${clip(one(v), n)}'`;
 
-/** An action in words: "opened examplebrows.com", "listed lead 'Marlo'". */
+/** An action in words: "opened examplebrows.com", "listed lead 'Juniper'". */
 export function actionWords(type: string, payloadJson: string | null): string {
   let p: Record<string, unknown> = {};
   try {
@@ -299,7 +299,7 @@ export type BotCard = {
   failing: number; // failed model calls in a row now (0 unless its heartbeat says model_failure)
   sent: FamilyMessage[]; // its last 5 allowed messages; board-read merges them into Board.messages
   // the world's screen (the owner's four lines): the row or item it is on (its newest write of the
-  // last hour, e.g. "Fiesta Lounge · Draft email"; "" = the screen shows its page or search), its last model call's age,
+  // last hour, e.g. "Maple Lounge · Draft email"; "" = the screen shows its page or search), its last model call's age,
   // the last 30 minutes' allowed/all actions, and its daily goal when common-data/daily-goals.json names one
   item: string;
   modelAgo: string;
@@ -328,7 +328,7 @@ const PHONEISH = /\+?\d[\d\s().-]{7,}\d/g;
 /** Words for a screen: emails and phone numbers out. */
 export const unpersonal = (s: string) => s.replace(EMAILISH, "…").replace(PHONEISH, "…");
 
-/** "menu page" from https://cibao.example/menu (the last part of the path, its words), "home page" for the root. */
+/** "menu page" from https://pine.example/menu (the last part of the path, its words), "home page" for the root. */
 function pageKind(url: unknown): string {
   try {
     const u = new URL(String(url));
@@ -340,8 +340,8 @@ function pageKind(url: unknown): string {
   }
 }
 
-/** One action as a feed line: "opened cibao-restaurant.com · menu page", "searched 'Cibao Restaurant Bronx'",
- *  "updated Fiesta Lounge · Phone", "messaged The CEO", "note: the brunch crowd", else actionWords. */
+/** One action as a feed line: "opened pine-diner.example · menu page", "searched 'Pine Diner North End'",
+ *  "updated Maple Lounge · Phone", "messaged The CEO", "note: the brunch crowd", else actionWords. */
 export function activityLine(type: string, payloadJson: string | null, ts: string): ActivityLine {
   let p: Record<string, unknown> = {};
   try {

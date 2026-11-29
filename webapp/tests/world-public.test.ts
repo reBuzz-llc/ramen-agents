@@ -11,33 +11,33 @@ import { FORBIDDEN, handler, stateFrom } from "../scripts/world-public.ts";
 const mask = makeMasker({
   leads: [
     { business: "Cobot Partners LLC", contact: "Jane Doe" },
-    { business: "Sasson's Yarn Shop", contact: null },
-    { business: "Udonis", contact: "Al" }, // one word, too short: left alone
+    { business: "Penrose's Yarn Shop", contact: null },
+    { business: "Quillon", contact: "Al" }, // one word, too short: left alone
   ],
   team: ["Sam Example"],
 });
 
 test("lead names become first word and initial; contacts and teammates their first name", () => {
   assert.equal(shortBusiness("Cobot Partners LLC"), "Cobot P.");
-  assert.equal(shortBusiness("Udonis"), "Udonis");
+  assert.equal(shortBusiness("Quillon"), "Quillon");
   assert.equal(shortBusiness("Joe & Pat's"), "Joe P."); // "&" has no letter: the next word's initial
   assert.equal(mask("drafted an email for 'Cobot Partners LLC' to Jane Doe"), "drafted an email for 'Cobot P.' to Jane");
-  assert.equal(mask("updated lead 'sasson's yarn shop'"), "updated lead 'Sasson's Y.'");
+  assert.equal(mask("updated lead 'penrose's yarn shop'"), "updated lead 'Penrose's Y.'");
   assert.equal(mask("Sam Example sent it"), "Sam sent it");
-  assert.equal(mask("Udonis is fine"), "Udonis is fine");
+  assert.equal(mask("Quillon is fine"), "Quillon is fine");
 });
 
 test("no email address, phone number or web address survives; dates and times do", () => {
-  const out = mask("wrote hi@cobot.example and +1 (718) 555-0100, read https://cobot.example/about and www.x.org and pamhvac.com on 2026-11-09 at 18:25");
+  const out = mask("wrote hi@cobot.example and +1 (555) 555-0100, read https://cobot.example/about and www.x.org and samplehvac.example on 2026-11-09 at 18:25");
   assert.equal(out, "wrote [email] and [phone], read [link] and [link] and [link] on 2026-11-09 at 18:25");
   assert.equal(leaks(out), false);
   assert.equal(mask("last call api.z.ai/glm-4.5-flash · 28s"), "last call glm-4.5-flash · 28s");
-  assert.equal(mask("opened blckalpaca.at · ai agents page; read tick-report.json and v1.2"), "opened [link] · ai agents page; read tick-report.json and v1.2");
-  assert.equal(leaks("call 7185551000"), true);
+  assert.equal(mask("opened sample-alpaca.example · ai agents page; read tick-report.json and v1.2"), "opened [link] · ai agents page; read tick-report.json and v1.2");
+  assert.equal(leaks("call 5555550100"), true);
   assert.equal(leaks({ ts: "2026-11-09T18:25:52", share: 0.0229007633587786 }), false);
   // a file name's date stamp is not a phone; a real number in the same text still is
   assert.equal(leaks("opened the-ceo/raw/packages/2026-11-12-142233-launch-kit.md"), false);
-  assert.equal(leaks("opened 2026-11-12-142233 and called 7185551000"), true);
+  assert.equal(leaks("opened 2026-11-12-142233 and called 5555550100"), true);
 });
 
 test("address keys are emptied, times kept, the Board's private parts dropped, Feeds trimmed", () => {

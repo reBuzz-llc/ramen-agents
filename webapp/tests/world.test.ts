@@ -12,15 +12,15 @@ const card = (slug: string, extra: Record<string, unknown> = {}) => ({
   name: "Lead Gen",
   handle: "lgA",
   state: { word: "working", tone: "good", why: "" },
-  on: "Process NYC business candidates · step 2 of 3: Open new candidate sites",
+  on: "Process Springfield business candidates · step 2 of 3: Open new candidate sites",
   onKind: "plan",
-  last: { ts: "2026-10-30T14:20:00", words: "listed lead 'Bloom'", ago: "3 min ago" },
+  last: { ts: "2026-10-30T14:20:00", words: "listed lead 'Fernwood'", ago: "3 min ago" },
   output: { label: "lead", today: 12 },
   refusedShare: 0.25,
   actionsToday: 80,
   hours: [],
   questions: ["Which shops publish an email?"],
-  interests: ["bakeries", "nyc florists"],
+  interests: ["bakeries", "springfield florists"],
   model: { label: "api.z.ai/glm-4.5-flash", ts: "2026-10-30T14:21:30" },
   feed: [],
   ...extra,
@@ -46,10 +46,10 @@ test("dialogue: state, working on, questions and interests before the last actio
   assert.equal(d.title, "Lead Gen lgA · binoculars");
   assert.deepEqual(d.lines, [
     "Resting until 14:40 · work list empty",
-    "Working on: Process NYC business candidates, step 2 of 3: Open new candidate sites",
+    "Working on: Process Springfield business candidates, step 2 of 3: Open new candidate sites",
     "Asking: Which shops publish an email?",
-    "Interested in: bakeries, nyc florists",
-    "Last: listed lead 'Bloom', 3 min ago",
+    "Interested in: bakeries, springfield florists",
+    "Last: listed lead 'Fernwood', 3 min ago",
     "12 leads today · refused 25%",
     "Model: api.z.ai/glm-4.5-flash (last call 14:21)",
   ]);
@@ -121,18 +121,18 @@ test("downtime line: each span dated, past tense once over, present only while a
 });
 
 test("screen: what the big screen shows for a page, a search, a document and resting, from fixture actions", () => {
-  const open = screenOf("open", JSON.stringify({ url: "https://www.tarynbrows.com" }), "opened https://www.tarynbrows.com: 'Taryn Brows | Brooklyn' (1155 chars, 11 links)", null);
-  assert.deepEqual(open, { kind: "web", domain: "tarynbrows.com", title: "Taryn Brows | Brooklyn" });
+  const open = screenOf("open", JSON.stringify({ url: "https://www.sample-brows.example" }), "opened https://www.sample-brows.example: 'Sample Brows | Springfield' (1155 chars, 11 links)", null);
+  assert.deepEqual(open, { kind: "web", domain: "sample-brows.example", title: "Sample Brows | Springfield" });
   assert.equal(screenOf("open", "{}", "opened https://eventpros.example: 'Ward events &amp;amp;amp; parties' (9 chars)", null).title, "Ward events & parties");
-  const follow = screenOf("follow", JSON.stringify({ link: 5 }), "followed [5] to https://nwdb.nyc/portfolio/catch-la/: 'Catch LA - Restaurant Design' -- not a business's own site", null);
-  assert.deepEqual(follow, { kind: "web", domain: "nwdb.nyc", title: "Catch LA - Restaurant Design" });
+  const follow = screenOf("follow", JSON.stringify({ link: 5 }), "followed [5] to https://studio.example/portfolio/maple-grill/: 'Maple Grill - Restaurant Design' -- not a business's own site", null);
+  assert.deepEqual(follow, { kind: "web", domain: "studio.example", title: "Maple Grill - Restaurant Design" });
   assert.deepEqual(screenOf("read", '{"type":"read"}', "read 4 000 chars", "https://www.bakery.example/menu"), { kind: "web", domain: "bakery.example", title: "" });
-  const search = screenOf("search", JSON.stringify({ query: "nyc florists" }), "searched 'nyc florists': ...", null);
-  assert.deepEqual(search, { kind: "search", domain: "", title: "nyc florists" });
-  assert.deepEqual(screenOf("update_lead", JSON.stringify({ name: "Happy Paws", draft_email: "Hi" }), "", null), { kind: "doc", domain: "", title: "Happy Paws" });
-  assert.deepEqual(screenOf("note", JSON.stringify({ title: "Pricing in Brooklyn" }), "", null), { kind: "doc", domain: "", title: "Pricing in Brooklyn" });
+  const search = screenOf("search", JSON.stringify({ query: "springfield florists" }), "searched 'springfield florists': ...", null);
+  assert.deepEqual(search, { kind: "search", domain: "", title: "springfield florists" });
+  assert.deepEqual(screenOf("update_lead", JSON.stringify({ name: "Sunny Pets", draft_email: "Hi" }), "", null), { kind: "doc", domain: "", title: "Sunny Pets" });
+  assert.deepEqual(screenOf("note", JSON.stringify({ title: "Pricing in Springfield" }), "", null), { kind: "doc", domain: "", title: "Pricing in Springfield" });
 
-  const card = (screen: unknown, words = "opened tarynbrows.com", word = "working", why = "") => ({
+  const card = (screen: unknown, words = "opened sample-brows.example", word = "working", why = "") => ({
     name: "Lead Gen",
     state: { word, tone: word === "working" ? "good" : "muted", why },
     last: { ts: "x", words, ago: "", screen },
@@ -141,24 +141,24 @@ test("screen: what the big screen shows for a page, a search, a document and res
     refusedShare: 0.25,
   });
   // the four kinds of screen: a page, a search, a document, resting
-  assert.deepEqual(screenFor(card(open) as never), { mode: "web", name: "Lead Gen", word: "working", tone: "good", lines: ["tarynbrows.com", "Taryn Brows | Brooklyn"], foot: "3 leads · 25% refused", share: 0.25, four: [], mark: "web" });
-  assert.deepEqual(screenFor(card(search, "searched 'nyc florists'") as never).lines, ["search: nyc florists"]);
-  assert.deepEqual(screenFor(card({ kind: "doc", domain: "", title: "Pricing in Brooklyn" }, "wrote note 'Pricing in Brooklyn'") as never).lines, ["wrote note 'Pricing in Brooklyn'"]);
+  assert.deepEqual(screenFor(card(open) as never), { mode: "web", name: "Lead Gen", word: "working", tone: "good", lines: ["sample-brows.example", "Sample Brows | Springfield"], foot: "3 leads · 25% refused", share: 0.25, four: [], mark: "web" });
+  assert.deepEqual(screenFor(card(search, "searched 'springfield florists'") as never).lines, ["search: springfield florists"]);
+  assert.deepEqual(screenFor(card({ kind: "doc", domain: "", title: "Pricing in Springfield" }, "wrote note 'Pricing in Springfield'") as never).lines, ["wrote note 'Pricing in Springfield'"]);
   // the owner's four lines: output and goal, the item it is on, provider and freshness, the window
-  const facts = { item: "Fiesta Lounge · Draft email", modelAgo: "2 min ago", model: { label: "api.z.ai/glm-4.5-flash", ts: "" }, window: { allowed: 9, total: 15 }, goal: 10, output: { label: "draft", today: 7 } };
+  const facts = { item: "Maple Lounge · Draft email", modelAgo: "2 min ago", model: { label: "api.z.ai/glm-4.5-flash", ts: "" }, window: { allowed: 9, total: 15 }, goal: 10, output: { label: "draft", today: 7 } };
   const writer = screenFor({ ...card(open), ...facts } as never);
-  assert.deepEqual([writer.four, writer.mark], [["7 drafts today", "Fiesta Lounge · Draft email", "z.ai · 2m", "9/15 ok · 30m"], ""]);
+  assert.deepEqual([writer.four, writer.mark], [["7 drafts today", "Maple Lounge · Draft email", "z.ai · 2m", "9/15 ok · 30m"], ""]);
   assert.equal(writer.foot, "25% refused"); // the count is line 1
   // no item and no goal: the page it is on, with the square; no actions in the window says so
   const plain = screenFor({ ...card(open), ...facts, item: "", goal: null, window: { allowed: 0, total: 0 } } as never);
-  assert.deepEqual([plain.four[0], plain.four[1], plain.four[3], plain.mark], ["7 drafts today", "tarynbrows.com · Taryn Brows | Brooklyn", "no actions · 30m", "web"]);
+  assert.deepEqual([plain.four[0], plain.four[1], plain.four[3], plain.mark], ["7 drafts today", "sample-brows.example · Sample Brows | Springfield", "no actions · 30m", "web"]);
   // resting: line 2 is until when and why, never the item
   const rested = screenFor({ ...card(open, "x", "resting until 14:40", "3 things blocked today"), ...facts } as never);
   assert.equal(rested.four[1], "until 14:40 · 3 things blocked today");
   const resting = screenFor(card(open, "x", "resting until 14:40", "3 things blocked today") as never);
   assert.deepEqual([resting.mode, resting.word, resting.lines], ["dark", "resting", ["until 14:40", "3 things blocked today"]]);
   // under 1024 px: two lines, no footer
-  assert.deepEqual(screenFor(card(open) as never, { compact: true }), { mode: "web", name: "Lead Gen", word: "working", tone: "good", lines: ["tarynbrows.com"], foot: "", share: null, four: [], mark: "web" });
+  assert.deepEqual(screenFor(card(open) as never, { compact: true }), { mode: "web", name: "Lead Gen", word: "working", tone: "good", lines: ["sample-brows.example"], foot: "", share: null, four: [], mark: "web" });
   assert.equal(screenFor({ ...card(open), output: null, refusedShare: null } as never).foot, "40 actions");
   // the counts line (words in full): the last word of the output's label, "refused" spelled out
   assert.equal(screenFor({ ...card(open), output: { label: "lead update", today: 4 }, refusedShare: 0.3 } as never).foot, "4 updates · 30% refused");
@@ -923,16 +923,16 @@ test("screen feed: the header, a resting or stuck first line, then the activity 
   const { screenFeed } = await import("../lib/world.ts");
   const base = { name: "Lead Enricher", slug: "lead-enricher", state: { word: "working", tone: "good", why: "" }, last: null, output: { label: "lead update", today: 11 }, actionsToday: 40, refusedShare: 0.3, goal: 12, window: { allowed: 6, total: 12 }, item: "", modelAgo: "1 min ago", model: { label: "api.z.ai/glm", ts: "" } };
   const activity = [
-    { hhmm: "15:31", words: "opened cibao-restaurant.com · menu page", kind: "web" },
-    { hhmm: "15:30", words: "searched 'Cibao Restaurant Bronx'", kind: "search" },
-    { hhmm: "15:28", words: "updated Fiesta Lounge · Phone", kind: "other" },
+    { hhmm: "15:31", words: "opened pine-diner.example · menu page", kind: "web" },
+    { hhmm: "15:30", words: "searched 'Pine Diner North End'", kind: "search" },
+    { hhmm: "15:28", words: "updated Maple Lounge · Phone", kind: "other" },
   ];
   const f = screenFeed({ ...base, activity } as never);
   assert.equal(f.head, "11 updates today"); // a plain count: the owner lifted the limits (11-11)
   assert.deepEqual(f.lines.map((l: { text: string; mark: string }) => [l.text, l.mark]), [
-    ["15:31 opened cibao-restaurant.com · menu page", "web"],
-    ["15:30 searched 'Cibao Restaurant Bronx'", "search"],
-    ["15:28 updated Fiesta Lounge · Phone", ""],
+    ["15:31 opened pine-diner.example · menu page", "web"],
+    ["15:30 searched 'Pine Diner North End'", "search"],
+    ["15:28 updated Maple Lounge · Phone", ""],
   ]);
   assert.ok(!JSON.stringify(f).includes("refused") && !JSON.stringify(f).includes("ok · 30m"));
   const resting = screenFeed({ ...base, state: { word: "resting until 16:10", tone: "muted", why: "work list empty" }, activity } as never);
