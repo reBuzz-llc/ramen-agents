@@ -117,7 +117,7 @@ test("downtime line: each span dated, past tense once over, present only while a
     downtimeLine({ off: [{ from: "2026-10-31T01:02:00", to: "2026-10-31T07:30:00", minutes: 388, note: "no clean shutdown logged" }], quiet: [{ from: "2026-10-31T13:40:00", to: "2026-10-31T14:05:00", minutes: 25, note: "Steam is in front (still quiet)" }] }, now),
     "Last 24 h: Mac off Today 01:02-07:30 (6 h 28 min) (no clean shutdown) · quiet since 13:40 while Steam is in front (25 min so far).",
   );
-  assert.equal(downtimeLine({ off: [], quiet: [{ from: "2026-10-31T09:00:00", to: "2026-10-31T09:30:00", minutes: 30, note: "the owner asked" }] }, now), "Last 24 h: Today 09:00-09:30 quiet (the owner asked) (30 min).");
+  assert.equal(downtimeLine({ off: [], quiet: [{ from: "2026-10-31T09:00:00", to: "2026-10-31T09:30:00", minutes: 30, note: "a planned pause" }] }, now), "Last 24 h: Today 09:00-09:30 quiet (a planned pause) (30 min).");
 });
 
 test("screen: what the big screen shows for a page, a search, a document and resting, from fixture actions", () => {
