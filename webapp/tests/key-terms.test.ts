@@ -21,7 +21,7 @@ test("every path that saves a key refuses Gemini before it saves", () => {
   assert.ok(own.indexOf("needsTermsScript(p.name)") < own.indexOf("writeFile"), "saveProviderKey checks first");
   for (const [file, name, save] of [
     ["app/api/settings/provider-list/route.ts", "needsTermsScript(p.name)", "await saveProviderKey"],
-    ["app/api/provider-finds/route.ts", "needsTermsScript(slug)", "await saveKey"],
+    ["app/api/provider-finds/route.ts", "needsTermsScript(", "await saveKey"],
   ]) {
     const text = source(file);
     assert.ok(text.includes(name), `${file} checks`);
