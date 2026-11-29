@@ -90,14 +90,14 @@ test("60 a minute per address, then refused until the window passes", () => {
   assert.equal(allow("1.2.3.4", 62_000), true);
 });
 
-test("three routes, and 404 for every other path", () => {
+test("three routes, and a 404 for every other path", () => {
   assert.equal(routeOf("GET", "/"), "page");
   assert.equal(routeOf("GET", "/state"), "state");
   for (const p of ["/api/board", "/api/controls", "/state/x", "/index.html", "/_next/static/a.js"]) assert.equal(routeOf("GET", p), null);
   assert.equal(routeOf("POST", "/state"), null);
 });
 
-test("the server: 403 without a link, the page with one (cookie, frame rule), /state gzipped, 404, 429", async () => {
+test("the server: a 403 without a link, the page with one (cookie, frame rule), /state gzipped, a 404 and a 429", async () => {
   const secret = "test-secret-test-secret-test-secret";
   const lines: string[] = [];
   let reads = 0;

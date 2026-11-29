@@ -308,7 +308,7 @@ test("restarting: the bot stays at its place, not under the tree", () => {
   assert.equal(animOf({ word: "restarting" }), "idle");
 });
 
-test("WEB terminal badge and hover line: pages opened today, 999+ past 999; the three counts in words", async () => {
+test("WEB terminal badge and hover line: pages opened today, capped past 999 pages; the three counts in words", async () => {
   // @ts-ignore TS5097
   const { badgeText, webTitle, TERMINAL_BOX, TILE } = await import("../lib/world.ts");
   assert.equal(badgeText(0), "0");
