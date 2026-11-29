@@ -7,10 +7,19 @@ import { migrate as migratePg } from "drizzle-orm/node-postgres/migrator";
 import { migrate as migrateLite } from "drizzle-orm/pglite/migrator";
 import * as schema from "./schema";
 import { poolErrorLine, poolOptions, withReadRetry } from "./pool-options";
+import { existsSync } from "node:fs";
+import { OWN_FOLDER, OWN_JOURNAL, OWN_TABLE } from "./own-chain.mjs";
 
 export type Db = ReturnType<typeof drizzleLite<typeof schema>> | ReturnType<typeof drizzlePg<typeof schema>>;
 
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
+const OWN = path.join(process.cwd(), OWN_FOLDER);
+const hasOwn = () => existsSync(path.join(process.cwd(), OWN_JOURNAL));
+/** The shared chain, then the company's own (lib/db/own-chain.mjs) where this copy has it. */
+async function migrateAll(run: (o: { migrationsFolder: string; migrationsTable?: string }) => Promise<void>) {
+  await run({ migrationsFolder: MIGRATIONS });
+  if (hasOwn()) await run({ migrationsFolder: OWN, migrationsTable: OWN_TABLE });
+}
 const g = globalThis as { __db?: Promise<Db> };
 
 /** A fresh in-memory database with the schema applied (tests use one each). `onQuery` sees every query after the
@@ -31,7 +40,7 @@ export async function memoryDb(dataDir?: string, onQuery?: (sql: string) => void
   const { bridgePortal } = await import("./portal-bridge.mjs");
   await bridgePortal((text: string, params?: unknown[]) => lite.query(text, params));
   const db = drizzleLite(lite, { schema, logger });
-  await migrateLite(db, { migrationsFolder: MIGRATIONS });
+  await migrateAll((o) => migrateLite(db, o));
   hook.on = true;
   return db;
 }
@@ -41,7 +50,8 @@ const gm = globalThis as { __peekMigrated?: Promise<Blob> };
 function migratedImage(PGlite: typeof import("@electric-sql/pglite").PGlite): Promise<Blob> {
   gm.__peekMigrated ??= (async () => {
     const pg = new PGlite();
-    await migrateLite(drizzleLite(pg, { schema }), { migrationsFolder: MIGRATIONS });
+    const lite = drizzleLite(pg, { schema });
+    await migrateAll((o) => migrateLite(lite, o));
     const image = await pg.dumpDataDir("none");
     await pg.close();
     return image;
@@ -66,7 +76,8 @@ async function open(): Promise<Db> {
     const direct = process.env.DATABASE_URL_UNPOOLED?.trim() || url;
     const migrator = new Pool({ connectionString: direct, max: 1 });
     try {
-      await migratePg(drizzlePg(migrator, { schema }), { migrationsFolder: MIGRATIONS });
+      const pgDb = drizzlePg(migrator, { schema });
+      await migrateAll((o) => migratePg(pgDb, o));
     } finally {
       await migrator.end();
     }

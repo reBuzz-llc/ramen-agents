@@ -3,7 +3,7 @@
 // Validator's price guard, the Writer's offer reader) all go through here. A save sends the whole list in the order it
 // should read: rows with an id are kept (and only touched when they changed), rows without one are added, rows left out
 // are deleted. One transaction, so a reader never sees half a list.
-import { and, asc, desc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, max, ne, sql, type SQL } from "drizzle-orm";
 import type { Db } from "./db";
 import { assetPackageChanges, assetPackages, assetRates, assetSections } from "./db/schema";
 import { unmasked } from "./family";
@@ -11,6 +11,9 @@ import { unmasked } from "./family";
 export const MAX_ITEMS = 200;
 export const STATUSES = ["draft", "published"] as const;
 export type PackageStatus = (typeof STATUSES)[number];
+/** A package taken off the list without deleting it (a duplicate folded into the one kept, or an offer moved off
+ *  Packages): only a person sets or restores it, on the Packages page; it is in no list a key reads, and no key can touch it. */
+export const SET_ASIDE = "set_aside";
 
 export type RateIn = { id?: string; line: string };
 export type PackageIn = {
@@ -26,13 +29,23 @@ export type PackageIn = {
   /** Why this package and price, and the pages it rests on (a handover's, or the Notion toggle's). */
   why: string;
   sources: string[];
+  /** The pain point it fixes, one sentence in the words a lead's pain points use. */
+  solves?: string;
+  /** What others charge for the same, each with where it was read and the month checked; never in the email. */
+  competitors?: Competitor[];
   /** A key restoring a draft's record: the handover, the review, when it was made and by whom, as
    *  GET /v1/assets/packages gives them. Only the fields an item carries are written, and only on drafts. */
   restore?: Restore;
 };
+export type Competitor = { name: string; price: string; url: string; checked: string };
 export type Restore = Partial<{ handedOverBy: string | null; handedOverAt: Date | null; reviewedBy: string | null; reviewedAt: Date | null; reviewVerdict: "approve" | "revise" | null; reviewNote: string | null; createdAt: Date; updatedBy: string }>;
 export type Rate = { id: string; position: number; line: string; offer: string; price: string; updatedAt: string; updatedBy: string };
+export type Proposal = { fields: PackagePatch; evidence: string; note: string; by: string; via: string; at: string };
 export type Package = PackageIn & {
+  solves: string;
+  competitors: Competitor[];
+  /** An agent's change waiting for a person's Apply or Dismiss; null when none. */
+  proposal: Proposal | null;
   id: string;
   position: number;
   updatedAt: string;
@@ -66,6 +79,22 @@ const block = (v: unknown, max: number) =>
         .trim()
         .slice(0, max)
     : "";
+/** Competitor lines: at most 6, each with a name; the page an https address or nothing; checked a short date ("2026-11"). */
+export function competitorsOf(v: unknown): Competitor[] | { error: string } {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) return { error: "competitors is a list: [{name, price, url, checked}]" };
+  if (v.length > 6) return { error: "at most 6 competitors" };
+  const out: Competitor[] = [];
+  for (const [i, x] of v.entries()) {
+    const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const name = str(o.name, 80);
+    if (!name) return { error: `competitor ${i + 1} has no name` };
+    const url = str(o.url, 300);
+    if (url && !/^https:\/\/[^\s]+$/i.test(url)) return { error: `competitor ${i + 1}: the page is an https address` };
+    out.push({ name, price: str(o.price, 80), url, checked: str(o.checked, 20) });
+  }
+  return out;
+}
 const urls = (v: unknown) => (Array.isArray(v) ? v.map((u) => str(u, 500)).filter((u) => /^https?:\/\//i.test(u)).slice(0, 20) : []);
 
 /** "Starter Website: a free one-page sample ..." -> offer "Starter Website", price the rest; no ": " -> all offer. */
@@ -182,7 +211,12 @@ export function checkPackages(input: unknown, opts: { restore?: boolean } = {}):
       email: block(o.email, 8000),
       why: str(o.why, 2000),
       sources: urls(o.sources),
+      solves: str(o.solves, 300),
+      competitors: [],
     });
+    const comp = competitorsOf(o.competitors);
+    if ("error" in comp) return { ok: false, message: `package ${i + 1}: ${comp.error}` };
+    items[items.length - 1].competitors = comp;
     if (opts.restore) {
       const r = restoreOf(o);
       if ("error" in r) return { ok: false, message: `package ${i + 1}: ${r.error}` };
@@ -198,9 +232,33 @@ export async function listRates(db: Db, tenantId: string): Promise<Rate[]> {
 }
 
 export async function listPackages(db: Db, tenantId: string, only?: PackageStatus): Promise<Package[]> {
-  const where = only ? and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.status, only)) : eq(assetPackages.tenantId, tenantId);
-  const rows = await db.select().from(assetPackages).where(where).orderBy(asc(assetPackages.position));
-  return rows.map((p) => ({
+  // a set-aside package is never listed here, whatever is asked
+  const status = only && (STATUSES as readonly string[]).includes(only) ? eq(assetPackages.status, only) : ne(assetPackages.status, SET_ASIDE);
+  const rows = await db.select().from(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), status)).orderBy(asc(assetPackages.position));
+  return rows.map(packageOf);
+}
+
+/** The set-aside packages, newest first, for the folded list on the Packages page (a person's view only). */
+export async function listSetAside(db: Db, tenantId: string): Promise<(Package & { setAsideAt: string; setAsideBy: string })[]> {
+  const rows = await db.select().from(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.status, SET_ASIDE))).orderBy(desc(assetPackages.updatedAt));
+  return rows.map((r) => ({ ...packageOf(r), setAsideAt: r.updatedAt.toISOString(), setAsideBy: r.updatedBy }));
+}
+
+/** Set packages aside (a draft or a published one), or put set-aside ones back as drafts. A person's press only.
+ *  Returns the names changed. */
+export async function setAside(db: Db, tenantId: string, ids: string[], by: string, restore = false): Promise<string[]> {
+  const want = ids.filter((id) => UUID.test(id));
+  if (!want.length) return [];
+  const rows = await db
+    .update(assetPackages)
+    .set({ status: restore ? "draft" : SET_ASIDE, updatedBy: by, updatedAt: new Date() })
+    .where(and(eq(assetPackages.tenantId, tenantId), inArray(assetPackages.id, want), restore ? eq(assetPackages.status, SET_ASIDE) : ne(assetPackages.status, SET_ASIDE)))
+    .returning();
+  return rows.map((r) => r.name);
+}
+
+function packageOf(p: typeof assetPackages.$inferSelect): Package {
+  return {
     id: p.id,
     position: p.position,
     name: p.name,
@@ -220,7 +278,10 @@ export async function listPackages(db: Db, tenantId: string, only?: PackageStatu
     reviewedAt: p.reviewedAt ? p.reviewedAt.toISOString() : null,
     reviewVerdict: p.reviewVerdict === "approve" || p.reviewVerdict === "revise" ? p.reviewVerdict : null,
     reviewNote: p.reviewNote,
-  }));
+    solves: p.solves,
+    competitors: Array.isArray(p.competitors) ? p.competitors : [],
+    proposal: p.proposal && typeof p.proposal === "object" ? (p.proposal as Proposal) : null,
+  };
 }
 
 /** The latest change in a list, for the API's top-level updated_at. */
@@ -242,10 +303,11 @@ async function replace<T extends { id?: string }>(
   values: (item: T) => Record<string, unknown>,
   known?: Set<string>,
   byName = false,
+  scope?: SQL,
 ): Promise<{ ok: true; added: number; changed: number; removed: number } | { ok: false; message: string }> {
   return db.transaction(async (tx) => {
     const t = tx as unknown as Db;
-    const existing = (await t.select().from(table).where(eq(table.tenantId, tenantId))) as unknown as (Record<string, unknown> & { id: string; position: number })[];
+    const existing = (await t.select().from(table).where(scope ? and(eq(table.tenantId, tenantId), scope) : eq(table.tenantId, tenantId))) as unknown as (Record<string, unknown> & { id: string; position: number })[];
     const byId = new Map(existing.map((r) => [r.id, r]));
     // a key's full replace without ids updates the rows of the same name in place
     if (byName && !known) items = withIdsByName(existing as unknown as { id: string; name: string }[], items as unknown as { id?: string; name: string }[]) as unknown as T[];
@@ -305,6 +367,8 @@ export const savePackages = (db: Db, tenantId: string, items: PackageIn[], by: s
     (x) => ({ name: x.name, price: x.price, offer: x.offer, buyer: x.buyer, deliverables: x.deliverables, status: x.status, email: x.email, why: x.why, sources: x.sources, ...(x.restore && x.status === "draft" ? x.restore : {}) }),
     known,
     true,
+    // a set-aside package is out of every list save: never changed, deleted or matched by name here
+    ne(assetPackages.status, SET_ASIDE),
   );
 
 /** The ids a page loaded ({known: [...]}), or undefined when the caller sent none (a full replace). */
@@ -312,7 +376,7 @@ export function knownIds(v: unknown): Set<string> | undefined {
   return Array.isArray(v) ? new Set(v.filter((x): x is string => typeof x === "string" && UUID.test(x))) : undefined;
 }
 
-export type DraftIn = { name: string; price: string; offer: string; buyer: string; deliverables: string[]; why: string; sources: string[] };
+export type DraftIn = { name: string; price: string; offer: string; buyer: string; deliverables: string[]; why: string; sources: string[]; solves?: string; competitors?: Competitor[] };
 
 /** A bot's handover as a draft package: a name, a price and something the client gets; never a status. */
 export function checkDraft(input: unknown): { ok: true; draft: DraftIn } | { ok: false; message: string } {
@@ -325,15 +389,33 @@ export function checkDraft(input: unknown): { ok: true; draft: DraftIn } | { ok:
   const deliverables = lines(o.deliverables, 50);
   if (!deliverables.length) return { ok: false, message: "a handed-over package needs at least one deliverable" };
   const sources = urls(o.sources);
-  return { ok: true, draft: { name, price, offer: str(o.offer, 1000), buyer: str(o.buyer, 1000), deliverables, why: str(o.why, 2000), sources } };
+  const competitors = competitorsOf(o.competitors);
+  if ("error" in competitors) return { ok: false, message: competitors.error };
+  return { ok: true, draft: { name, price, offer: str(o.offer, 1000), buyer: str(o.buyer, 1000), deliverables, why: str(o.why, 2000), sources, solves: str(o.solves, 300), competitors } };
 }
 
 /** A bot's handover lands as a draft: the same bot's earlier draft of that name is updated in place;
  *  otherwise a new draft goes to the end of the list. A published package, or a draft a person made, is never touched,
  *  and nothing a bot sends is ever published: the owner prices and publishes on the page. */
-export async function addDraft(db: Db, tenantId: string, d: DraftIn, by: string): Promise<{ id: string; created: boolean }> {
+export async function addDraft(db: Db, tenantId: string, d: DraftIn, by: string): Promise<{ id: string; created: boolean } | { refused: string }> {
   return db.transaction(async (tx) => {
     const t = tx as unknown as Db;
+    // a name already on the list (or set aside) is not handed over again, except as this bot's own draft of it: a change to
+    // a package someone kept is proposed on that package (POST /v1/assets/packages/<id>/proposal), never a second row
+    const named = await t
+      .select({ id: assetPackages.id, name: assetPackages.name, status: assetPackages.status, handedOverBy: assetPackages.handedOverBy, handedOverAt: assetPackages.handedOverAt })
+      .from(assetPackages)
+      .where(and(eq(assetPackages.tenantId, tenantId), sql`lower(${assetPackages.name}) = ${d.name.toLowerCase()}`))
+      .orderBy(asc(assetPackages.position));
+    const own = named.some((r) => r.status === "draft" && r.handedOverBy === by && !!r.handedOverAt);
+    const taken = named.find((r) => r.status !== SET_ASIDE) ?? named[0];
+    if (taken && !own)
+      return {
+        refused:
+          taken.status === SET_ASIDE
+            ? `"${taken.name}" was set aside on the Packages page (folded into a kept package, or moved off the list): propose the change on the kept package instead (POST /v1/assets/packages/<id>/proposal)`
+            : `"${taken.name}" is already on the Packages page (${taken.status}): propose a change to it with POST /v1/assets/packages/${taken.id}/proposal instead of handing over a second package of that name`,
+      };
     const [same] = await t
       .select({ id: assetPackages.id })
       .from(assetPackages)
@@ -385,6 +467,9 @@ export const packageJson = (p: Package) => ({
   review_note: p.reviewNote,
   updated_at: p.updatedAt,
   updated_by: p.updatedBy,
+  solves: p.solves,
+  competitors: p.competitors,
+  proposal: p.proposal,
 });
 
 /** Publish drafts: a person's click only, never a key. Only the company's drafts among `ids` change;
@@ -477,7 +562,7 @@ export async function reviewDraft(db: Db, tenantId: string, r: ReviewIn, now = n
 // ---- one package at a time (Edit package used to open every package's form at once) ------------------------------------
 /** The fields a person edits on one package; a save sends only the ones that changed, so a price edit never writes the
  *  email (nor anything a bot changed meanwhile in another field). */
-export const PACKAGE_FIELDS = ["name", "price", "offer", "buyer", "deliverables", "status", "email", "why", "sources"] as const;
+export const PACKAGE_FIELDS = ["name", "price", "offer", "buyer", "deliverables", "status", "email", "why", "sources", "solves", "competitors"] as const;
 export type PackageField = (typeof PACKAGE_FIELDS)[number];
 export type PackagePatch = Partial<Pick<PackageIn, PackageField>>;
 
@@ -502,6 +587,9 @@ export async function updatePackage(db: Db, tenantId: string, id: string, patch:
   if (!UUID.test(id)) return { ok: false, status: 404, message: "no such package" };
   const [row] = await db.select().from(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.id, id)));
   if (!row) return { ok: false, status: 404, message: "no such package: it was deleted; reload the page" };
+  if (row.status === SET_ASIDE) return { ok: false, status: 409, message: `${row.name} is set aside: restore it on the Packages page first` };
+  // publishing is the Publish button's (one at a time for a manager, several for the owner), never a Save
+  if (patch.status === "published" && row.status !== "published") return { ok: false, status: 400, message: "a draft is published with its Publish button, not with Save" };
   if (since && row.updatedAt.toISOString() !== since)
     return { ok: false, status: 409, message: `${row.name} was changed by ${row.updatedBy || "someone"} at ${row.updatedAt.toISOString().slice(11, 16)} UTC since you opened it: reload to see it, then edit again` };
   const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((row as Record<string, unknown>)[k])));
@@ -513,6 +601,7 @@ export async function updatePackage(db: Db, tenantId: string, id: string, patch:
 
 /** A new package at the end of the list. */
 export async function addPackage(db: Db, tenantId: string, item: PackagePatch & { name: string }, by: string): Promise<OneResult> {
+  if (item.status === "published") return { ok: false, status: 400, message: "a new package starts as a draft: publish it with its Publish button" };
   const c = checkPackages([item]);
   if (!c.ok) return { ok: false, status: 400, message: c.message.replace(/^package 1/, "the package") };
   const [m] = await db.select({ n: max(assetPackages.position) }).from(assetPackages).where(eq(assetPackages.tenantId, tenantId));
@@ -525,12 +614,13 @@ export async function addPackage(db: Db, tenantId: string, item: PackagePatch & 
 /** One package removed (the others keep their order). */
 export async function deletePackage(db: Db, tenantId: string, id: string): Promise<{ ok: boolean; message?: string }> {
   if (!UUID.test(id)) return { ok: false, message: "no such package" };
-  const gone = await db.delete(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.id, id))).returning();
+  // a set-aside package stays until the owner says otherwise: Restore it first to delete it
+  const gone = await db.delete(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.id, id), ne(assetPackages.status, SET_ASIDE))).returning();
   return gone.length ? { ok: true } : { ok: false, message: "no such package" };
 }
 
 // ---- a key's change to one package (for the Validator: approved email rewrites) ----------------------------------------
-export const KEY_FIELDS = ["email", "price", "name"] as const;
+export const KEY_FIELDS = ["email", "price", "name", "solves", "competitors"] as const;
 
 /** PATCH /v1/assets/packages/<id> with a board:write key: only the given name, price or email change, each change kept in
  *  asset_package_changes (field, before, after, by, key). `since` (the package's updated_at as read) refuses a stale write
@@ -539,14 +629,16 @@ export async function keyPatchPackage(db: Db, tenantId: string, id: string, raw:
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, status: 400, message: "send {fields: {email?, price?, name?}, by}" };
   const o = raw as Record<string, unknown>;
   const other = Object.keys(o).find((k) => !(KEY_FIELDS as readonly string[]).includes(k));
-  if (other) return { ok: false, status: 400, message: `a key changes only email, price or name, not ${other}` };
+  if (other) return { ok: false, status: 400, message: `a key changes only email, price, name, solves or competitors, not ${other}` };
   const c = checkPatch(o);
   if (!c.ok) return { ok: false, status: 400, message: c.message };
   if (!UUID.test(id)) return { ok: false, status: 404, message: "no such package" };
-  const [row] = await db.select().from(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.id, id)));
+  const [row] = await db.select().from(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.id, id), ne(assetPackages.status, SET_ASIDE)));
   if (!row) return { ok: false, status: 404, message: "no such package" };
   if (row.status === "published" && ((c.patch.name !== undefined && c.patch.name !== row.name) || (c.patch.price !== undefined && c.patch.price !== row.price)))
     return { ok: false, status: 405, message: "a key never changes a published package's name or price: the owner does that on the Packages page" };
+  if (row.status === "published" && (c.patch.solves !== undefined || c.patch.competitors !== undefined))
+    return { ok: false, status: 405, message: "a key sets solves and competitors on a draft only: a published package's are the owner's" };
   const before = row as Record<string, unknown>;
   const r = await updatePackage(db, tenantId, id, c.patch, by.slice(0, 80) || via, since);
   if (!r.ok) return r;
@@ -555,4 +647,56 @@ export async function keyPatchPackage(db: Db, tenantId: string, id: string, raw:
     .map(([field, v]) => ({ tenantId, packageId: id, field, old: (before[field] ?? null) as object, new: v as object, by: by.slice(0, 80), via }));
   if (lines.length) await db.insert(assetPackageChanges).values(lines);
   return r;
+}
+
+// ---- an agent's proposed change to a package (the owner or a manager applies or dismisses it) -----------------------
+export const PROPOSAL_FIELDS = ["name", "price", "offer", "buyer", "deliverables", "email", "why", "solves", "competitors"] as const;
+export const EVIDENCE_MAX = 400;
+
+/** A proposal's body: {fields: {...}, evidence, note?, by?}. Evidence is required: what the change rests on. */
+export function checkProposal(raw: unknown, keyName: string): { ok: true; proposal: Omit<Proposal, "at" | "via"> } | { ok: false; message: string } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, message: "send {fields: {name?, price?, offer?, buyer?, deliverables?, email?, why?, solves?, competitors?}, evidence, note?, by?}" };
+  const o = raw as Record<string, unknown>;
+  const f = o.fields;
+  if (!f || typeof f !== "object" || Array.isArray(f)) return { ok: false, message: "send the changed fields as fields: {...}" };
+  const other = Object.keys(f).find((k) => !(PROPOSAL_FIELDS as readonly string[]).includes(k));
+  if (other) return { ok: false, message: `a proposal changes ${PROPOSAL_FIELDS.join(", ")}; not ${other}` };
+  const c = checkPatch(f);
+  if (!c.ok) return { ok: false, message: c.message };
+  const evidence = typeof o.evidence === "string" ? o.evidence.replace(/\s+/g, " ").trim() : "";
+  if (!evidence) return { ok: false, message: "a proposal needs evidence: what it rests on, such as the sends and replies from GET /v1/stats/packages, or a competitor's page and the month it was read" };
+  if (evidence.length > EVIDENCE_MAX) return { ok: false, message: `evidence is ${evidence.length} characters; keep it to ${EVIDENCE_MAX}` };
+  const note = typeof o.note === "string" ? o.note.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  const by = typeof o.by === "string" && o.by.trim() ? o.by.trim().slice(0, 80) : keyName;
+  return { ok: true, proposal: { fields: c.patch, evidence, note, by } };
+}
+
+/** Put an agent's proposal on a package (not a set-aside one). One waits at a time: the same agent's newer one replaces
+ *  it; another agent's is refused until a person decides. Nothing on the package changes. */
+export async function propose(db: Db, tenantId: string, id: string, p: Omit<Proposal, "at" | "via">, via: string, now = new Date()): Promise<OneResult> {
+  if (!UUID.test(id)) return { ok: false, status: 404, message: "no such package" };
+  const [row] = await db.select().from(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.id, id), ne(assetPackages.status, SET_ASIDE)));
+  if (!row) return { ok: false, status: 404, message: "no such package (or it is set aside)" };
+  const waiting = row.proposal as Proposal | null;
+  if (waiting && waiting.by !== p.by) return { ok: false, status: 409, message: `${waiting.by}'s proposal on ${row.name} waits for a person's Apply or Dismiss` };
+  await db.update(assetPackages).set({ proposal: { ...p, via, at: now.toISOString() } }).where(eq(assetPackages.id, row.id));
+  return { ok: true, package: (await listPackages(db, tenantId)).find((x) => x.id === row.id)! };
+}
+
+/** A person's decision on the waiting proposal: apply writes its fields as that person (Save's rules: Publish stays the
+ *  button's), dismiss clears it. */
+export async function decideProposal(db: Db, tenantId: string, id: string, apply: boolean, by: string): Promise<OneResult> {
+  if (!UUID.test(id)) return { ok: false, status: 404, message: "no such package" };
+  const [row] = await db.select().from(assetPackages).where(and(eq(assetPackages.tenantId, tenantId), eq(assetPackages.id, id), ne(assetPackages.status, SET_ASIDE)));
+  if (!row) return { ok: false, status: 404, message: "no such package (or it is set aside)" };
+  const waiting = row.proposal as Proposal | null;
+  if (!waiting) return { ok: false, status: 409, message: `no proposal waits on ${row.name}: reload the page` };
+  if (apply) {
+    const c = checkPatch(waiting.fields);
+    if (!c.ok) return { ok: false, status: 400, message: c.message };
+    const r = await updatePackage(db, tenantId, id, c.patch, by);
+    if (!r.ok) return r;
+  }
+  await db.update(assetPackages).set({ proposal: null }).where(eq(assetPackages.id, row.id));
+  return { ok: true, package: (await listPackages(db, tenantId)).find((x) => x.id === row.id)! };
 }

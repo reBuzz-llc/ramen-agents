@@ -14,8 +14,8 @@ const src = (f: string) => readFileSync(path.join(process.cwd(), f), "utf8");
 
 describe("the Settings section", () => {
   it("one page per kind, in nav order; API keys only for the owner; Notion is no page of its own", () => {
-    expect(SETTINGS.map((p) => p.slug)).toEqual(["company", "people", "rates", "keys", "my-view", "appearance", "treasure-hunt"]); // Treasure Hunt: the owner's, where the build turns it on
-    expect(settingsFor("owner").map((p) => p.slug)).toEqual(["company", "people", "rates", "keys", "my-view", "appearance"]);
+    expect(SETTINGS.map((p) => p.slug)).toEqual(["company", "people", "rates", "keys", "my-view", "appearance", "notice", "treasure-hunt"]); // Notice: the owner's only. Treasure Hunt: the owner's, where the build turns it on
+    expect(settingsFor("owner").map((p) => p.slug)).toEqual(["company", "people", "rates", "keys", "my-view", "appearance", "notice"]);
     expect(settingsFor("manager").map((p) => p.slug)).toEqual(["company", "people", "rates", "my-view", "appearance"]);
     expect(settingsFor("member").map((p) => p.slug)).toEqual(["company", "people", "rates", "my-view", "appearance"]);
   });

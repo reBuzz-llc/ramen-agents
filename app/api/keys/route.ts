@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { publicReason } from "@/lib/errors";
 import { guard } from "@/lib/guard";
 import { sameOrigin } from "@/lib/same-origin";
+import { recordPress } from "@/lib/session-press";
 import { defaultScopes, isScope, KEY_NAME, replaceKey } from "@/lib/api-keys";
 
 // POST {name, scopes?}: mint a board API key from Settings > API keys (owner only). The token is in this answer and
@@ -18,7 +19,9 @@ export async function POST(req: Request) {
   if (asked && !asked.every(isScope)) return NextResponse.json({ ok: false, error: "Unknown scope." }, { status: 400 });
   const scopes = asked && asked.length ? [...new Set(asked)] : defaultScopes(name);
   try {
-    const k = await replaceKey(await db(), g.who.tenantId, name, scopes);
+    const d = await db();
+    const k = await replaceKey(d, g.who.tenantId, name, scopes);
+    await recordPress(d, g.who, "keys.create", "api_key", k.id);
     return NextResponse.json({ ok: true, id: k.id, name, scopes, token: k.token, revoked: k.revoked }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return NextResponse.json({ ok: false, error: publicReason(err, "keys.mint") }, { status: 500 });

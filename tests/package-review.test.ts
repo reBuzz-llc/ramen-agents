@@ -26,12 +26,17 @@ describe("reviewDraft", () => {
     const { tenant } = await createTenant(db, "Acme", "acme", { email: "o@acme.example", name: "Olu" });
     // a published package and a person's draft with the same name, and two agents' drafts
     await db.insert(assetPackages).values([
-      { tenantId: tenant.id, position: 1, name: "Starter Website", status: "published", updatedBy: "Olu" },
+      { tenantId: tenant.id, position: 1, name: "Starter Website Live", status: "published", updatedBy: "Olu" },
       { tenantId: tenant.id, position: 2, name: "Menu Online", status: "draft", updatedBy: "Olu" },
     ]);
     const older = await addDraft(db, tenant.id, draft("Starter Website"), "Scout");
+    if ("refused" in older) throw new Error(older.refused);
     await new Promise((r) => setTimeout(r, 5));
-    const newer = await addDraft(db, tenant.id, draft("starter website"), "Package Designer");
+    // another agent's draft of the same name is refused (one row per name): it proposes a change on that one instead
+    expect(await addDraft(db, tenant.id, draft("starter website"), "Package Designer")).toEqual({ refused: expect.stringMatching(/already on the Packages page \(draft\)/) });
+    const newer = await addDraft(db, tenant.id, draft("Starter Website"), "Scout"); // its own: updated in place
+    if ("refused" in newer) throw new Error(newer.refused);
+    expect(newer.id).toBe(older.id);
 
     const at = new Date("2026-11-09T10:00:00Z");
     const r = await reviewDraft(db, tenant.id, { name: "Starter Website", verdict: "revise", note: "the price is missing", by: "The CEO" }, at);
@@ -39,7 +44,6 @@ describe("reviewDraft", () => {
     const all = await listPackages(db, tenant.id);
     const byId = new Map(all.map((p) => [p.id, p]));
     expect(byId.get(newer.id)).toMatchObject({ reviewedBy: "The CEO", reviewVerdict: "revise", reviewNote: "the price is missing", reviewedAt: at.toISOString() });
-    expect(byId.get(older.id)?.reviewedBy).toBeNull();
     expect(all.filter((p) => p.status === "published" || !p.handedOverBy).every((p) => p.reviewedBy === null)).toBe(true);
     expect(packageJson(byId.get(newer.id)!)).toMatchObject({ reviewed_by: "The CEO", review_verdict: "revise", review_note: "the price is missing" });
 
@@ -47,8 +51,8 @@ describe("reviewDraft", () => {
     expect(await reviewDraft(db, tenant.id, { name: "Menu Online", verdict: "approve", note: "", by: "The CEO" })).toBeNull();
     expect(await reviewDraft(db, tenant.id, { name: "Nothing Like It", verdict: "approve", note: "", by: "The CEO" })).toBeNull();
 
-    // the Designer hands it over again: a new text, so the old review goes
-    await addDraft(db, tenant.id, { ...draft("Starter Website"), price: "$990" }, "Package Designer");
+    // its agent hands it over again: a new text, so the old review goes
+    await addDraft(db, tenant.id, { ...draft("Starter Website"), price: "$990" }, "Scout");
     expect((await listPackages(db, tenant.id)).find((p) => p.id === newer.id)).toMatchObject({ reviewedBy: null, reviewVerdict: null, reviewNote: null });
   });
 });

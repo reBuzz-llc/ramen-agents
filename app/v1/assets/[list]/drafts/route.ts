@@ -16,6 +16,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ list: string }
   const by = typeof b?.by === "string" && b.by.trim() ? b.by.trim().slice(0, 80) : k.key.name;
   try {
     const r = await addDraft(k.d, k.key.tenantId, c.draft, by);
+    if ("refused" in r) return fail(409, "conflict", r.refused);
     return NextResponse.json({ ok: true, id: r.id, created: r.created, status: "draft" }, { status: r.created ? 201 : 200 });
   } catch (err) {
     return failed(err, "v1.assets.drafts");

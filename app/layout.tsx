@@ -6,9 +6,11 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/roles";
 import { draftCount } from "@/lib/samples";
 import { readsWith } from "@/lib/session-hint";
+import { noticeForPerson } from "@/lib/team-notice";
 import { htmlAttrs, TEXT_COOKIE, THEME_COOKIE } from "@/lib/appearance";
 import FreshPages from "./fresh-pages";
 import NavLinks from "./nav-links";
+import TeamNoticeBanner from "./team-notice-banner";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -31,11 +33,18 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // the Samples link and its badge, for everyone on the team; the bar never fails on it. Counted
-  // alongside the sign-in check, and shown only if that check passes
-  const [got, jar] = await Promise.all([readsWith(await sessionHint(), me, async (t) => draftCount(await db(), t.tenantId).catch(() => 0)), cookies()]);
+  // the Samples link and its badge, for everyone on the team, and the team notice (lib/team-notice.ts) if this person has
+  // not pressed Seen; the bar never fails on either. Read alongside the sign-in check, and shown only if that check passes
+  const [got, jar] = await Promise.all([
+    readsWith(await sessionHint(), me, async (t) => {
+      const d = await db();
+      return Promise.all([draftCount(d, t.tenantId).catch(() => 0), noticeForPerson(d, t.tenantId, t.userId).catch(() => null)]);
+    }),
+    cookies(),
+  ]);
   const who = got?.who ?? null;
-  const samples = who && who.acked && can(who.role, "samples.review") ? got!.data : null;
+  const samples = who && who.acked && can(who.role, "samples.review") ? got!.data[0] : null;
+  const teamNotice = who && who.acked ? got!.data[1] : null;
   return (
     <html lang="en" {...htmlAttrs(jar.get(THEME_COOKIE)?.value, jar.get(TEXT_COOKIE)?.value)}>
       <body className="min-h-screen">
@@ -55,6 +64,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             )}
           </nav>
         </header>
+        {teamNotice ? (
+          <div className="mx-auto max-w-5xl px-5 pt-4">
+            <TeamNoticeBanner key={teamNotice.id} id={teamNotice.id} text={teamNotice.text} link={teamNotice.link} />
+          </div>
+        ) : null}
         <main className="mx-auto max-w-5xl px-5 pt-8 has-[[data-wide]]:max-w-none pb-[max(2rem,env(safe-area-inset-bottom))]">{children}</main>
       </body>
     </html>

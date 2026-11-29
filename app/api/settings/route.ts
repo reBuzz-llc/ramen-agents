@@ -6,6 +6,9 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { guard } from "@/lib/guard";
+import { me } from "@/lib/auth";
+import { recordPress } from "@/lib/session-press";
+import { isSettingsAction } from "@/lib/person-activity";
 import { can, canSetRole, type Role } from "@/lib/roles";
 import { sameOrigin } from "@/lib/same-origin";
 import { settingsOf, updateSettings } from "@/lib/tenants";
@@ -16,6 +19,8 @@ import { displayName } from "@/lib/display-name";
 import { withOffBoard } from "@/lib/team-board";
 import { goalFromForm, goalsOf, validTimeZone } from "@/lib/send-goals";
 import { worldBase } from "@/lib/world-share";
+import { EXTRAS, OUTCOMES } from "@/lib/leaderboard";
+import { settingsAction } from "@/lib/own";
 
 // Back to the page the form was on: its Settings page (lib/settings-nav.ts sectionOf), or the Clock page's "Manage
 // projects" (a form there sends return=/). Kept per request, never in a module variable shared by requests running at once.
@@ -26,8 +31,20 @@ const num = (v: FormDataEntryValue | null) => {
   return String(v ?? "").trim() && Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined;
 };
 
-// One form endpoint for Settings; each action checks its own role.
+// One form endpoint for Settings; each action checks its own role. A save that went through its role check (it answers
+// by going back to the page, 303) is kept in the press log by its action, for This week's per-person drop-down.
 export async function POST(req: Request) {
+  const copy = req.clone();
+  const res = await handle(req);
+  if (res.status === 303) {
+    const action = String((await copy.formData().catch(() => null))?.get("action") ?? "").slice(0, 40);
+    const who = isSettingsAction(action) ? await me().catch(() => null) : null;
+    if (who) await recordPress(await db(), who, "settings.save", "settings", action);
+  }
+  return res;
+}
+
+async function handle(req: Request): Promise<Response> {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const form = await req.formData();
   const action = String(form.get("action") ?? "");
@@ -59,6 +76,10 @@ export async function POST(req: Request) {
     await updateSettings(d, g.who.tenantId, () => ({ sendGoals: s.sendGoals, timezone: s.timezone }));
     return back(req, "Daily send goals saved. They apply from the next Fill my pack or Mark sent.");
   }
+  // the company's own features' Settings (lib/own.ts): their answer, or null when the action is not theirs
+  const own = await settingsAction(d, action, form);
+  if (own) return "res" in own ? own.res : back(req, own.message);
+
   if (action === "worldUrl") {
     // the live world's address on the Family page: the owner's
     const g = await guard("settings.rates");
@@ -100,9 +121,9 @@ export async function POST(req: Request) {
     const g = await guard("settings.rates");
     if ("res" in g) return g.res;
     const s = await settingsOf(d, g.who.tenantId);
-    s.points = { sent: num(form.get("sent")), replies: num(form.get("replies")), meetings: num(form.get("meetings")), clients: num(form.get("clients")) };
+    s.points = Object.fromEntries([...OUTCOMES, ...EXTRAS].map((k) => [k, num(form.get(k))])) as typeof s.points;
     await updateSettings(d, g.who.tenantId, () => ({ points: s.points }));
-    return back(req, "Leaderboard points saved. The board uses them from now, for the whole week and month.");
+    return back(req, "Leaderboard points saved. The board uses them from now, for every period it shows.");
   }
   if (action === "addProject") {
     const g = await guard("projects.manage");

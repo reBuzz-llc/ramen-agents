@@ -19,6 +19,7 @@ import { placeOf } from "./lead-filters";
 import { FENCED, isListed } from "./research-first";
 import { saveWarning } from "./pain-point-check";
 import { e164 } from "./phone";
+import { onLeadWrite as ownLeadWrite } from "./own";
 
 type Kind = "text" | "number" | "list" | "date" | "json";
 type Prop = keyof typeof leads.$inferSelect;
@@ -172,6 +173,7 @@ export function splitStatus(v: unknown): { email_status: string | null; whatsapp
 export const BOT_SNAPSHOT: Record<string, "botDraft" | "botWhatsapp"> = { draft_email: "botDraft", draft_whatsapp: "botWhatsapp" };
 
 /** A row as the API answers it: every field under its Neon name, Notion's combined `status`, and the row's meta. */
+
 export function toApi(r: typeof leads.$inferSelect): Lead {
   const out: Lead = { id: r.id, rev: Number(r.rev) };
   for (const f of FIELDS) out[f.key] = r[f.prop] ?? null;
@@ -443,6 +445,8 @@ export async function writeLead(
       .set({ ...(set as Partial<typeof leads.$inferInsert>), updatedAt: now, rev: sql`nextval('leads_rev_seq')`, lastActorName: who.actorName, lastActorKind: who.actorKind })
       .where(eq(leads.id, cur.id))
       .returning();
+    // the company's own features follow the lead's change (lib/own.ts)
+    await ownLeadWrite(tx as unknown as Db, { tenantId, leadId: cur.id, written, person: actor.kind === "person", importing: !!opts.import, who });
     // The ids of the changes applied here: what an Undo of this step restores (undoChanges).
     const saved = history.length ? await tx.insert(leadCells).values(history).returning() : [];
     return { ok: true as const, created: false, lead: toApi(row), written, refused, changes: saved.filter((h) => h.outcome === "applied").map((h) => Number(h.id)) };

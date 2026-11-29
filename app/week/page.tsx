@@ -2,6 +2,7 @@ import { pageMe } from "@/lib/page-me";
 import { publicReason } from "@/lib/errors";
 import { db } from "@/lib/db";
 import Link from "next/link";
+import { Fragment } from "react";
 import { scoreFacts } from "@/lib/lead-queue";
 import { can } from "@/lib/roles";
 import GoalsNudge from "../goals-nudge";
@@ -19,6 +20,8 @@ import PeriodPicker from "./period-picker";
 import { displayName } from "@/lib/display-name";
 import { goalsOf } from "@/lib/send-goals";
 import { offBoardIds, onBoard } from "@/lib/team-board";
+import { activityOf } from "@/lib/person-activity";
+import PersonActivity from "./person-activity";
 
 export const metadata = { title: "This week · Productive Peek" };
 
@@ -41,7 +44,7 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
   const step = who.settings.updates?.rounding ?? 0;
   // The team's rows and the board's leads and tasks (Peek's own) at once.
   // one wave: the follow-ups and the drafts fixed are asked with the rest, not after them
-  const [{ people, clicks, shiftRows: shiftsFrom }, boards, projectList, followUps, fixed, taken, longOpen, dataFrom, approved] = await Promise.all([
+  const [{ people, clicks, shiftRows: shiftsFrom }, boards, projectList, followUps, fixed, taken, longOpen, dataFrom, approved, activityAll] = await Promise.all([
     weekRows(d, who.tenantId, from),
     scoreFacts(d, who.tenantId, from, tz).then(
       ({ leads }) => ({ leads, error: "" }),
@@ -58,6 +61,8 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
     longOpenShifts(d, who.tenantId),
     firstDataDay(d, who.tenantId, tz),
     approvedIn(d, who.tenantId, weeks),
+    // what each person did (the drop-down under a name): the team view reads everyone, a member only themself
+    activityOf(d, who.tenantId, can(who.role, "week.team") ? null : [who.userId], from, until, tz).catch(() => null),
   ]);
   const shiftRows = shiftsFrom.filter((s) => s.startedAt < until);
   const myName = displayName(who.name, who.email);
@@ -79,6 +84,21 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
   const { leads, error: boardError } = boards;
   const all = onBoard(scoreboard(people, clicks, leads, shiftRows, from, end, step, until, tz), off);
   const rows = team ? all : all.filter((r) => r.userId === who.userId);
+  // what each person did in the period (the drop-down under a name, ?who=<id>): the people shown, and for the owner
+  // also those on no board (the owner's own account, anyone switched off), whose actions are in no total
+  const offShown = who.role === "owner" ? people.filter((p) => off.has(p.id)).map((p) => ({ userId: p.id, name: displayName(p.name ?? "", p.email ?? ""), role: p.role })) : [];
+  const shownIds = new Set([...rows.map((r) => r.userId), ...offShown.map((p) => p.userId)]);
+  const activity = activityAll ? new Map([...activityAll].filter(([id]) => shownIds.has(id))) : null;
+  const open = one(sp.who);
+  const openId = open && activity?.has(open) ? open : null;
+  // the same address with the drop-down for this person open, or closed when it is open already
+  const toggle = (id: string) => {
+    const q = new URLSearchParams();
+    for (const k of ["p", "from", "to", "at"]) if (one(sp[k])) q.set(k, one(sp[k])!);
+    if (openId !== id) q.set("who", id);
+    const t = q.toString();
+    return `/week${t ? `?${t}` : ""}`;
+  };
   const keyResults = who.settings.keyResults ?? {};
   // the week's key results measure one week only
   const kr = period.key === "week" ? keyResults : {};
@@ -136,10 +156,11 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
         <span className="text-muted"> (an agent&apos;s email or WhatsApp draft a person rewrote: what the agents learn from)</span>
       </p>
       <div className="relative mt-6 overflow-x-auto">
-      <table className="w-full min-w-[44rem] text-sm tabular-nums">
+      <table className="w-full min-w-[48rem] text-sm tabular-nums">
         <thead>
           <tr className="text-left text-xs text-muted">
             <th className="py-2 font-normal">Person</th>
+            <th className="py-2 text-right font-normal" title="What this person did on Peek in this period: press the number to see it below the row">Did</th>
             <th className="py-2 text-right font-normal" title="Leads this person has taken and not yet sent or given back, right now">{period.current && period.weekStart ? "Taken" : "Taken now"}</th>
             <th className="py-2 text-right font-normal" title={`Emails sent, against ${goals.email} a day times ${days} working day${days === 1 ? "" : "s"} so far`}>
               Emails / goal
@@ -156,7 +177,8 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((r) => (
-            <tr key={r.userId}>
+            <Fragment key={r.userId}>
+            <tr>
               <td className="py-2">
                 {r.name} <span className="text-xs text-muted">{r.role}</span>
                 {longOpen.get(r.userId) ? (
@@ -164,6 +186,9 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
                     Clock open {longOpen.get(r.userId)!.hours} hours: close it before approving
                   </Link>
                 ) : null}
+              </td>
+              <td data-did className="py-2 text-right">
+                <DidLink n={activity?.get(r.userId)?.length} open={openId === r.userId} href={toggle(r.userId)} name={r.name} />
               </td>
               <td data-taken className="py-2 text-right">
                 {taken.get(r.userId) ? (
@@ -192,11 +217,35 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
                 ) : null}
               </td>
             </tr>
+            {openId === r.userId ? (
+              <tr>
+                <td colSpan={10} className="pb-4">
+                  <PersonActivity name={r.name} events={activity!.get(r.userId)!} tz={tz} />
+                </td>
+              </tr>
+            ) : null}
+            </Fragment>
           ))}
         </tbody>
       </table>
       </div>
+      {offShown.length ? (
+        <div data-off-board className="mt-3 text-sm">
+          <p className="text-muted">
+            On no team board (their actions are in no total):{" "}
+            {offShown.map((p, i) => (
+              <span key={p.userId}>
+                {i ? " · " : ""}
+                {p.name} <span className="text-xs">{p.role}</span> <DidLink n={activity?.get(p.userId)?.length} open={openId === p.userId} href={toggle(p.userId)} name={p.name} />
+              </span>
+            ))}
+          </p>
+          {offShown.map((p) => (openId === p.userId ? <PersonActivity key={p.userId} name={p.name} events={activity!.get(p.userId)!} tz={tz} /> : null))}
+        </div>
+      ) : null}
+      {activity ? null : <p className="mt-3 text-sm text-muted">What each person did could not be read just now. Reload the page in a moment.</p>}
       <p className="mt-3 text-xs text-muted">
+        Did: what each person did on Peek in this period (clock, leads, samples, files, approvals, Settings); press the number to open it under the row.
         Taken: the leads each person holds now (taken in Send next or the WhatsApp pack, not yet sent or given back); click the number for the list.
         Goals: {goals.email} emails and {goals.whatsapp} WhatsApp messages a day for each person
         (Settings → Company), times the {days} working day{days === 1 ? "" : "s"} so far in this period. A reply, meeting or client counts in the period it was first reached.
@@ -205,6 +254,16 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
       {!period.weekStart && weeks.length ? <WeekStatements weeks={weeks} rows={rows} approved={approved} /> : null}
       <HoursByProject rows={rows} shiftRows={shiftRows} projectList={projectList} end={end} />
     </div>
+  );
+}
+
+/** The count of what a person did; pressing it opens (or closes) their list under the row, on this page. */
+function DidLink({ n, open, href, name }: { n: number | undefined; open: boolean; href: string; name: string }) {
+  if (n === undefined) return <span className="text-muted">–</span>;
+  return (
+    <Link href={href} scroll={false} aria-expanded={open} className="inline-flex min-h-11 items-center justify-end gap-1 text-accent-ink hover:underline" aria-label={`${n} things ${name} did in this period: ${open ? "close" : "open"} the list`}>
+      {n} <span aria-hidden>{open ? "▴" : "▾"}</span>
+    </Link>
   );
 }
 

@@ -21,7 +21,8 @@ function Step({ href, dir }: { href: string | null; dir: "prev" | "next" }) {
   );
 }
 
-export default function PeriodPicker({ period, steps }: { period: Period; steps?: { prev: string; next: string | null } }) {
+/** `base`: the page the choices open (This week by default; the Leaderboard uses the same row). */
+export default function PeriodPicker({ period, steps, base = "/week" }: { period: Period; steps?: { prev: string; next: string | null }; base?: string }) {
   const chip = (on: boolean) => `inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm whitespace-nowrap ${on ? "border-accent bg-accent-tint font-semibold text-accent-ink" : "border-line bg-panel text-muted hover:text-ink"}`;
   return (
     <div data-period-picker className="mt-4">
@@ -29,14 +30,14 @@ export default function PeriodPicker({ period, steps }: { period: Period; steps?
       {steps ? <Step href={steps.prev} dir="prev" /> : null}
       <nav aria-label="Period" className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
         {PERIOD_KEYS.filter((k) => k !== "range").map((k) => (
-          <Link key={k} href={k === "week" ? "/week" : `/week?p=${k}`} prefetch={false} aria-current={period.key === k ? "page" : undefined} className={chip(period.key === k)}>
+          <Link key={k} href={k === "week" ? base : `${base}?p=${k}`} prefetch={false} aria-current={period.key === k ? "page" : undefined} className={chip(period.key === k)}>
             {PERIOD_LABEL[k]}
           </Link>
         ))}
       </nav>
       {steps ? <Step href={steps.next} dir="next" /> : null}
       </div>
-      <form action="/week" method="get" aria-label="Date range" className="mt-2 flex flex-wrap items-end gap-2">
+      <form action={base} method="get" aria-label="Date range" className="mt-2 flex flex-wrap items-end gap-2">
         <input type="hidden" name="p" value="range" />
         <label className="text-xs text-muted">
           From

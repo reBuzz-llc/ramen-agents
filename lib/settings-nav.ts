@@ -11,6 +11,7 @@ export const SETTINGS: readonly SettingsPage[] = [
   { slug: "keys", label: "API keys", lead: "The keys your agents use to read and write the board. Shown once when made.", needs: "keys.manage" },
   { slug: "my-view", label: "My view", lead: "The lead drawer as you like it: the order of its fields, the ones you keep hidden, and empty fields shown or not. Yours on every browser." },
   { slug: "appearance", label: "Appearance", lead: "Light or dark, and the text size, on this browser." },
+  { slug: "notice", label: "Notice", lead: "The notice at the top of every page until each person presses Seen, and who has. Only you see this page.", needs: "notice.team" },
   { slug: "treasure-hunt", label: "Treasure Hunt", lead: "Your own downloads: apps to install on another computer. Only you see this page.", needs: "treasures" },
 ];
 

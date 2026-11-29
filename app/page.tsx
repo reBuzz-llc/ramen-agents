@@ -8,6 +8,7 @@ import { pageMe } from "@/lib/page-me";
 import { readsWith } from "@/lib/session-hint";
 import PixelLoader from "./pixel-loader";
 import GoalsNudge from "./goals-nudge";
+import { weightsOf } from "@/lib/leaderboard";
 import SendPack from "./send-pack";
 import FollowUps from "./follow-ups";
 import SamplesToMake from "./samples-to-make";
@@ -103,7 +104,7 @@ async function WorkSections({ who }: { who: Me }) {
         {goalLine(goalsOf(who.settings))}
       </p>
       <SamplesToMake rows={samples} />
-      <FollowUps due={due} waiting={waiting} />
+      <FollowUps due={due} waiting={waiting} replyPoints={weightsOf(who.settings.points).replies} />
     </>
   );
 }

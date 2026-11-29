@@ -21,10 +21,11 @@ export type Action =
   | "samples.reference" // set, move or clear a sample's Reference mark
   | "owner.answers" // approve a LinkedIn post, clear a billing bench: the owner only
   | "keys.manage" // mint and revoke the board API's machine keys (Settings > API keys)
+  | "notice.team" // Settings > Notice: who has pressed Seen on the team notice (the owner only)
   | "treasures"; // Settings > Treasure Hunt: the owner's own downloads (the owner only; nobody else sees the page)
 
 const ALLOWED: Record<Role, ReadonlySet<Action>> = {
-  owner: new Set<Action>(["owner.answers", "treasures", "queue.work", "clock.own", "week.own", "week.team", "settings.keyResults", "settings.rates", "rates.members", "users.manage", "users.add", "leads.import", "leads.importsAll", "leads.markSent", "projects.manage", "keys.manage", "assets.edit", "samples.review", "samples.reference"]),
+  owner: new Set<Action>(["owner.answers", "notice.team", "treasures", "queue.work", "clock.own", "week.own", "week.team", "settings.keyResults", "settings.rates", "rates.members", "users.manage", "users.add", "leads.import", "leads.importsAll", "leads.markSent", "projects.manage", "keys.manage", "assets.edit", "samples.review", "samples.reference"]),
   manager: new Set<Action>(["queue.work", "clock.own", "week.own", "week.team", "settings.keyResults", "rates.members", "users.add", "leads.import", "leads.importsAll", "leads.markSent", "projects.manage", "assets.edit", "samples.review", "samples.reference"]),
   member: new Set<Action>(["queue.work", "clock.own", "week.own", "leads.import", "samples.review"]), // members may import leads and review samples
 };

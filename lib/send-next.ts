@@ -140,3 +140,10 @@ async function sendNextRows(db: Db, tenantId: string): Promise<SendNext> {
 
   return { source: "none", generatedAt: null, rows: [], held: [], missing: 0 };
 }
+
+/** The leads Send next names, best first, as Peek ids: the order other queues borrow. */
+export async function sendNextOrder(db: Db, tenantId: string): Promise<string[]> {
+  const list = await pushed(db, tenantId);
+  const next = (Array.isArray(list?.data.next) ? list.data.next : []) as Item[];
+  return next.map(idOf).filter(isUuid).map(UUID_DASHED);
+}

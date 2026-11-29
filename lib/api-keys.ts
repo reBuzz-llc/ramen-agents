@@ -7,7 +7,8 @@ import type { Db } from "./db";
 import { apiKeyDays, apiKeys } from "./db/schema";
 
 export type Scope = "board:read" | "board:write" | "board:import" | "board:validate" | "assets:write";
-export type ApiKey = { id: string; tenantId: string; name: string; scopes: Scope[] };
+/** route: the request's method and path pattern, set by the route's key check, for the read count by route. */
+export type ApiKey = { id: string; tenantId: string; name: string; scopes: Scope[]; route?: string };
 
 /** The scopes, in the order Settings > API keys lists them, with what each lets a key do. */
 export const SCOPES: readonly { scope: Scope; label: string }[] = [

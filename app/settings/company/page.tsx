@@ -1,4 +1,5 @@
 import { agentName } from "@/lib/agent-names";
+import { CompanySettingsExtra } from "@/app/own-slots";
 import { pageMe } from "@/lib/page-me";
 import { can } from "@/lib/roles";
 import { cadenceFor, CADENCES, ROUNDINGS } from "@/lib/cadence";
@@ -122,6 +123,8 @@ export default async function Company(props: PageProps<"/settings/company">) {
           )}
         </PendingForm>
       </section>
+
+      <CompanySettingsExtra settings={s as Record<string, unknown>} owner={owner} />
 
       <section aria-labelledby="world">
         <h2 id="world" className={sectionTitle}>

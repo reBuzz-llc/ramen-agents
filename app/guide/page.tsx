@@ -2,7 +2,7 @@ import { agentName } from "@/lib/agent-names";
 import Link from "next/link";
 import { me } from "@/lib/auth";
 import type { TenantSettings } from "@/lib/db/schema";
-import { goalLine, goalsOf as sendGoalsOf } from "@/lib/send-goals";
+import { doneLine, goalLine, goalsOf as sendGoalsOf } from "@/lib/send-goals";
 
 export const metadata = { title: "Guide · Productive Peek" };
 
@@ -67,16 +67,8 @@ const SECTIONS: Step[] = [
     title: "Your send pack: today's leads",
     // the intro quotes the Clock's goal line with the company's live numbers (set in Guide below)
     intro: "",
-    steps: [
-      <>On the <P href="/">Clock</P>, under the clock, press <B>Fill my pack</B>. Peek takes the next leads from Send next for you, best first, that nobody else holds, up to ten; they are yours until you send them or give them back. The pack&apos;s title shows how far you are (&ldquo;2 of 5 sent today&rdquo;).</>,
-      <>Open a lead in the pack. Read the <B>Draft email</B>. If the draft needs fixing, press <B>Open the lead</B> and use <B>Edit</B> on the draft first.</>,
-      <>Copy the address shown beside the business, then press <B>Copy draft</B>. If files are attached, the copy ends with a line &ldquo;Attachments: …&rdquo; naming them (the files are on the <P href="/files">Files</P> page; what we offer is on <P href="/packages">Packages</P> and <P href="/asset">Asset</P>).</>,
-      <>Made the sample site for this lead? Paste its link in the lead&apos;s <B>Sample site</B> cell before you send: <B>Copy draft</B> and <B>Copy message</B> then end with &ldquo;Your sample site: …&rdquo;.</>,
-      <>Send it from your own mailbox (the next step), then press <B>Mark sent</B> in the pack. When the day&apos;s goal is met the pack says &ldquo;Today&apos;s goal of 5 is met. Keep going!&rdquo;: the goal is a target, not a limit, so keep sending if you have more.</>,
-      <>Want one particular lead instead? In <P href="/leads">Leads</P> → <B>Send next</B>, press <B>Take it</B>; <B>Give back</B> if you cannot finish it. <B>Copy link</B> in a lead&apos;s drawer shares it with a colleague.</>,
-      <>Telling the team in the WhatsApp group? Beside <B>Copy link</B>, <B>Copy for WhatsApp</B> copies the business, its link and the team&apos;s last changes on it (no email addresses or phone numbers); paste it into the group.</>,
-      <>Looking for businesses with no website of their own (the Starter Website offer)? In <P href="/leads?tab=table&site=none">Leads → Table</P>, press <B>No website</B>, or <B>No website, has WhatsApp</B> for the ones to message on WhatsApp; the count is on the chip.</>,
-    ],
+    // filled in at render with the company's goal (pickSteps below)
+    steps: [],
     seen: "your claim. A lead in your pack shows as yours everywhere, so nobody else sends the same email, and your fixes to the draft are saved into the lead, where they win over the agents'.",
   },
   {
@@ -123,13 +115,25 @@ const SECTIONS: Step[] = [
     steps: [
       <>On the <P href="/">Clock</P>, under your pack, <B>Follow up</B> lists the leads you sent 2, 5 and 14 days ago with no answer yet, oldest first. The <P href="/leads?tab=followup">Follow up tab</P> under Leads shows all of them.</>,
       <>Open one. <B>What you sent first</B> shows your first email; under it is the follow-up: the agents&apos; draft when they wrote one, else it says no draft yet and you write your own. Make it yours, press <B>Copy follow-up</B>, send it from your mailbox as a reply to your first email, then press <B>Follow-up sent</B>.</>,
-      <>An answer came? Press what it was, there or under <B>Sent by you, no answer yet</B>: <B>Replied</B>, <B>Meeting booked</B>, <B>Not interested</B> or <B>Bounced</B>. In a lead&apos;s drawer the <B>Email</B> line has <B>Replied</B>, <B>Meeting</B> and <B>Won</B>, and its <B>⋯</B> menu has <B>Lost</B> and <B>Bounced</B>; Won sets the <B>Result</B> to Client, Lost to Not interested.</>,
+      <>An answer came? Press what it was, there or under <B>Any answer?</B>: <B>Replied</B>, <B>Meeting booked</B>, <B>Not interested</B> or <B>Bounced</B>. In a lead&apos;s drawer the <B>Email</B> line has <B>Replied</B>, <B>Meeting</B> and <B>Won</B>, and its <B>⋯</B> menu has <B>Lost</B> and <B>Bounced</B>; Won sets the <B>Result</B> to Client, Lost to Not interested.</>,
       <>The <B>Result date</B> fills itself with today. If the reply came on another day, open the lead (search it in <P href="/leads?tab=board">Leads → Board</P>); in its <B>Activity</B> box at the top, press <B>Change date</B> beside the result and set it.</>,
       <>Pressed the wrong one? Use <B>Clear result</B> in the line&apos;s <B>⋯</B> menu in the drawer, and press the right one.</>,
       <>A Starter Website lead replied or booked a meeting? It shows under <B>Samples to make</B> on the <P href="/">Clock</P> until you paste its sample&apos;s link in <B>Sample site</B>.</>,
     ],
     seen: "Follow-up sent and Follow-up by, Result and Result date, which only people set; the agents never change them. This week shows the follow-ups on their own line (not as sends), and the Leaderboard and This week count replies, meetings and clients by the result date, for the person who sent the lead.",
   },
+];
+
+/** The send-pack steps, quoting the pack's own lines with the company's daily email goal (Settings → Company). */
+const pickSteps = (email: number): React.ReactNode[] => [
+      <>On the <P href="/">Clock</P>, under the clock, press <B>Fill my pack</B>. Peek takes the next leads from Send next for you, best first, that nobody else holds, up to ten; they are yours until you send them or give them back. The pack&apos;s title shows how far you are (&ldquo;2 of {email} sent today&rdquo;).</>,
+      <>Open a lead in the pack. Read the <B>Draft email</B>. If the draft needs fixing, press <B>Open the lead</B> and use <B>Edit</B> on the draft first.</>,
+      <>Copy the address shown beside the business, then press <B>Copy draft</B>. If files are attached, the copy ends with a line &ldquo;Attachments: …&rdquo; naming them (the files are on the <P href="/files">Files</P> page; what we offer is on <P href="/packages">Packages</P> and <P href="/asset">Asset</P>).</>,
+      <>Made the sample site for this lead? Paste its link in the lead&apos;s <B>Sample site</B> cell before you send: <B>Copy draft</B> and <B>Copy message</B> then end with &ldquo;Your sample site: …&rdquo;.</>,
+      <>Send it from your own mailbox (the next step), then press <B>Mark sent</B> in the pack. When the day&apos;s goal is met the pack says &ldquo;{doneLine(email)}&rdquo;: the goal is a target, not a limit, so keep sending if you have more.</>,
+      <>Want one particular lead instead? In <P href="/leads">Leads</P> → <B>Send next</B>, press <B>Take it</B>; <B>Give back</B> if you cannot finish it. <B>Copy link</B> in a lead&apos;s drawer shares it with a colleague.</>,
+      <>Telling the team in the WhatsApp group? Beside <B>Copy link</B>, <B>Copy for WhatsApp</B> copies the business, its link and the team&apos;s last changes on it (no email addresses or phone numbers); paste it into the group.</>,
+      <>Looking for businesses with no website of their own (the Starter Website offer)? In <P href="/leads?tab=table&site=none">Leads → Table</P>, press <B>No website</B>, or <B>No website, has WhatsApp</B> for the ones to message on WhatsApp; the count is on the chip.</>,
 ];
 
 /** This week's goals as the owner set them (Settings → Company), for a signed-in person; none for a visitor. */
@@ -151,10 +155,11 @@ export default async function Guide() {
   const who = await me().catch(() => null);
   const goals = who ? goalsOf(who.settings.keyResults) : [];
   // the send step quotes the Clock's line, with this company's goals
-  const line = goalLine(sendGoalsOf(who?.settings));
+  const sendGoals = sendGoalsOf(who?.settings);
+  const line = goalLine(sendGoals);
   const steps = SECTIONS.map((s) =>
     s.id === "pick"
-      ? { ...s, intro: <>&ldquo;{line}&rdquo; Each person sends a few first emails and WhatsApp messages a day, not dozens: the replies are what count. The owner sets the numbers in Settings → Company.</> }
+      ? { ...s, steps: pickSteps(sendGoals.email), intro: <>&ldquo;{line}&rdquo; Each person sends a few first emails and WhatsApp messages a day, not dozens: the replies are what count. The owner sets the numbers in Settings → Company.</> }
       : s,
   );
   return (

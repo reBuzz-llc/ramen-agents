@@ -47,7 +47,7 @@ export default async function SamplesPage({ searchParams }: { searchParams: Prom
   const use = (await storage.read) ?? null;
   // the owner's reference marks, each pinned to a version
   const marks = Object.fromEntries(refs.references.map((r) => [r.sampleId, { version: r.version, family: r.family, setAt: r.setAt, setBy: r.setBy }]));
-  const placed = cards.map((c) => ({ c, ...reviewOf(c, who.settings.samplesPublishPolledAt ?? null) }));
+  const placed = cards.map((c) => ({ c, ...reviewOf(c, who.settings.samplesPublishPolledAt ?? null, undefined, who.settings.timezone) }));
   const groups = REVIEW_GROUPS.map((g) => ({ ...g, items: placed.filter((x) => x.group === g.key) }));
   // the chosen sample: ?s=<id>, else the first that needs you (on a computer); none on a phone until one is tapped
   const chosen = placed.find((x) => x.c.id === q.s) ?? null;

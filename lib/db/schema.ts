@@ -41,7 +41,9 @@ export type TenantSettings = {
   /** When the Mac's publisher last asked for the pages to put up (GET /v1/samples/publish) */
   samplesPublishPolledAt?: string;
   /** Leaderboard points per outcome, set by the owner; empty means the defaults in lib/leaderboard.ts. */
-  points?: { sent?: number; replies?: number; meetings?: number; clients?: number };
+  points?: { sent?: number; replies?: number; meetings?: number; clients?: number; followUps?: number; fixed?: number; goalDays?: number; bounced?: number; didPer?: number };
+  /** The team notice at the top of every page until each person presses Seen (lib/team-notice.ts); set by a script. */
+  teamNotice?: { id: string; text: string; link?: string; setAt: string };
   /** Settings → Time & updates: the default update cadence (with history), rounding of shift times for pay and totals,
    *  the week's first day (0 Sunday … 6; default 1, Monday) and idle handling (a placeholder, off). */
   updates?: {
@@ -409,6 +411,20 @@ export const apiKeyDays = pgTable(
   (t) => [primaryKey({ columns: [t.keyId, t.day] })],
 ).enableRLS();
 
+/** The same count by route (method and path, ids as :id), so the team sees which reads cost the most. */
+export const apiKeyRoutes = pgTable(
+  "api_key_routes",
+  {
+    keyId: uuid("key_id").notNull().references(() => apiKeys.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    route: text("route").notNull(),
+    requests: integer("requests").notNull().default(0),
+    notModified: integer("not_modified").notNull().default(0),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.keyId, t.day, t.route] })],
+).enableRLS();
+
 /** A list a machine hands the board, kept as it was sent: today "send-next", the Validator's pick of the leads to send
  *  next (pushed with its key, PUT /v1/lists/send-next), shown on the Leads page's Send next tab. */
 export const leadLists = pgTable(
@@ -632,6 +648,13 @@ export const assetPackages = pgTable(
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     reviewVerdict: text("review_verdict"),
     reviewNote: text("review_note"),
+    // The pain point it fixes, in the words a lead's pain points use (so a package can be picked by a lead's pain point),
+    // and what others charge for the same: [{name, price, url, checked}], for the owner and managers, never in the email.
+    solves: text("solves").notNull().default(""),
+    competitors: jsonb("competitors").$type<{ name: string; price: string; url: string; checked: string }[]>().notNull().default(sql`'[]'::jsonb`),
+    // An agent's proposed change to this package, waiting for a person's Apply or Dismiss (null: none): the fields it would
+    // change, what it rests on, who proposed it and when. Nothing on the package changes until Apply.
+    proposal: jsonb("proposal").$type<{ fields: Record<string, unknown>; evidence: string; note: string; by: string; via: string; at: string } | null>(),
     updatedBy: text("updated_by").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

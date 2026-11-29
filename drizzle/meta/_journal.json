@@ -428,6 +428,27 @@
       "when": 1795597984489,
       "tag": "0060_treasures",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795673145255,
+      "tag": "0061_package_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795674232604,
+      "tag": "0062_package_proposal",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795959347890,
+      "tag": "0063_api_key_routes",
+      "breakpoints": true
     }
   ]
 }

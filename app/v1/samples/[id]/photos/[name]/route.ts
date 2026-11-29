@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fail, failed, keyed } from "@/lib/board-api";
 import { PHOTO_NAME } from "@/lib/sample-photos";
+import { refusalOf } from "@/lib/storage";
 import { deleteSamplePhoto, putSamplePhoto, samplePhotoBytes, SampleError } from "@/lib/samples";
 
 // A sample's edited photos, uploaded by the helper with the engine's key (board:write).
@@ -10,8 +11,15 @@ import { deleteSamplePhoto, putSamplePhoto, samplePhotoBytes, SampleError } from
 //          90 files and 30 MB a sample; the same name again replaces it) -> {photos}
 //   DELETE /v1/samples/<id>/photos/<name>                         -> {photos} (refused while the current page uses it)
 // A page then points at photos/<name> (../photos/<name> on an extra page); lib/sample-photos.ts.
-const answer = (err: unknown, where: string) =>
-  err instanceof SampleError ? fail(err.status, err.status === 404 ? "not_found" : err.status === 409 ? "conflict" : err.status === 503 ? "unavailable" : "bad_request", err.message) : failed(err, where);
+const answer = (err: unknown, where: string) => {
+  // the store refused (a full allowance, an outage): the caller sees why, and the log the store's status
+  const refused = refusalOf(err);
+  if (refused) {
+    console.error(`[${where}] the file store answered ${refused.storeStatus}`);
+    return fail(503, "store_refused", refused.message);
+  }
+  return err instanceof SampleError ? fail(err.status, err.status === 404 ? "not_found" : err.status === 409 ? "conflict" : err.status === 503 ? "unavailable" : "bad_request", err.message) : failed(err, where);
+};
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string; name: string }> }) {
   const k = await keyed(req, "board:write");
@@ -25,7 +33,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string; nam
       headers: { "content-type": p.type, "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "x-robots-tag": "noindex, nofollow" },
     });
   } catch (err) {
-    return failed(err, "v1.samples.photos.get");
+    return answer(err, "v1.samples.photos.get");
   }
 }
 

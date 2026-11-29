@@ -1,7 +1,8 @@
 // Since an Approve could be tied to a login but not to a session, each signed-in press that
 // carries consequences is recorded with a hash of its session and that session's sign-in time, so a press can later be tied to the
 // same session's other presses. No cookie or token is kept. The value is a hash of the session's stored hash, so it cannot be used to
-// look a session up by its key. No page or /v1 route returns it. A failed record never fails the press; it is logged.
+// look a session up by its key. No page or /v1 route returns the hash; This week's per-person drop-down
+// (lib/person-activity.ts) reads the person, the action, the row and the time. A failed record never fails the press; it is logged.
 import { and, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { sha256 } from "./crypto";
@@ -9,8 +10,28 @@ import type { Db } from "./db";
 import { authSessions, sessionPresses } from "./db/schema";
 import { COOKIE } from "./session";
 
-export type PressAction = "owner.approve" | "owner.withdraw" | "owner.clear" | "sample.approve" | "sample.request" | "sample.photo_full" | "sample.photo_dish" | "sample.photo_restore";
-export type PressRow = "owner_ask" | "billing_bench" | "sample" | "sample_photo";
+export type PressAction =
+  | "owner.approve"
+  | "owner.withdraw"
+  | "owner.clear"
+  | "sample.approve"
+  | "sample.request"
+  | "sample.photo_full"
+  | "sample.photo_dish"
+  | "sample.photo_restore"
+  // and, for This week's per-person drop-down, the other presses that change something
+  | "sample.reject"
+  | "sample.takedown"
+  | "sample.hold"
+  | "sample.release"
+  | "sample.restore"
+  | "sample.delete"
+  | "settings.save"
+  | "team.add"
+  | "team.remove"
+  | "keys.create"
+  | "keys.revoke";
+export type PressRow = "owner_ask" | "billing_bench" | "sample" | "sample_photo" | "settings" | "user" | "api_key";
 
 /** The session's value in the press log, from the id hash auth_sessions keeps. */
 export const pressHash = (idHash: string) => sha256(`press:${idHash}`);

@@ -10,7 +10,7 @@ import { displayName } from "./display-name";
 import { addDay, dayStartOf } from "./periods";
 
 export type Person = { id: string; name: string; email: string; role: string };
-export type PersonWeek = { userId: string; name: string; role: string; sent: number; whatsapp?: number; replies: number; meetings: number; clients: number; minutes: number };
+export type PersonWeek = { userId: string; name: string; role: string; sent: number; whatsapp?: number; replies: number; meetings: number; clients: number; minutes: number; /** emails of theirs marked Bounced in the period (the Leaderboard) */ bounced?: number };
 /** A lead as the scoreboard needs it (clicks made while the queue still read Notion carried its page id, dropped in Peek:
  *  such a click counts only through Sent by). */
 export type LeadFact = {
@@ -100,7 +100,7 @@ export function scoreboard(
   // A click by lead id.
   const click = new Map<string, { userId: string; at: Date }>();
   for (const c of clicks) if (c.userId && !click.has(c.pageId)) click.set(c.pageId, { userId: c.userId, at: c.at });
-  const rows = new Map(people.map((p) => [p.id, { userId: p.id, name: displayName(p.name, p.email), role: p.role, sent: 0, whatsapp: 0, replies: 0, meetings: 0, clients: 0, minutes: 0 }]));
+  const rows = new Map<string, PersonWeek>(people.map((p) => [p.id, { userId: p.id, name: displayName(p.name, p.email), role: p.role, sent: 0, whatsapp: 0, replies: 0, meetings: 0, clients: 0, minutes: 0 }]));
   for (const l of leads) {
     const c = click.get(l.id);
     const who = l.sentBy.map((n) => personNamed(people, n)).find(Boolean)?.id ?? c?.userId;
@@ -119,6 +119,7 @@ export function scoreboard(
     row.replies += got.replies;
     row.meetings += got.meetings;
     row.clients += got.clients;
+    if (l.result === "Bounced" && l.emailStatus === SENT && resultInWindow(l, from, until, tz)) row.bounced = (row.bounced ?? 0) + 1;
   }
   for (const s of shiftRows) {
     const row = rows.get(s.userId);

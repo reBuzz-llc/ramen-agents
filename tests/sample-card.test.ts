@@ -78,3 +78,19 @@ describe("where each sample sits on the list", () => {
     expect(reviewOf(card({ status: "taken_down" }))).toEqual({ group: "done", why: "Taken down" });
   });
 });
+
+describe("a live or approved sample says who approved it and when", () => {
+  it("names the person (or Settings) and the time in the company's zone; an older card without the time keeps the old words", async () => {
+    const { approvedByLine, reviewOf } = await import("@/lib/samples");
+    const at = "2026-11-25T20:42:00.000Z";
+    expect(approvedByLine({ reviewedBy: "Mia", reviewedAt: at }, "America/New_York")).toBe("Approved by Mia on Nov 25, 3:42 PM");
+    expect(approvedByLine({ reviewedBy: "Auto-approved (Settings)", reviewedAt: at }, "America/New_York")).toBe("Approved automatically (Settings) on Nov 25, 3:42 PM");
+    expect(approvedByLine({ reviewedBy: "Mia", reviewedAt: at }, "Not/AZone")).toMatch(/^Approved by Mia on Nov 2[56], \d{1,2}:\d{2} [AP]M$/);
+    expect(approvedByLine({ reviewedBy: "", reviewedAt: at })).toBeNull();
+    expect(approvedByLine({ reviewedBy: "Mia", reviewedAt: null })).toBeNull();
+    const polled = new Date().toISOString();
+    expect(reviewOf(card({ status: "live", url: "https://x.example/a/", reviewedBy: "Mia", reviewedAt: at, requests: [] }), polled, Date.now(), "America/New_York").why).toBe("Approved by Mia on Nov 25, 3:42 PM");
+    expect(reviewOf(card({ status: "live", url: "https://x.example/a/", reviewedBy: "Mia", reviewedAt: at, requests: [] }), null, Date.now(), "America/New_York").why).toBe("Approved by Mia on Nov 25, 3:42 PM · publishing is paused: changes do not go up");
+    expect(reviewOf(card({ status: "live", url: "https://x.example/a/", requests: [] }), polled).why).toBe("Live");
+  });
+});

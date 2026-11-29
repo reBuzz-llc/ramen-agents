@@ -52,7 +52,7 @@ export function ResultChips({ l, busy, act }: { l: Pick<SentLead, "id" | "busine
 }
 
 /** Follow up and record the result, on the Clock home under the send pack. */
-export default function FollowUps({ due, waiting }: { due: SentLead[]; waiting: WaitingLead[] }) {
+export default function FollowUps({ due, waiting, replyPoints }: { due: SentLead[]; waiting: WaitingLead[]; /** a reply on the Leaderboard */ replyPoints?: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
@@ -155,7 +155,10 @@ export default function FollowUps({ due, waiting }: { due: SentLead[]; waiting: 
 
       {waiting.length ? (
         <div className="mt-6">
-          <h3 className="text-sm font-semibold">Sent by you, no answer yet</h3>
+          <h3 className="text-sm font-semibold" data-any-answer>
+            Any answer? <span className="font-normal text-muted">· {waiting.length} sent by you with no answer marked yet</span>
+          </h3>
+          {replyPoints ? <p className="mt-1 text-xs text-muted">Mark what came back: a reply is worth {replyPoints} points on the Leaderboard, a meeting and a client more.</p> : null}
           <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-sm">
             {waiting.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">

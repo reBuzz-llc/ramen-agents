@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { keyFor, type ApiKey, type Scope } from "./api-keys";
 import { db, type Db } from "./db";
-import { apiKeyDays } from "./db/schema";
+import { apiKeyDays, apiKeyRoutes } from "./db/schema";
 import type { Actor, WriteResult } from "./leads";
 import type { TaskWrite } from "./tasks";
 
@@ -16,18 +16,36 @@ export const fail = (status: number, code: string, message: string, extra: objec
 export async function metered(d: Db, key: ApiKey, payload: unknown, headers: Record<string, string> = {}): Promise<NextResponse> {
   const text = JSON.stringify(payload);
   const bytes = Buffer.byteLength(text);
-  await countRead(d, key.id, bytes, false);
+  await countRead(d, key.id, bytes, false, key.route);
   return new NextResponse(text, { status: 200, headers: { "content-type": "application/json", "x-peek-bytes": String(bytes), ...headers } });
 }
 
 /** 304 Not Modified for a reader whose If-None-Match is the board's current ETag: nothing travels. */
 export async function notModified(d: Db, key: ApiKey, etag: string): Promise<NextResponse> {
-  await countRead(d, key.id, 0, true);
+  await countRead(d, key.id, 0, true, key.route);
   return new NextResponse(null, { status: 304, headers: { etag, "x-peek-bytes": "0" } });
 }
 
-export async function countRead(d: Db, keyId: string, bytes: number, notMod: boolean) {
+/** A request's route as counted: the method and the path, ids and numbers as :id and :n, a photo's name as :name. */
+export function routeOf(req: Request): string {
+  const p = new URL(req.url).pathname
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}/gi, ":id")
+    .replace(/\/\d+(?=\/|$)/g, "/:n")
+    .replace(/\/photos\/[^/]+$/, "/photos/:name");
+  return `${req.method} ${p}`.slice(0, 120);
+}
+
+export async function countRead(d: Db, keyId: string, bytes: number, notMod: boolean, route?: string) {
   const day = new Date().toISOString().slice(0, 10);
+  if (route)
+    await d
+      .insert(apiKeyRoutes)
+      .values({ keyId, day, route, requests: 1, notModified: notMod ? 1 : 0, bytes })
+      .onConflictDoUpdate({
+        target: [apiKeyRoutes.keyId, apiKeyRoutes.day, apiKeyRoutes.route],
+        set: { requests: sql`${apiKeyRoutes.requests} + 1`, notModified: sql`${apiKeyRoutes.notModified} + ${notMod ? 1 : 0}`, bytes: sql`${apiKeyRoutes.bytes} + ${bytes}` },
+      })
+      .catch((err) => console.error("[meter]", err instanceof Error ? err.message : err));
   await d
     .insert(apiKeyDays)
     .values({ keyId, day, requests: 1, notModified: notMod ? 1 : 0, bytes })
@@ -44,7 +62,7 @@ export async function keyed(req: Request, scope: Scope): Promise<{ d: Db; key: A
   const key = await keyFor(d, req.headers.get("authorization"));
   if (!key) return { res: fail(401, "unauthorized", "that key is not active") };
   if (!key.scopes.includes(scope)) return { res: fail(403, "missing_scope", `this key has no ${scope}`) };
-  return { d, key };
+  return { d, key: { ...key, route: routeOf(req) } };
 }
 
 /** A key always writes as a bot: the agent named in the write (an engine key writes for many), else the key's name. */

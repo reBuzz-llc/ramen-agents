@@ -102,7 +102,7 @@ describe("the page, the preview and the bar", () => {
     expect(NAV.map((n) => n.href)).not.toContain("/samples");
     expect(currentNav("/samples")).toBe("/samples");
     expect((["owner", "manager", "member"] as const).map((r) => can(r, "samples.review"))).toEqual([true, true, true]);
-    expect(src("app/layout.tsx")).toMatch(/can\(who\.role, "samples\.review"\) \? got!\.data : null/);
+    expect(src("app/layout.tsx")).toMatch(/can\(who\.role, "samples\.review"\) \? got!\.data\[0\] : null/);
     expect(src("app/samples/page.tsx")).toMatch(/can\(who\.role, "samples\.review"\)/);
   });
   it("a photo's Accept accepts at once; only the picture opens the full-size view", () => {

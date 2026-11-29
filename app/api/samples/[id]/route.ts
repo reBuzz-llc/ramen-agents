@@ -5,13 +5,15 @@ import { publicReason } from "@/lib/errors";
 import { guard } from "@/lib/guard";
 import { sameOrigin } from "@/lib/same-origin";
 import { deleteSample, reviewSample, SampleError, type Review } from "@/lib/samples";
-import { recordPress } from "@/lib/session-press";
+import { recordPress, type PressAction } from "@/lib/session-press";
 
 // POST {action: "approve" | "changes" | "takedown" | "hold" | "release", note?, version (approve: the version looked at)}: a person's
 // decision on a sample. Hold keeps it off the web whatever its status; release lets it publish again.
 // Approve, take down and reject (the lead leaves the Site Builder's queue, the optional reason is what it reads):
 // anyone on the team (samples.review). Request changes: anyone working the leads, with a note the
 // Site Builder reads on its next turn.
+const PRESS_OF: Record<Review, PressAction> = { approve: "sample.approve", changes: "sample.request", takedown: "sample.takedown", hold: "sample.hold", release: "sample.release", reject: "sample.reject" };
+
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(req)) return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   const b = (await req.json().catch(() => null)) as { action?: string; note?: string; version?: unknown; asked?: unknown } | null;
@@ -26,7 +28,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   try {
     const d = await db();
     const sample = await reviewSample(d, g.who.tenantId, id, action, { name: displayName(g.who.name, g.who.email), userId: g.who.userId }, b?.note ?? "", undefined, seen, { asked: b?.asked === true });
-    if (action === "approve" || action === "changes") await recordPress(d, g.who, action === "approve" ? "sample.approve" : "sample.request", "sample", id);
+    await recordPress(d, g.who, PRESS_OF[action], "sample", id);
     return NextResponse.json({ ok: true, sample });
   } catch (err) {
     if (err instanceof SampleError) return NextResponse.json({ ok: false, error: err.message }, { status: err.status });
@@ -43,7 +45,9 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
   if (g.who.role !== "owner") return NextResponse.json({ ok: false, error: "only the owner deletes a sample" }, { status: 403 });
   const { id } = await ctx.params;
   try {
-    const r = await deleteSample(await db(), g.who.tenantId, id, displayName(g.who.name, g.who.email));
+    const d = await db();
+    const r = await deleteSample(d, g.who.tenantId, id, displayName(g.who.name, g.who.email));
+    await recordPress(d, g.who, "sample.delete", "sample", id);
     return NextResponse.json({ ok: true, ...r });
   } catch (err) {
     if (err instanceof SampleError) return NextResponse.json({ ok: false, error: err.message }, { status: err.status });

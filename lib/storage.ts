@@ -60,7 +60,7 @@ async function s3Storage(): Promise<Storage> {
   };
 }
 
-/** The stand-in folder: development on this Mac and the tests only. */
+/** The folder files are kept in when they stay on this computer: development, the tests, and FILES_LOCAL=1. */
 export function localDir() {
   return process.env.FILES_DIR?.trim() || path.join(process.cwd(), ".data", "files");
 }
@@ -107,9 +107,30 @@ export function storeName(): string {
 
 /** The storage in use, or null on the live app before the bucket is set up. */
 export async function storage(): Promise<Storage | null> {
+  // FILES_LOCAL=1 keeps files on this computer even where a bucket is set up (the Mac while the bucket refuses)
+  if (process.env.FILES_LOCAL === "1") return localStorage();
   if (s3Configured()) return s3Storage();
   if (process.env.NODE_ENV !== "production" || process.env.FILES_LOCAL === "1") return localStorage();
   return null;
 }
 
 export const NOT_SET_UP = "File storage is not set up yet: the owner adds an S3-compatible bucket (Supabase Storage, for example) with its four AWS_* variables, or keeps files on this computer with FILES_LOCAL=1.";
+
+/** The store answered, but not with the file (anything but 404): a full allowance, a refused key, an outage. The route
+ *  says so in a plain line instead of "no such file". */
+export class StoreRefused extends Error {
+  constructor(public storeStatus: number) {
+    super(
+      storeStatus === 402
+        ? "File storage refused (status 402): its monthly transfer allowance is used up; files come back when it resets or move elsewhere."
+        : `File storage refused (status ${storeStatus}); try again later.`,
+    );
+  }
+}
+
+/** An error from the store or its client as a refusal, when the store answered with a status other than 404. */
+export function refusalOf(err: unknown): StoreRefused | null {
+  if (err instanceof StoreRefused) return err;
+  const s = (err as { $metadata?: { httpStatusCode?: unknown } } | null)?.$metadata?.httpStatusCode;
+  return typeof s === "number" && s >= 400 && s !== 404 ? new StoreRefused(s) : null;
+}

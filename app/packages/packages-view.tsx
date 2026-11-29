@@ -11,7 +11,16 @@ import type { Package, PackageStatus } from "@/lib/assets";
 import { btnOutline, btnPrimary, btnText, control, fieldLabel, helper, pageLead, pageTitle, sectionTitle } from "@/lib/ui-classes";
 import { Updated, day, newKey } from "../asset/list-tools";
 
-type PackageDraft = { key: string; id?: string; name: string; price: string; offer: string; buyer: string; deliverables: string; status: PackageStatus; email: string; why: string; sources: string };
+type PackageDraft = { key: string; id?: string; name: string; price: string; offer: string; buyer: string; deliverables: string; status: PackageStatus; email: string; why: string; sources: string; solves: string; competitors: string };
+
+/** Competitor lines in the form: "Name | price | https://page | 2026-11", one per line. */
+const competitorText = (c: Package["competitors"]) => c.map((x) => [x.name, x.price, x.url, x.checked].join(" | ")).join("\n");
+const competitorList = (t: string) =>
+  t
+    .split("\n")
+    .map((l) => l.split("|").map((x) => x.trim()))
+    .filter((x) => x[0])
+    .map(([name, price = "", url = "", checked = ""]) => ({ name, price, url, checked }));
 
 const toDraft = (p: Package): PackageDraft => ({
   key: p.id,
@@ -25,8 +34,10 @@ const toDraft = (p: Package): PackageDraft => ({
   email: p.email,
   why: p.why,
   sources: p.sources.join("\n"),
+  solves: p.solves,
+  competitors: competitorText(p.competitors),
 });
-const blank = (): PackageDraft => ({ key: newKey(), name: "", price: "", offer: "", buyer: "", deliverables: "", status: "draft", email: "", why: "", sources: "" });
+const blank = (): PackageDraft => ({ key: newKey(), name: "", price: "", offer: "", buyer: "", deliverables: "", status: "draft", email: "", why: "", sources: "", solves: "", competitors: "" });
 
 /** The rest of a package, closed by default: the ready-to-send email (the Outreach Writer's base), and, unless the
  *  handover box shows them, why this price and the pages it rests on. */
@@ -38,7 +49,7 @@ function More({ p }: { p: Package }) {
   return (
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer text-accent-ink">{p.email ? "Ready-to-send email" : "Why this price"}{p.email && (why || sources.length) ? ", why and sources" : ""}</summary>
-      {p.email ? <p className="mt-2 rounded-xl bg-bg p-3 whitespace-pre-wrap">{p.email}</p> : null}
+      {p.email ? <p className="mt-2 rounded-xl bg-bg p-3 break-words whitespace-pre-wrap">{p.email}</p> : null}
       {why ? <p className="mt-2 text-muted">Why: {why}</p> : null}
       {sources.length ? (
         <p className="mt-1 break-words text-muted">
@@ -53,6 +64,94 @@ function More({ p }: { p: Package }) {
           ))}
         </p>
       ) : null}
+    </details>
+  );
+}
+
+const PROPOSAL_LABEL: Record<string, string> = { name: "Name", price: "Price", offer: "Offer", buyer: "For", deliverables: "What they get", email: "Ready-to-send email", why: "Why this price", solves: "Solves", competitors: "Competitors" };
+const shown = (k: string, v: unknown): string =>
+  v === undefined || v === null
+    ? ""
+    : k === "competitors" && Array.isArray(v)
+      ? (v as Package["competitors"]).map((c) => [c.name, c.price, c.url, c.checked].filter(Boolean).join(" · ")).join("\n")
+      : Array.isArray(v)
+        ? v.join("\n")
+        : String(v);
+
+/** An agent's proposed change, beside what the package says now, with what it rests on; Apply writes it as you,
+ *  Dismiss clears it. Owner and managers. */
+function ProposalBox({ p }: { p: Package }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pr = p.proposal!;
+  const decide = async (action: "apply" | "dismiss") => {
+    if (action === "apply" && !window.confirm(`Apply ${agentName(pr.by)}'s change to "${p.name}"?${p.status === "published" ? " It is published: leads get the new text from now." : ""}`)) return;
+    setBusy(true);
+    const r = await fetch(`/api/assets/package/${p.id}/proposal`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) }).then((x) => x.json() as Promise<{ ok: boolean; error?: string }>).catch(() => ({ ok: false, error: "No answer from the server." }));
+    setBusy(false);
+    if (!r.ok) return setError(r.error ?? "That did not save.");
+    router.refresh();
+  };
+  return (
+    <section data-proposal className="mt-3 rounded-xl border border-accent bg-accent-tint p-3 text-sm">
+      <p className="font-semibold">
+        {agentName(pr.by)} proposes a change <span className="font-normal text-muted">· {day(pr.at)}</span>
+      </p>
+      <dl className="mt-2 space-y-2">
+        {Object.entries(pr.fields).map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-xs font-medium text-muted">{PROPOSAL_LABEL[k] ?? k}</dt>
+            <dd className="mt-0.5 grid gap-1 sm:grid-cols-2">
+              <span className="min-w-0 break-words whitespace-pre-wrap text-muted line-through decoration-muted/60">{shown(k, (p as Record<string, unknown>)[k]) || "(empty)"}</span>
+              <span className="min-w-0 break-words whitespace-pre-wrap">{shown(k, v) || "(empty)"}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 break-words">
+        <span className="font-medium">Evidence:</span> {pr.evidence}
+      </p>
+      {pr.note ? <p className="mt-1 break-words text-muted">{pr.note}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 text-bad">
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={btnPrimary} disabled={busy} onClick={() => void decide("apply")}>
+          Apply
+        </button>
+        <button type="button" className={btnOutline} disabled={busy} onClick={() => void decide("dismiss")}>
+          Dismiss
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** What others charge for the same: for the owner and managers, never in the email. */
+function Competitors({ list }: { list: Package["competitors"] }) {
+  return (
+    <details data-competitors className="mt-3 text-sm">
+      <summary className="cursor-pointer text-accent-ink">Competitors ({list.length})</summary>
+      <ul className="mt-2 space-y-1">
+        {list.map((c, i) => (
+          <li key={i} className="break-words">
+            <span className="font-medium">{c.name}</span>
+            {c.price ? ` · ${c.price}` : ""}
+            {c.url ? (
+              <>
+                {" · "}
+                <a href={c.url} target="_blank" rel="noreferrer" className="underline">
+                  {host(c.url)}
+                </a>
+              </>
+            ) : null}
+            {c.checked ? <span className="text-muted"> · checked {c.checked}</span> : null}
+          </li>
+        ))}
+      </ul>
     </details>
   );
 }
@@ -196,13 +295,13 @@ function PublishAll({ drafts, onDone }: { drafts: Package[]; onDone: () => void 
   );
 }
 
-const FIELDS = ["name", "price", "offer", "buyer", "deliverables", "status", "email", "why", "sources"] as const;
+const FIELDS = ["name", "price", "offer", "buyer", "deliverables", "status", "email", "why", "sources", "solves", "competitors"] as const;
 /** The changed fields of a form, as the API takes them (lists split back into lines). */
 function changedFields(base: PackageDraft, form: PackageDraft): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const k of FIELDS) {
     if (form[k] === base[k]) continue;
-    out[k] = k === "deliverables" ? form.deliverables.split("\n") : k === "sources" ? form.sources.split("\n").map((u) => u.trim()).filter(Boolean) : form[k];
+    out[k] = k === "deliverables" ? form.deliverables.split("\n") : k === "sources" ? form.sources.split("\n").map((u) => u.trim()).filter(Boolean) : k === "competitors" ? competitorList(form.competitors) : form[k];
   }
   return out;
 }
@@ -211,8 +310,8 @@ const hhmm = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour
 type Open = { id: string | null; base: PackageDraft; form: PackageDraft; since?: string };
 
 /** One package's form, in place of its card: Save and Cancel at its foot, Delete for a saved one. */
-function PackageForm({ open, onChange, onSave, onCancel, onDelete, busy, error }: {
-  open: Open; onChange: (p: Partial<PackageDraft>) => void; onSave: () => void; onCancel: () => void; onDelete: () => void; busy: boolean; error: string;
+function PackageForm({ open, onChange, onSave, onCancel, onDelete, onSetAside, busy, error }: {
+  open: Open; onChange: (p: Partial<PackageDraft>) => void; onSave: () => void; onCancel: () => void; onDelete: () => void; onSetAside: () => void; busy: boolean; error: string;
 }) {
   const p = open.form;
   const dirty = JSON.stringify(open.base) !== JSON.stringify(p);
@@ -264,9 +363,10 @@ function PackageForm({ open, onChange, onSave, onCancel, onDelete, busy, error }
       </label>
       <label className={fieldLabel}>
         Status
-        <select className={control} value={p.status} onChange={(e) => onChange({ status: e.target.value as PackageStatus })}>
+        {/* publishing is the Publish button's: Save never moves a draft to Published */}
+        <select className={control} value={p.status} onChange={(e) => onChange({ status: e.target.value as PackageStatus })} disabled={open.base.status !== "published"}>
           <option value="draft">Draft</option>
-          <option value="published">Published</option>
+          {open.base.status === "published" ? <option value="published">Published</option> : null}
         </select>
       </label>
       <label className={fieldLabel}>
@@ -276,6 +376,14 @@ function PackageForm({ open, onChange, onSave, onCancel, onDelete, busy, error }
       <label className={fieldLabel}>
         Sources (one web address per line)
         <textarea className={`${control} h-auto py-2 leading-snug`} rows={2} value={p.sources} onChange={(e) => onChange({ sources: e.target.value })} />
+      </label>
+      <label className={fieldLabel}>
+        Solves (the pain point it fixes, in a lead&apos;s words)
+        <input className={control} value={p.solves} onChange={(e) => onChange({ solves: e.target.value })} />
+      </label>
+      <label className={fieldLabel}>
+        Competitors (one per line: name | price | https://page | month checked; only the owner and managers see them)
+        <textarea className={`${control} h-auto py-2 leading-snug`} rows={Math.max(2, p.competitors.split("\n").length + 1)} value={p.competitors} onChange={(e) => onChange({ competitors: e.target.value })} />
       </label>
       {error ? (
         <p role="alert" className="text-sm text-bad">
@@ -290,9 +398,14 @@ function PackageForm({ open, onChange, onSave, onCancel, onDelete, busy, error }
           Cancel
         </button>
         {open.id ? (
-          <button type="button" className={`${btnText} ml-auto text-bad`} disabled={busy} onClick={onDelete}>
-            Delete package
-          </button>
+          <span className="ml-auto flex flex-wrap gap-2">
+            <button type="button" className={btnText} disabled={busy} onClick={onSetAside} title="Off the list, nothing deleted: Restore brings it back">
+              Set aside
+            </button>
+            <button type="button" className={`${btnText} text-bad`} disabled={busy} onClick={onDelete}>
+              Delete package
+            </button>
+          </span>
         ) : null}
       </div>
       <p className="text-xs text-muted">Esc cancels. Only the fields you change are saved.</p>
@@ -390,6 +503,15 @@ function PackagesSection({ packages, canEdit, isOwner }: { packages: Package[]; 
     setOpen(null);
     router.refresh();
   };
+  const putAside = async () => {
+    if (!open?.id || !window.confirm(`Set "${open.base.name}" aside? It leaves the list and the bots stop offering it; nothing is deleted, and Restore brings it back.`)) return;
+    setBusy(true);
+    const r = await fetch(`/api/assets/package/${open.id}/set-aside`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((x) => x.json() as Promise<{ ok: boolean; error?: string }>).catch(() => ({ ok: false, error: "No answer from the server." }));
+    setBusy(false);
+    if (!r.ok) return setError(r.error ?? "Not set aside.");
+    setOpen(null);
+    router.refresh();
+  };
   const cancel = () => {
     if (dirty && !window.confirm(`Discard your changes to ${open?.base.name || "the new package"}?`)) return;
     setError("");
@@ -429,6 +551,7 @@ function PackagesSection({ packages, canEdit, isOwner }: { packages: Package[]; 
       onSave={() => void saveOpen()}
       onCancel={cancel}
       onDelete={() => void remove()}
+      onSetAside={() => void putAside()}
       busy={busy}
       error={error}
     />
@@ -465,7 +588,7 @@ function PackagesSection({ packages, canEdit, isOwner }: { packages: Package[]; 
               ) : (
                 <li key={p.id} data-package={p.id} className="flex flex-col rounded-2xl border border-line bg-panel p-4">
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-base font-semibold">{p.name}</h3>
+                    <h3 className="min-w-0 text-base font-semibold break-words">{p.name}</h3>
                     <div className="flex shrink-0 items-center gap-2">
                       <StatusChip status={p.status} />
                       {canEdit ? (
@@ -482,6 +605,11 @@ function PackagesSection({ packages, canEdit, isOwner }: { packages: Package[]; 
                       <span className="font-medium text-ink">For:</span> {p.buyer}
                     </p>
                   ) : null}
+                  {p.solves ? (
+                    <p className="mt-2 text-sm text-muted" data-solves>
+                      <span className="font-medium text-ink">Solves:</span> {p.solves}
+                    </p>
+                  ) : null}
                   {p.deliverables.length ? (
                     <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
                       {p.deliverables.map((d, i) => (
@@ -489,6 +617,8 @@ function PackagesSection({ packages, canEdit, isOwner }: { packages: Package[]; 
                       ))}
                     </ul>
                   ) : null}
+                  {canEdit && p.proposal ? <ProposalBox p={p} /> : null}
+                  {canEdit && p.competitors.length ? <Competitors list={p.competitors} /> : null}
                   <More p={p} />
                   <Handover p={p} />
                   {saved[p.id] ? (
@@ -535,7 +665,9 @@ function PackagesSection({ packages, canEdit, isOwner }: { packages: Package[]; 
   );
 }
 
-export default function PackagesView({ packages, canEdit, isOwner = false }: { packages: Package[]; canEdit: boolean; isOwner?: boolean }) {
+type SetAsideRow = Package & { setAsideAt: string; setAsideBy: string };
+
+export default function PackagesView({ packages, setAside = [], canEdit, isOwner = false }: { packages: Package[]; setAside?: SetAsideRow[]; canEdit: boolean; isOwner?: boolean }) {
   return (
     <>
       <h1 className={pageTitle}>Packages</h1>
@@ -544,6 +676,49 @@ export default function PackagesView({ packages, canEdit, isOwner = false }: { p
         {canEdit ? "You and the other managers edit them; the owner publishes." : "The owner and managers keep them up to date."}
       </p>
       <PackagesSection packages={packages} canEdit={canEdit} isOwner={isOwner} />
+      {canEdit && setAside.length ? <SetAsideList rows={setAside} /> : null}
     </>
+  );
+}
+
+/** The packages set aside: folded, each with who set it aside and when, and Restore (back as a draft). Owner and managers. */
+function SetAsideList({ rows }: { rows: SetAsideRow[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const restore = async (r: SetAsideRow) => {
+    setBusy(r.id);
+    const res = await fetch(`/api/assets/package/${r.id}/set-aside`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restore: true }) }).then((x) => x.json() as Promise<{ ok: boolean; error?: string }>).catch(() => ({ ok: false, error: "No answer from the server." }));
+    setBusy("");
+    if (!res.ok) return setError(res.error ?? "Not restored.");
+    router.refresh();
+  };
+  return (
+    <details data-set-aside className="mt-8 rounded-2xl border border-line bg-panel p-4 text-sm">
+      <summary className="cursor-pointer font-semibold">
+        Set aside <span className="font-normal text-muted">· {rows.length}, off the list and offered to nobody; Restore brings one back as a draft</span>
+      </summary>
+      {error ? (
+        <p role="alert" className="mt-2 text-bad">
+          {error}
+        </p>
+      ) : null}
+      <ul className="mt-3 divide-y divide-line">
+        {rows.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span className="min-w-0 break-words">
+              <span className="font-medium">{r.name}</span>
+              {r.price ? <span className="text-muted"> · {r.price}</span> : null}
+              <span className="block text-xs text-muted">
+                Set aside {day(r.setAsideAt)} by {agentName(r.setAsideBy) || "someone"}
+              </span>
+            </span>
+            <button type="button" className={btnOutline} disabled={busy === r.id} onClick={() => void restore(r)}>
+              {busy === r.id ? "Restoring…" : "Restore"}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

@@ -1,6 +1,6 @@
 import { pageMe } from "@/lib/page-me";
 import { can } from "@/lib/roles";
-import { DEFAULT_WEIGHTS, OUTCOMES } from "@/lib/leaderboard";
+import { DEFAULT_WEIGHTS, EXTRAS, OUTCOMES } from "@/lib/leaderboard";
 import { settingsTitle } from "@/lib/settings-nav";
 import { btnOutline, btnPrimary, control, fieldLabel, helper, sectionTitle } from "@/lib/ui-classes";
 import { PendingForm } from "../../ui";
@@ -9,6 +9,7 @@ import SectionHead from "../section-head";
 export const metadata = { title: settingsTitle("rates") };
 
 const label = (k: string) => k[0].toUpperCase() + k.slice(1);
+const POINT_LABEL: Record<string, string> = { sent: "Sent (email or WhatsApp)", replies: "Reply", meetings: "Meeting", clients: "Client", followUps: "Follow-up sent", fixed: "Agent draft fixed", goalDays: "Day the send goal was met", bounced: "Taken off per bounce", didPer: "Things done on Peek per point" };
 
 export default async function Rates(props: PageProps<"/settings/rates">) {
   const who = await pageMe("/settings/rates");
@@ -56,12 +57,12 @@ export default async function Rates(props: PageProps<"/settings/rates">) {
         <h2 id="points" className={sectionTitle}>
           Leaderboard points
         </h2>
-        <p className={helper}>Points per outcome on the leaderboard; empty means the default shown. Hours never earn points.</p>
+        <p className={helper}>Points on the leaderboard; empty means the default shown. &ldquo;Things done on Peek per point&rdquo;: one point for every this many (0 turns it off). Hours never earn points.</p>
         <PendingForm action="/api/settings" method="post" className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <input type="hidden" name="action" value="points" />
-          {OUTCOMES.map((k) => (
+          {[...OUTCOMES, ...EXTRAS].map((k) => (
             <label key={k} className={fieldLabel}>
-              {label(k)}
+              {POINT_LABEL[k] ?? label(k)}
               <input name={k} type="number" min={0} inputMode="numeric" defaultValue={s.points?.[k] ?? ""} placeholder={String(DEFAULT_WEIGHTS[k])} disabled={!owner} className={control} />
             </label>
           ))}

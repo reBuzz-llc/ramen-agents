@@ -31,6 +31,8 @@ import { leadTracks } from "@/lib/lead-track";
 import { siteHealthShort } from "@/lib/site-health-short";
 import LeadTracks from "./lead-track";
 import { SampleBox } from "./sample-box";
+import { LeadDrawerExtra } from "../own-slots";
+import type { LeadsExtras } from "@/lib/own";
 import TakeControl, { type Holder } from "./take-control";
 import type { ResearchFirst } from "@/lib/research-first";
 import type { SendNext } from "@/lib/send-next";
@@ -61,7 +63,8 @@ export type BoardRow = {
   corrected: boolean;
   updatedAt: string;
 };
-type Me = { userId: string; name: string };
+/** manages: an owner or manager (the drawer's extras may let them record more). */
+type Me = { userId: string; name: string; manages?: boolean };
 type Choices = { package: string[]; industry: string[]; location: string[] };
 
 type F = { q: string; email: string; whatsapp: string; city: string; industry: string; taken: string; edited: string; tools: string; site: string; mine: boolean; corrected: boolean };
@@ -162,6 +165,7 @@ export default function LeadsView({
   unavailable = false,
   filters = {},
   view = null,
+  extras = null,
 }: {
   rows: TableRow[];
   /** Every live lead's count: the page carries the first rows, the rest come from /api/leads/rows. */
@@ -180,6 +184,8 @@ export default function LeadsView({
   unavailable?: boolean;
   filters?: Partial<Record<(typeof FILTER_KEYS)[number], string>>;
   view?: ViewPrefs | null;
+  /** What the company's own features add to Leads (lib/own.ts): header links, lines under the title, cell chips. */
+  extras?: LeadsExtras | null;
 }) {
   // The whole board: the page brings the first rows at once and the rest arrive from
   // /api/leads/rows, which answers 304 while the board is unchanged (the browser keeps its copy). After an edit the page
@@ -320,6 +326,15 @@ export default function LeadsView({
         {canImport || canMarkSent || canSampleTest ? (
           <div className="flex flex-wrap gap-2">
             {canSampleTest ? (
+              <>
+                {extras?.links.map((l) => (
+                  <Link key={l.href} href={l.href} className="inline-flex h-11 items-center rounded-full border border-line bg-panel px-4 text-sm font-semibold hover:border-accent">
+                    {l.label}
+                  </Link>
+                ))}
+              </>
+            ) : null}
+            {canSampleTest ? (
               <Link href="/leads/sample-test" className="inline-flex h-11 items-center rounded-full border border-line bg-panel px-4 text-sm font-semibold hover:border-accent">
                 Sample link test
               </Link>
@@ -345,6 +360,11 @@ export default function LeadsView({
         ) : null}
       </div>
       <p className={`mt-1 text-[0.9375rem] text-muted ${narrow}`}>Every business on the board, with where it stands. Open one to see its details, its history and what to do next.</p>
+      {extras?.lines.map((l) => (
+        <p key={l} className={`mt-1 text-sm text-muted ${narrow}`}>
+          {l}
+        </p>
+      ))}
       <nav className={`mt-4 border-b border-line text-sm ${narrow}`} aria-label="Leads views">
         <div className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {(
@@ -438,7 +458,7 @@ export default function LeadsView({
             </div>
           </div>
           {tab === "table" ? (
-            <LeadTable rows={shown} onOpen={openLead} onOrder={setTableOrder} columnPrefs={view?.table_columns} />
+            <LeadTable rows={shown} onOpen={openLead} onOrder={setTableOrder} columnPrefs={view?.table_columns} chips={extras?.chips} />
           ) : (
             <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-panel">
               <table className="w-full text-sm">
@@ -1294,6 +1314,7 @@ function Drawer({ id, me, choices, view, width, onWidth, onClose, nav, onStep }:
             ) : null}
             {!split ? attachments : null}
             <SampleBox leadId={id} noSite={!show(lead.website)} />
+            <LeadDrawerExtra leadId={id} lead={lead} manages={!!me.manages} onHistory={(h) => setData((d) => (d ? { ...d, history: h as typeof d.history } : d))} />
             <dl className="mt-4 space-y-2 text-sm">{(split?.upTo ?? keys).map(cell)}</dl>
             {/* Attachments directly under the draft email; with no draft showing it stays above the fields */}
             {split ? attachments : null}

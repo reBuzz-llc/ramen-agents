@@ -87,6 +87,11 @@ describe("a press keeps its session (833)", () => {
     expect((await presses()).map((r) => r.action).sort()).toEqual(["sample.approve", "sample.request", "sample.request"]);
   });
 
+  it("records a sample's hold, release and reject too, for This week's per-person list", async () => {
+    for (const action of ["hold", "release", "reject"]) await review(new Request(`http://peek.test/api/samples/${sid}`, { method: "POST", headers: site, body: JSON.stringify({ action, note: "Not for this one" }) }), ctx(sid));
+    expect((await presses()).map((r) => r.action)).toEqual(expect.arrayContaining(["sample.hold", "sample.release", "sample.reject"]));
+  });
+
   it("records nothing for a refused press", async () => {
     h.who = person(memberId, "member", "Mia");
     expect((await act({ action: "approve", id: await askId(), textHash: textHashOf(WORDS) })).status).toBe(403);
@@ -106,9 +111,12 @@ describe("a press keeps its session (833)", () => {
     expect(line).toBe('peek press {"at":"2026-11-23T06:32:44.468Z","action":"owner.approve","row":"row-id","session":"abc"}');
   });
 
-  it("no route or page reads it back", () => {
+  it("no route or page reads it back; the per-person list reads who, what and when, never the session's hash", () => {
     const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = path.join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
     const readers = walk(path.join(process.cwd(), "app")).filter((f) => /\.tsx?$/.test(f) && /sessionPresses|session_presses/.test(readFileSync(f, "utf8")));
     expect(readers).toEqual([]);
+    const list = readFileSync(path.join(process.cwd(), "lib/person-activity.ts"), "utf8");
+    expect(list).toMatch(/sessionPresses/);
+    expect(list).not.toMatch(/sessionHash|session_hash|sessionAt/);
   });
 });

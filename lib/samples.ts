@@ -29,7 +29,7 @@ import { cleanReason, openTakedown, withTakedown, withUndo } from "./sample-take
 import { sha256, sha256Bytes } from "./crypto";
 import { samePicture } from "./photo-same-picture";
 import { guestPhotos, inlinePhotos, photoAssets, photoAssetsForPage, photoRefs, sniff, uploadProblem, type SamplePhoto } from "./sample-photos";
-import { readLocal, storage } from "./storage";
+import { readLocal, storage, StoreRefused } from "./storage";
 import { updateSettings } from "./tenants";
 
 async function defaultAssetStore(): Promise<AssetStore | null> {
@@ -617,7 +617,7 @@ export async function listSamples(d: Db, tenantId: string, opts: { status?: stri
 export { CARD_LABEL, CARD_STATUSES };
 export type SampleCard = {
   id: string; leadId: string; business: string; area: string; trade: string; template: string; status: string; version: number;
-  draftedAt: string; draftedBy: string; /** who drafted the site first (draftedBy is the latest version's drafter); absent means draftedBy */ firstDraftedBy?: string; reviewedBy: string; url: string; hold: boolean; frozen: boolean; note: string; leadHref: string;
+  draftedAt: string; draftedBy: string; /** who drafted the site first (draftedBy is the latest version's drafter); absent means draftedBy */ firstDraftedBy?: string; reviewedBy: string; /** when reviewedBy decided (ISO); absent on older cards */ reviewedAt?: string | null; url: string; hold: boolean; frozen: boolean; note: string; leadHref: string;
   /** the Site Builder's own page ("page") or a template one; what this version changed; why it looks as it does;
    *  where its facts came from */
   kind: string; changes: string; designReason: string; sources: { fact: string; from: string }[];
@@ -650,13 +650,13 @@ export type CardRequest = { id: string; text: string; by: string; byUser?: strin
 /** Pure: one card from a sample and its lead -- the name before " | ", the area as city and state only (never the street
  *  or a phone: the city and state columns only, never the location's first part, which can be the street), the trade. A live page opens at its address (https only), every other one at /samples/<id>/preview. */
 export function cardOf(s: Pick<SampleRow, "id" | "leadId" | "template" | "status" | "version" | "updatedAt" | "draftedBy" | "reviewedBy" | "url" | "hold" | "frozenAt" | "note" | "changesNote">
-  & Partial<Pick<SampleRow, "kind" | "changes" | "designReason" | "sources" | "pageNames" | "photos" | "approvedVersion" | "galleryPhotos" | "usedPhotos" | "notComplete" | "firstDraftedBy">>,
+  & Partial<Pick<SampleRow, "reviewedAt" | "kind" | "changes" | "designReason" | "sources" | "pageNames" | "photos" | "approvedVersion" | "galleryPhotos" | "usedPhotos" | "notComplete" | "firstDraftedBy">>,
   l: SampleLead & { dishFacts?: unknown }, requests: CardRequest[] = []): SampleCard {
   const live = s.status === "live" && /^https:\/\/[^\s"'<>]+$/.test(s.url);
   return {
     id: s.id, leadId: s.leadId, business: l.business.split(" | ")[0].trim(), area: [l.city?.trim(), l.state?.trim()].filter(Boolean).join(", "), trade: (l.industry ?? "").trim() || listingFacts(l.listingEvidence).kind || "",
     template: familyOf(s.template) ?? s.template, status: s.status, version: s.version, draftedAt: s.updatedAt.toISOString(), draftedBy: s.draftedBy, firstDraftedBy: s.firstDraftedBy || s.draftedBy,
-    reviewedBy: s.reviewedBy, url: s.url, hold: s.hold, frozen: !!s.frozenAt, note: s.changesNote || (["changes_requested", "rejected"].includes(s.status) ? s.note : ""),
+    reviewedBy: s.reviewedBy, reviewedAt: s.reviewedAt ? s.reviewedAt.toISOString() : null, url: s.url, hold: s.hold, frozen: !!s.frozenAt, note: s.changesNote || (["changes_requested", "rejected"].includes(s.status) ? s.note : ""),
     kind: s.kind ?? "template", changes: s.changes ?? "", designReason: s.designReason ?? "",
     sources: ((s.sources ?? []) as { fact: string; from: string }[]).filter((x) => /^https?:\/\//.test(x.from)).slice(0, 40),
     open: live ? s.url : `/samples/${s.id}/preview`, leadHref: leadPath(s.leadId),
@@ -1638,12 +1638,24 @@ export async function withPhotos(d: Db, tenantId: string, id: string, html: stri
 
 type PhotoStore = NonNullable<Awaited<ReturnType<typeof storage>>>;
 async function readPhoto(st: PhotoStore, p: SamplePhoto): Promise<Uint8Array | null> {
-  if (st.kind === "local") return new Uint8Array(await readLocal(p.key));
+  if (st.kind === "local") {
+    // a file not in the folder is missing, as a 404 from the bucket is (the Mac's copy fills in after a move)
+    try {
+      return new Uint8Array(await readLocal(p.key));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw err;
+    }
+  }
   const r = await fetch(await st.downloadUrl(p.key, p.name, p.type, true, ""), { signal: AbortSignal.timeout(15000) });
-  return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  if (r.ok) return new Uint8Array(await r.arrayBuffer());
+  if (r.status === 404) return null;
+  console.error(`[samples.photo.read] the file store answered ${r.status}`);
+  throw new StoreRefused(r.status);
 }
 
-/** One photo on this sample's own list, for the review card; null when it is not there or cannot be read. */
+/** One photo on this sample's own list, for the review card; null when it is not there; StoreRefused when the store
+ *  answered with anything but the file or 404. */
 export async function samplePhotoBytes(d: Db, tenantId: string, id: string, name: string): Promise<{ bytes: Uint8Array; type: string; viewKey: string | null } | null> {
   const [s] = await d.select({ photos: samples.photos }).from(samples).where(and(eq(samples.tenantId, tenantId), eq(samples.id, id)));
   const p = ((s?.photos ?? []) as SamplePhoto[]).find((x) => x.name === name);
@@ -1759,7 +1771,24 @@ export const REVIEW_GROUPS: { key: ReviewGroup; label: string }[] = [
 /** Where a sample sits on the review screen, and why, in one line (pure). A draft needs a person; a sample sent back or
  *  with an open request waits for the Site Builder; an approved or live one with nothing waiting is up; taken down or
  *  rejected is done. */
-export function reviewOf(c: SampleCard, publishPolledAt: string | null = null, now = Date.now()): { group: ReviewGroup; why: string } {
+/** "Approved by <name> on Nov 25, 3:42 PM" (the company's time zone), or "Approved automatically (Settings) on …"; null
+ *  when the card does not say who and when. For a live or approved sample, the last decision is its Approve (or the
+ *  put-back after a take-down): hold and release, and the publisher's reports, leave the reviewer as it was. */
+export function approvedByLine(c: Pick<SampleCard, "reviewedBy" | "reviewedAt">, tz?: string | null): string | null {
+  if (!c.reviewedBy || !c.reviewedAt) return null;
+  const at = new Date(c.reviewedAt);
+  if (Number.isNaN(at.getTime())) return null;
+  let zone: string | undefined;
+  try {
+    zone = tz ? new Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions().timeZone : undefined;
+  } catch {
+    zone = undefined;
+  }
+  const when = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...(zone ? { timeZone: zone } : {}) });
+  return c.reviewedBy === AUTO ? `Approved automatically (Settings) on ${when}` : `Approved by ${c.reviewedBy} on ${when}`;
+}
+
+export function reviewOf(c: SampleCard, publishPolledAt: string | null = null, now = Date.now(), tz?: string | null): { group: ReviewGroup; why: string } {
   const open = c.requests.filter((r) => r.status === "open");
   const words = (t: string) => { const one = t.replace(/\s+/g, " ").trim(); return one.length > 60 ? `${one.slice(0, 60).replace(/\s+\S*$/, "")}…` : one; };
   if (c.status === "taken_down" || c.status === "rejected") {
@@ -1789,8 +1818,11 @@ export function reviewOf(c: SampleCard, publishPolledAt: string | null = null, n
   // an approved page not up yet waits while it shows a rejected photo
   const noPhotos = c.approvedVersion === c.version && !c.url ? photosRejected(c.photoChecks ?? []) : 0;
   if (c.status === "approved" && noPhotos) return { group: "needs", why: `Approved, but ${photoCount(noPhotos)} ${noPhotos === 1 ? "was" : "were"} rejected: it stays off the web until a version without ${noPhotos === 1 ? "it" : "them"} is approved` };
-  if (c.status === "live") return { group: "up", why: running ? "Live" : "Live (publishing is paused: changes do not go up)" };
-  return { group: "up", why: running ? `Approved: it goes up on the publisher's next run (it last ran ${ranAgo(publishPolledAt, now)})` : "Approved: publishing is paused, so not live yet" };
+  // who approved it and when, in place of a bare "Live", when the card says
+  const by = approvedByLine(c, tz);
+  if (c.status === "live") return { group: "up", why: by ? (running ? by : `${by} · publishing is paused: changes do not go up`) : running ? "Live" : "Live (publishing is paused: changes do not go up)" };
+  const head = by ?? "Approved";
+  return { group: "up", why: running ? `${head}: it goes up on the publisher's next run (it last ran ${ranAgo(publishPolledAt, now)})` : `${head}: publishing is paused, so not live yet` };
 }
 
 

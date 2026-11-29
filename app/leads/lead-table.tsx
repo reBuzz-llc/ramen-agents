@@ -11,6 +11,7 @@ import { clampColumn, COLUMN_WIDTH, columnMenu, columnWidth, fieldOfColumn, isCu
 import ColumnMenu, { FullCell } from "./column-menu";
 import { Chip } from "./chip";
 import type { BoardRow } from "./leads-view";
+import type { Chip as CellChip } from "@/lib/own";
 
 export type TableRow = BoardRow & {
   location?: string | null;
@@ -298,7 +299,7 @@ const WIDTH: Record<Kind, string> = {
 
 const WRAPS: Kind[] = ["text", "long", "link"];
 
-function Cell({ col, row, wrapped, sized }: { col: Col; row: TableRow; wrapped: boolean; sized: boolean }) {
+function Cell({ col, row, wrapped, sized, chips }: { col: Col; row: TableRow; wrapped: boolean; sized: boolean; chips?: CellChip[] }) {
   const v = col.get(row);
   if (v === null || v === "") return <span className="text-muted">–</span>;
   if (col.kind === "status") return <Chip status={String(v)} />;
@@ -313,6 +314,20 @@ function Cell({ col, row, wrapped, sized }: { col: Col; row: TableRow; wrapped: 
       >
         {text}
       </a>
+    );
+  // chips beside a cell's link (lib/own.ts: what the company's own features say about this lead)
+  if (chips?.length && /^https?:\/\//.test(text))
+    return (
+      <span className="flex min-w-0 items-center gap-1.5" data-cell-chips>
+        <a href={text} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={text} className={`min-w-0 truncate text-accent-ink hover:underline ${sized ? "" : WIDTH.link}`}>
+          {text.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+        </a>
+        {chips.map((c) => (
+          <span key={c.label} className={`inline-block rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${c.tone === "good" ? "bg-good/15 text-good" : c.tone === "bad" ? "bg-bad/15 text-bad" : "bg-line text-ink"}`}>
+            {c.label}
+          </span>
+        ))}
+      </span>
     );
   if (col.kind === "link" && /^https?:\/\//.test(text))
     return (
@@ -350,8 +365,11 @@ export default function LeadTable({
   onOpen,
   onOrder,
   columnPrefs,
+  chips,
 }: {
   rows: TableRow[];
+  /** Chips beside a cell, per lead and column key (lib/own.ts). */
+  chips?: Record<string, Record<string, CellChip[]>>;
   onOpen: (id: string) => void;
   /** The rows as sorted on screen, for the lead panel's up and down arrows. */
   onOrder?: (ids: string[]) => void;
@@ -666,7 +684,7 @@ export default function LeadTable({
                     style={sizeOf(c.key)}
                     className={`overflow-hidden border-b border-line px-3 py-2 align-top whitespace-nowrap group-hover:bg-accent-tint ${c.kind === "number" ? "text-right tabular-nums" : ""}`}
                   >
-                    <Cell col={c} row={r} wrapped={!!columns[c.key]?.wrap && WRAPS.includes(c.kind)} sized={!!columnWidth(columns[c.key])} />
+                    <Cell col={c} row={r} wrapped={!!columns[c.key]?.wrap && WRAPS.includes(c.kind)} sized={!!columnWidth(columns[c.key])} chips={chips?.[r.id]?.[c.key]} />
                   </td>
                 ))}
               </tr>

@@ -257,6 +257,8 @@ describe("the page", () => {
     const page = read("app/week/page.tsx");
     expect(page).toContain("periodOf({ p: one(sp.p), from: one(sp.from), to: one(sp.to), at: one(sp.at) }, now, who.settings)");
     expect(page).toContain("data starts on");
-    expect(read("app/week/period-picker.tsx")).toContain('`/week?p=${k}`');
+    expect(read("app/week/period-picker.tsx")).toContain('`${base}?p=${k}`');
+    expect(read("app/week/period-picker.tsx")).toContain('base = "/week"'); // This week by default; the Leaderboard passes its own
+    expect(read("app/leaderboard/page.tsx")).toContain('base="/leaderboard"');
   });
 });

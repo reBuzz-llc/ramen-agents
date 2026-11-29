@@ -5,6 +5,8 @@
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { existsSync } from "node:fs";
+import { OWN_FOLDER, OWN_JOURNAL, OWN_TABLE } from "../lib/db/own-chain.mjs";
 
 const url = (process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || "").trim();
 if (!url) {
@@ -20,7 +22,14 @@ try {
   if ((await bridgePortal((text, params) => client.query(text, params))) === "bridged") console.log("migrate: a portal database: its own 0036 bridged, Peek's migrations follow");
   await migrate(drizzle(client), { migrationsFolder: "drizzle" });
   const { rows } = await client.query("select count(*)::int as n from drizzle.__drizzle_migrations");
-  console.log(`migrate: up to date, ${rows[0].n} migrations applied (${Date.now() - t} ms)`);
+  // the company's own features, after the shared chain, in their own migrations table; a copy without them has no folder
+  let own = "";
+  if (existsSync(OWN_JOURNAL)) {
+    await migrate(drizzle(client), { migrationsFolder: OWN_FOLDER, migrationsTable: OWN_TABLE });
+    const o = await client.query(`select count(*)::int as n from drizzle.${OWN_TABLE}`);
+    own = `, ${o.rows[0].n} of its own`;
+  }
+  console.log(`migrate: up to date, ${rows[0].n} migrations applied${own} (${Date.now() - t} ms)`);
 } catch (err) {
   console.error("migrate: failed:", err instanceof Error ? err.message : err);
   process.exitCode = 1;

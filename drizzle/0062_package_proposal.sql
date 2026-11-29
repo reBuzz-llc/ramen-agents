@@ -1,0 +1,1 @@
+ALTER TABLE "asset_packages" ADD COLUMN "proposal" jsonb;
