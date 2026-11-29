@@ -1,7 +1,7 @@
 """common-data/providers.json is the one list of providers, and docs/updates.json stays one entry per line.
 
 The Providers page, add-key.sh and setup-check.py all read providers.json; this checks that each entry is complete and
-honest about who judged it (only the owner's tested verdicts are "unusable"; the maintainers' judgements on paper are
+honest about who judged it (only the owner's tested verdicts are "unusable"; the team's judgements on paper are
 "rejected"; an unjudged entry carries what its own page says), that a key test is always a free read, that the chain is the
 config's chain, and that the scripts read the file instead of a list of their own. The updates file must stay one entry
 per line, so `git diff HEAD starter/fleet -- docs/updates.json` shows exactly the new entries. Reads files only.
@@ -51,8 +51,8 @@ def test_each_mark_says_who_judged_it_when_and_why():
             assert p["card"].strip() or p["status"] == "removed", f"{p['name']}: an unjudged entry carries what its page says"
             continue
         assert DATE.match(p["mark_date"]), p
-        assert p["mark_by"] == {"unusable": "owner", "rejected": "maintainers"}.get(mark, p["mark_by"]), p
-        assert p["mark_by"] in ("owner", "maintainers"), p
+        assert p["mark_by"] == {"unusable": "owner", "rejected": "team"}.get(mark, p["mark_by"]), p
+        assert p["mark_by"] in ("owner", "team"), p
         if mark in ("unusable", "rejected"):
             assert p["mark_note"].strip(), f"{p['name']}: a provider marked {mark} ships with its reason"
 

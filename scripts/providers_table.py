@@ -24,7 +24,7 @@ GROUPS = [
     ("paid", "Only if you pay", "Not free; setup never asks for one."),
     ("listed", "Listed, not judged yet", "What each provider's own page says, and the day we read it. Nobody has tested these."),
     ("unusable", "Unusable", "Tested by the owner and found wanting, with the date of that test."),
-    ("set-aside", "Set aside by the maintainers", "Judged on paper, not tested, with the date of that judgement."),
+    ("set-aside", "Set aside on paper", "Judged on paper, not tested, with the date of that judgement."),
     ("removed", "No longer used", ""),
 ]
 

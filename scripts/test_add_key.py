@@ -53,7 +53,7 @@ def test_a_usable_free_key_is_saved_private_and_never_shown(root):
 
 @pytest.mark.parametrize("name,said", [
     ("openai", "OpenAI is marked unusable (by the owner, 2026-11-18): Asks for a card."),
-    ("cohere", "Cohere was set aside by the maintainers (2026-11-06): Asked for a card."),
+    ("cohere", "Cohere was set aside by the team (2026-11-06): Asked for a card."),
 ])
 def test_a_marked_provider_shows_its_reason_and_without_a_yes_saves_nothing(root, name, said):
     res = add_key(root, name)

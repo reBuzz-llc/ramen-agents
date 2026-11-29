@@ -110,10 +110,10 @@ Free model tiers the members use, in this order.
 
 | Provider | Use | Free tier and card | Mark |
 |---|---|---|---|
-| [Z.ai](https://z.ai) | AI model | The flash model is list-priced $0; its page does not state whether a card is needed. | usable (maintainers, 2026-11-06) |
-| [Google AI Studio](https://aistudio.google.com/apikey) | AI model | Free; its page does not state whether a card is needed. It takes no lead data until you say yes in sh scripts/add-key.sh gemini, with Google's terms in front of you. | usable (maintainers, 2026-11-06) |
-| [Groq](https://console.groq.com/keys) | AI model | Free; its page does not state whether a card is needed. | usable (maintainers, 2026-11-06) |
-| [OpenRouter (free models only)](https://openrouter.ai/keys) | AI model | Only its :free models are used; its page does not state whether a card is needed. | usable (maintainers, 2026-11-06): Free models only: the free pool is shared and can be rate-limited. |
+| [Z.ai](https://z.ai) | AI model | The flash model is list-priced $0; its page does not state whether a card is needed. | usable (team, 2026-11-06) |
+| [Google AI Studio](https://aistudio.google.com/apikey) | AI model | Free; its page does not state whether a card is needed. It takes no lead data until you say yes in sh scripts/add-key.sh gemini, with Google's terms in front of you. | usable (team, 2026-11-06) |
+| [Groq](https://console.groq.com/keys) | AI model | Free; its page does not state whether a card is needed. | usable (team, 2026-11-06) |
+| [OpenRouter (free models only)](https://openrouter.ai/keys) | AI model | Only its :free models are used; its page does not state whether a card is needed. | usable (team, 2026-11-06): Free models only: the free pool is shared and can be rate-limited. |
 
 ### Other free keys
 
@@ -121,16 +121,16 @@ Optional; none is needed.
 
 | Provider | Use | Free tier and card | Mark |
 |---|---|---|---|
-| [Mistral](https://console.mistral.ai) | AI model | A free plan, which you activate in its console (2026-11-24). Not in the default chain. | usable (maintainers, 2026-11-06) |
-| [Dahl Inference](https://inference.dahl.global) | AI model | A free allowance that can run out; not in the default chain. | usable (maintainers, 2026-11-06): Its free allowance can run out. |
-| [FreeAI](https://free.ai) | AI model | "30,000 a day (free pool)" and "No credit card required" (its page, read 2026-11-24). Not in the default chain. | usable (maintainers, 2026-11-06): A small free allowance. |
-| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | AI model | A free daily allowance; its API needs your account id as well as a key, so no member uses it yet. | usable (maintainers, 2026-11-06): Free, not used by any member yet. |
-| [QuickEmailVerification](https://quickemailverification.com) | Email check | Optional: Lead Gen checks an email before listing it. | usable (maintainers, 2026-11-06): Lead Gen checks every email with it before a lead is recorded. |
-| [Sniffmail](https://sniffmail.io) | Email check | Optional: the backup email check. | usable (maintainers, 2026-11-06): The backup when QuickEmailVerification's daily credits run out. |
-| [Tavily](https://tavily.com) | Search | 1,000 credits a month; its pricing page: "No credit card required". The CEO only, for special searches. | usable (maintainers, 2026-11-06): For special searches: only the CEO calls it, never as an automatic fallback. |
-| [LangSearch](https://langsearch.com) | Search | Free plan; its page does not state whether a card is needed. The first backup when the local search fails or finds nothing. | usable (maintainers, 2026-11-24): The first backup when the local search fails or finds nothing. |
-| [Jina AI](https://jina.ai) | Tool | "Every new API key comes with 10M free tokens!" Whether a card is needed: the page does not say. Read 2026-11-24. | usable (maintainers, 2026-11-24): Its embeddings answered free; its terms say inputs are not used to train. No member calls it yet. |
-| [MegaNova AI](https://www.meganova.ai) | AI model | "Free registration — no credit card required", "550 messages/day (eligible models only)". Read 2026-11-24. | usable (maintainers, 2026-11-24): A free model answered with no card on file. |
+| [Mistral](https://console.mistral.ai) | AI model | A free plan, which you activate in its console (2026-11-24). Not in the default chain. | usable (team, 2026-11-06) |
+| [Dahl Inference](https://inference.dahl.global) | AI model | A free allowance that can run out; not in the default chain. | usable (team, 2026-11-06): Its free allowance can run out. |
+| [FreeAI](https://free.ai) | AI model | "30,000 a day (free pool)" and "No credit card required" (its page, read 2026-11-24). Not in the default chain. | usable (team, 2026-11-06): A small free allowance. |
+| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | AI model | A free daily allowance; its API needs your account id as well as a key, so no member uses it yet. | usable (team, 2026-11-06): Free, not used by any member yet. |
+| [QuickEmailVerification](https://quickemailverification.com) | Email check | Optional: Lead Gen checks an email before listing it. | usable (team, 2026-11-06): Lead Gen checks every email with it before a lead is recorded. |
+| [Sniffmail](https://sniffmail.io) | Email check | Optional: the backup email check. | usable (team, 2026-11-06): The backup when QuickEmailVerification's daily credits run out. |
+| [Tavily](https://tavily.com) | Search | 1,000 credits a month; its pricing page: "No credit card required". The CEO only, for special searches. | usable (team, 2026-11-06): For special searches: only the CEO calls it, never as an automatic fallback. |
+| [LangSearch](https://langsearch.com) | Search | Free plan; its page does not state whether a card is needed. The first backup when the local search fails or finds nothing. | usable (team, 2026-11-24): The first backup when the local search fails or finds nothing. |
+| [Jina AI](https://jina.ai) | Tool | "Every new API key comes with 10M free tokens!" Whether a card is needed: the page does not say. Read 2026-11-24. | usable (team, 2026-11-24): Its embeddings answered free; its terms say inputs are not used to train. No member calls it yet. |
+| [MegaNova AI](https://www.meganova.ai) | AI model | "Free registration — no credit card required", "550 messages/day (eligible models only)". Read 2026-11-24. | usable (team, 2026-11-24): A free model answered with no card on file. |
 
 ### Only if you pay
 
@@ -174,7 +174,7 @@ Tested by the owner and found wanting, with the date of that test.
 | Oh So Video | Tool | Free. | unusable (owner, 2026-11-20): Not a key provider. |
 | [Bright Data](https://brightdata.com) | Tool | Free. | unusable (owner, 2026-11-23): Not an AI API: a data and scraping platform. |
 
-### Set aside by the maintainers
+### Set aside on paper
 
 Judged on paper, not tested, with the date of that judgement.
 

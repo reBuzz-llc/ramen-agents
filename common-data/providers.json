@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "about": "Every provider and keyed service ramen-agents knows: the one list the Providers page, add-key.sh and setup-check.py read. status: chain = in the default model chain; opt-in = used only if you add it; removed = no longer used. free and card say what the provider's own page says. mark: usable; unusable = tested by the owner and found wanting; rejected = set aside by the maintainers on paper; null = listed, not judged yet. mark_by, mark_date and mark_note say who, when and why. test: how a key is tested, always a free read (a models list or the account), never a completion; kind none = saved, not tested.",
+ "about": "Every provider and keyed service ramen-agents knows: the one list the Providers page, add-key.sh and setup-check.py read. status: chain = in the default model chain; opt-in = used only if you add it; removed = no longer used. free and card say what the provider's own page says. mark: usable; unusable = tested by the owner and found wanting; rejected = set aside by the team on paper; null = listed, not judged yet. mark_by, mark_date and mark_note say who, when and why. test: how a key is tested, always a free read (a models list or the account), never a completion; kind none = saved, not tested.",
  "providers": [
   {
    "name": "zai",
@@ -15,7 +15,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-23",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "",
    "test": {
@@ -35,7 +35,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-23",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "",
    "test": {
@@ -57,7 +57,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-21",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "",
    "test": {
@@ -79,7 +79,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-21",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Free models only: the free pool is shared and can be rate-limited.",
    "test": {
@@ -101,7 +101,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-24",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "",
    "test": {
@@ -143,7 +143,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Its free allowance can run out.",
    "test": {
@@ -165,7 +165,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "A small free allowance.",
    "test": {
@@ -187,7 +187,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-24",
    "mark_note": "Needs a payment method: a test call answered 402 PAYMENT_METHOD_REQUIRED on 2026-11-24.",
    "test": {
@@ -209,7 +209,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Free, not used by any member yet.",
    "test": {
@@ -229,7 +229,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-14",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Lead Gen checks every email with it before a lead is recorded.",
    "test": {
@@ -251,7 +251,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-14",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "The backup when QuickEmailVerification's daily credits run out.",
    "test": {
@@ -271,7 +271,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-14",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "For special searches: only the CEO calls it, never as an automatic fallback.",
    "test": {
@@ -293,7 +293,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-21",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-24",
    "mark_note": "The first backup when the local search fails or finds nothing.",
    "test": {
@@ -651,7 +651,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Tiny quotas or one-off credit.",
    "test": {
@@ -671,7 +671,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Asked for a card.",
    "test": {
@@ -693,7 +693,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Tiny quotas or one-off credit.",
    "test": {
@@ -713,7 +713,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Tiny quotas or one-off credit.",
    "test": {
@@ -733,7 +733,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Set aside as roleplay-only models; its site now describes a general API, so this judgement is worth a fresh look.",
    "test": {
@@ -753,7 +753,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-12",
    "mark_note": "Retired on 30 July 2026: its inference API, catalog and playground are gone.",
    "test": {
@@ -773,7 +773,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Its own pages call it “free or trial”, so the allowance may not last.",
    "test": {
@@ -795,7 +795,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-23",
    "mark_note": "Needs a real-name Alibaba Cloud account binding, and its docs point commercial users to commercial platforms.",
    "test": {
@@ -815,7 +815,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-24",
    "mark_note": "No free tier: it is paid per use.",
    "test": {
@@ -857,7 +857,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-24",
    "mark_note": "No free tier: its API runs on prepaid credit.",
    "test": {
@@ -877,7 +877,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-24",
    "mark_note": "Its embeddings answered free; its terms say inputs are not used to train. No member calls it yet.",
    "test": {
@@ -897,7 +897,7 @@
    "added": "2026-11-24",
    "changed": "2026-11-24",
    "mark": "usable",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-24",
    "mark_note": "A free model answered with no card on file.",
    "test": {
@@ -981,7 +981,7 @@
    "added": "2026-11-14",
    "changed": "2026-11-24",
    "mark": "rejected",
-   "mark_by": "maintainers",
+   "mark_by": "team",
    "mark_date": "2026-11-24",
    "mark_note": "Its free credit needs a card on file.",
    "test": {

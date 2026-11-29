@@ -7,7 +7,7 @@
 #   sh scripts/add-key.sh --list        # every name it takes
 #
 # The list is common-data/providers.json, the one the dashboard's Settings -> Providers page reads too. One model key is
-# enough to start (Z.ai, Groq or OpenRouter). A provider the owner found unusable, or the maintainers set aside, shows its
+# enough to start (Z.ai, Groq or OpenRouter). A provider the owner found unusable, or the team set aside, shows its
 # reason first and asks before it takes a key; one that is not free says so and asks. Gemini goes only through this script:
 # it shows Google's terms and asks first.
 set -eu
@@ -34,7 +34,7 @@ ask() {   # a question with no answer, or no terminal to answer it, is a no
 case "$mark" in
   unusable|rejected)
     if [ "$mark" = unusable ]; then echo "$who is marked unusable (by the $mark_by, $mark_date): $mark_note"
-    else echo "$who was set aside by the maintainers ($mark_date): $mark_note"; fi
+    else echo "$who was set aside by the team ($mark_date): $mark_note"; fi
     ask "Add a $name key anyway?" || { echo "No key saved."; exit 0; } ;;
 esac
 if [ "$free" != yes ]; then
