@@ -31,6 +31,11 @@ def _write(root: Path, files: dict[str, str]) -> None:
         (root / rel).write_text(text, encoding="utf-8")
 
 
+@pytest.fixture(autouse=True)
+def _macos(macos_uname):      # tmp_path / "os-answer": update.sh sees a macOS `uname -s` (conftest.py)
+    return macos_uname
+
+
 @pytest.fixture()
 def world(tmp_path, monkeypatch):
     return _make(tmp_path, monkeypatch)
@@ -88,8 +93,8 @@ def _make(tmp_path, monkeypatch, steps_in_a: bool = True):
     _write(bots, {"common-data/keys/zai.key": KEY + "\n", "common-data/local/family.toml": '[company]\nname = "Cobalt Web"\n',
                   "the-ceo/config.toml": 'extends = "../common-data/configs/common.toml"\n[agent]\nname = "The CEO"\nbio = "We build sites."\n',
                   "the-ceo/persona.md": PERSONA_A.replace("Your company: FILL-ME.", "Your company: Cobalt Web, Springfield.")})
-    env = {**os.environ, "HOME": str(home), "RAMEN_ENGINE": str(engine), "RAMEN_UPDATE_NO_INSTALL": "1", "RAMEN_UPDATE_ANY_OS": "1",
-           "RAMEN_UPDATE_CHECK": "true", "RAMEN_UPDATE_SETTLE": "0"}
+    env = {**os.environ, "HOME": str(home), "RAMEN_ENGINE": str(engine), "RAMEN_UPDATE_NO_INSTALL": "1",
+           "RAMEN_UPDATE_CHECK": "true", "RAMEN_UPDATE_SETTLE": "0", "PATH": f"{tmp_path / 'os-answer'}{os.pathsep}{os.environ['PATH']}"}
     return {"bots": bots, "engine": engine, "a": a, "b": b, "e1": e1, "e2": e2, "env": env}
 
 

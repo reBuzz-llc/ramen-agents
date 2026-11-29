@@ -29,7 +29,7 @@
 set -eu
 # the copy on the main branch is for reading: stop there (read from a pipe, the script has no folder and the check is not needed)
 if [ -f "$(dirname "$0")/read-only-guard.sh" ]; then . "$(dirname "$0")/read-only-guard.sh"; fi
-case "$(uname -s)" in Darwin) ;; *) [ "${RAMEN_UPDATE_ANY_OS:-0}" = 1 ] || { echo "ramen-agents runs on macOS only for now (this is $(uname -s))."; exit 1; } ;; esac
+case "$(uname -s)" in Darwin) ;; *) echo "ramen-agents runs on macOS only for now (this is $(uname -s))."; exit 1 ;; esac
 MODE=update
 case "${1:-}" in
   "") ;;

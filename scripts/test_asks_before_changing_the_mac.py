@@ -86,6 +86,7 @@ def test_yes_at_the_terminal_runs_brew(tmp_path, macos_uname):
     ("install.sh", "ramen-agents installs on macOS only for now (this is Linux). Linux and Windows (WSL) come later."),
     ("setup.sh", "ramen-agents runs on macOS only for now (this is Linux)."),
     ("add-key.sh", "ramen-agents runs on macOS only for now (this is Linux)."),
+    ("update.sh", "ramen-agents runs on macOS only for now (this is Linux)."),
 ])
 def test_on_linux_each_script_says_it_is_macos_only_and_stops(tmp_path, linux_uname, script, line):
     home, calls, env = _home(tmp_path, linux_uname)
