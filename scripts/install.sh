@@ -7,7 +7,7 @@
 #
 # What it does, in order:
 #   1. macOS with the Xcode command line tools and Homebrew (it stops and says how, if one is missing)
-#   2. Python 3.11+ and Node.js 22+, the version Peek needs (installed with Homebrew when missing)
+#   2. Python 3.11+ and Node.js 22.12+, the version Peek needs (installed with Homebrew when missing)
 #   3. the engine: a clone at ~/Projects/bot (the `engine` branch), its Python environment, the agents' browser
 #   4. this folder: the private keys folder, the board's three keys, the state link, the commit hook, search settings
 #   5. the keyless search engine (SearXNG) in ~/.local/opt/searxng
@@ -60,13 +60,14 @@ if [ -z "$PY" ]; then
   brew install python@3.12 >/dev/null || stop "brew install python@3.12 failed"
   PY=$(brew --prefix python@3.12)/bin/python3.12 && did "Python 3.12 (Homebrew)"
 else ok "Python $("$PY" -c 'import platform; print(platform.python_version())') ($PY)"; fi
-# Peek (the board, on 127.0.0.1:3100) needs Node.js 22 or newer; the dashboard runs on the same one
-if command -v node >/dev/null 2>&1 && node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'; then ok "Node.js $(node --version)"
+# Peek (the board, on 127.0.0.1:3100) needs Node.js 22.12 or newer (its packages ask for it); the dashboard runs on the same one
+NODE_OK='const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)'
+if command -v node >/dev/null 2>&1 && node -e "$NODE_OK"; then ok "Node.js $(node --version)"
 else
-  command -v node >/dev/null 2>&1 && echo "  note     Node.js $(node --version) is older than Peek needs (22 or newer)"
-  may_brew "Node.js 22 or newer (Peek needs it)" node; brew install node >/dev/null || stop "brew install node failed"
-  node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' 2>/dev/null \
-    || stop "Node.js 22 or newer is still not the first node on PATH ($(command -v node)): brew link --overwrite node, then open a new Terminal"
+  command -v node >/dev/null 2>&1 && echo "  note     Node.js $(node --version) is older than Peek needs (22.12 or newer)"
+  may_brew "Node.js 22.12 or newer (Peek needs it)" node; brew install node >/dev/null || stop "brew install node failed"
+  node -e "$NODE_OK" 2>/dev/null \
+    || stop "Node.js 22.12 or newer is still not the first node on PATH ($(command -v node)): brew link --overwrite node, then open a new Terminal"
   did "Node.js $(node --version) (Homebrew)"
 fi
 

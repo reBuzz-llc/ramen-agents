@@ -102,19 +102,32 @@ def _node(tmp_path: Path, uname: Path, version: str) -> tuple[Path, Path, dict]:
     home, calls, env = _home(tmp_path, uname)
     stub = tmp_path / "stub"
     _tool(stub, "python3.12", 'case "$*" in *platform*) echo 3.12.0 ;; esac\nexit 0\n')
-    major = version.lstrip("v").split(".")[0]
-    _tool(stub, "node", f'[ "$1" = --version ] && {{ echo {version}; exit 0; }}\n[ {major} -ge 22 ]\n')
+    major, minor = version.lstrip("v").split(".")[:2]
+    ok = int(major) > 22 or (int(major) == 22 and int(minor) >= 12)       # what the real node -e check answers
+    _tool(stub, "node", f'[ "$1" = --version ] && {{ echo {version}; exit 0; }}\nexit {0 if ok else 1}\n')
     return home, calls, {**env, "RAMEN_ENGINE": str(tmp_path / "no-engine")}
 
 
-def test_a_node_older_than_peek_needs_is_named_and_with_no_terminal_nothing_is_installed(tmp_path, macos_uname):
-    home, calls, env = _node(tmp_path, macos_uname, "v20.11.0")
+@pytest.mark.parametrize("version", ["v20.11.0", "v22.11.0"])
+def test_a_node_older_than_peek_needs_is_named_and_with_no_terminal_nothing_is_installed(tmp_path, macos_uname, version):
+    home, calls, env = _node(tmp_path, macos_uname, version)
     r = subprocess.run(["sh", "scripts/install.sh"], cwd=home / "bots", env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
     assert r.returncode == 1 and not calls.exists()
-    assert "Node.js v20.11.0 is older than Peek needs (22 or newer)" in r.stdout and "brew install node" in r.stdout
+    assert f"Node.js {version} is older than Peek needs (22.12 or newer)" in r.stdout and "brew install node" in r.stdout
 
 
-def test_node_22_is_enough(tmp_path, macos_uname):
-    home, calls, env = _node(tmp_path, macos_uname, "v22.17.0")
+@pytest.mark.parametrize("version", ["v22.12.0", "v24.1.0"])
+def test_node_22_12_or_newer_is_enough(tmp_path, macos_uname, version):
+    home, calls, env = _node(tmp_path, macos_uname, version)
     r = subprocess.run(["sh", "scripts/install.sh"], cwd=home / "bots", env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
-    assert "ok       Node.js v22.17.0" in r.stdout and "older than Peek needs" not in r.stdout and not calls.exists()
+    assert f"ok       Node.js {version}" in r.stdout and "older than Peek needs" not in r.stdout and not calls.exists()
+
+
+@pytest.mark.parametrize("version, ok", [("22.11.0", False), ("22.12.0", True), ("23.0.0", True), ("21.99.0", False)])
+def test_the_node_check_itself_compares_major_and_minor(version, ok):
+    import re
+    check = re.search(r"NODE_OK='(.*)'", (HERE / "install.sh").read_text()).group(1).replace("process.versions.node", f'"{version}"')
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node on this runner")
+    assert (subprocess.run([node, "-e", check]).returncode == 0) is ok

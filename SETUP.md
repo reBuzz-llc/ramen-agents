@@ -19,7 +19,7 @@ sh scripts/install.sh
 ```
 
 It checks and installs, in order, one line per step: the Xcode command line tools and Homebrew (it stops and prints
-the one command to run when one is missing), Python 3.11+ and Node.js 22+ (Peek needs it), the engine (cloned to `~/Projects/bot`,
+the one command to run when one is missing), Python 3.11+ and Node.js 22.12+ (Peek needs it), the engine (cloned to `~/Projects/bot`,
 with its Python environment and the agents' browser), this folder's private keys folder and the board's own keys, the
 keyless search engine (SearXNG) and the dashboard. Run it again any time: a step that is done says `ok` and changes
 nothing. It never asks for a key, never signs in to anything and never edits a tracked file.
