@@ -1,6 +1,3 @@
-/** The family's name on screen and the way home: "ramen-agents" with the accent on the hyphen, near-black text, top
- *  left of every page (2026-10-30). A plain <a>, not a client-side Link: going home is a full load,
- *  so it works from any page and from a tab still holding an older build. */
 export default function Wordmark({ className = "" }: { className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load on purpose (see above)

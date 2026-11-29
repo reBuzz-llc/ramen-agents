@@ -1,6 +1,3 @@
-// Lead Gen's candidate list files (scripts/candidates-feed.py): candidates-<market>-YYYY-MM-DD.md, and since
-// a second, midday batch candidates-<market>-YYYY-MM-DDT12.md. Self-contained, so the
-// test runs with Node's own runner.
 
 export type CandidateFile = { file: string; market: string; date: string; midday: boolean };
 
@@ -23,5 +20,4 @@ export function recentFiles(names: string[], days: number): CandidateFile[] {
   return all.filter((f) => dates.includes(f.date));
 }
 
-/** "11-11" or "11-11 midday". */
 export const batchLabel = (f: CandidateFile) => `${f.date.slice(5)}${f.midday ? " midday" : ""}`;

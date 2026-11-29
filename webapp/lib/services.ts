@@ -1,12 +1,9 @@
-// Server-side only: the keys in common-data/keys that are not model providers (owner, 2026-10-02): email checkers,
-// web search, storage. Shown on Settings > Key providers with what uses each one and a live status. Every check is a
-// FREE call (a sandbox, a usage or a list endpoint), never one that spends the free quota, and is cached for a while
-// so opening the page does not hit the services. Key values never leave the server.
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { listOnlyStatus } from "./key-no-bill";
 import { KEYS_DIR } from "./keys";
 
-// verified = false: the key is on file but was not called (a check would spend a credit), so it is not "Ready".
+// verified = false: the key is on file but was not called (a check would use a credit), so it is not "Ready".
 type ServiceStatus = { name: string; file: string; usedFor: string; signup: string; present: boolean; updated: string | null; ok: boolean | null; verified?: boolean; detail: string };
 
 type Service = {
@@ -48,21 +45,21 @@ const SERVICES: Service[] = [
     file: "sniffmail.key",
     usedFor: "Backup email checker when QuickEmailVerification is out for the day (500 basic checks a month)",
     signup: "https://sniffmail.io/",
-    // Every Sniffmail call spends a credit, so the page only confirms the key is on file and well formed.
-    check: async (k) => (/^sniff_[A-Za-z0-9_-]{16,}$/.test(k) ? { ok: true, verified: false, detail: "Not called here: every check spends one of its 500 credits" } : { ok: false, detail: "The key does not look like a Sniffmail key (sniff_…)" }),
+    // Every Sniffmail call uses a credit, so the page only confirms the key is on file and well formed.
+    check: async (k) => (/^sniff_[A-Za-z0-9_-]{16,}$/.test(k) ? { ok: true, verified: false, detail: "Not called here: every check uses one of its 500 free credits" } : { ok: false, detail: "The key does not look like a Sniffmail key (sniff_…)" }),
   },
   {
     name: "EzVerify",
     file: "ezverify.key",
     usedFor: "Third email checker, when neither QuickEmailVerification nor Sniffmail answers (200 checks a month)",
     signup: "https://ezverify.app/",
-    // Every EzVerify check spends one of its monthly credits, so the page only confirms the key is on file.
-    check: async (k) => (k.length >= 16 ? { ok: true, verified: false, detail: "Not called here: every check spends one of its 200 monthly credits" } : { ok: false, detail: "The key file looks empty or cut short" }),
+    // Every EzVerify check uses one of its monthly credits, so the page only confirms the key is on file.
+    check: async (k) => (k.length >= 16 ? { ok: true, verified: false, detail: "Not called here: every check uses one of its 200 free monthly credits" } : { ok: false, detail: "The key file looks empty or cut short" }),
   },
   {
     name: "Tavily",
     file: "tavily.key",
-    usedFor: "Web search for special sites, used only by The CEO when it asks for it (owner, 2026-10-02); 30 a day at most across the fleet (1,000 free credits a month)",
+    usedFor: "Web search for special sites, used only by The CEO when it asks for it; 30 a day at most across the fleet (1,000 free credits a month)",
     signup: "https://www.tavily.com/",
     check: async (k) => {
       const r = await getJson("https://api.tavily.com/usage", { headers: { Authorization: `Bearer ${k}` } });
@@ -78,21 +75,7 @@ const SERVICES: Service[] = [
     file: "orcarouter.key",
     usedFor: "Free AI models (OpenAI-compatible); added to a model chain once its free models answer",
     signup: "https://www.orcarouter.ai/offers",
-    check: async (k) => {
-      // A valid key can still be refused on the free models ("link an established GitHub account"): a one-token call
-      // to the free model is the honest test. It costs nothing, since only free models are tried.
-      const auth = { Authorization: `Bearer ${k}`, "Content-Type": "application/json" };
-      const models = await getJson("https://api.orcarouter.ai/v1/models", { headers: auth });
-      if (models.status !== 200) return { ok: false, detail: `Key refused (HTTP ${models.status})` };
-      const chat = await getJson("https://api.orcarouter.ai/v1/chat/completions", {
-        method: "POST",
-        headers: auth,
-        body: JSON.stringify({ model: "orcarouter/free", messages: [{ role: "user", content: "ok" }], max_tokens: 1 }),
-      });
-      if (chat.status === 200) return { ok: true, detail: "Key accepted and the free model answers" };
-      const msg = JSON.stringify(chat.body ?? "").match(/"message":"([^"]{0,140})/)?.[1] ?? "";
-      return { ok: false, detail: `Key valid, but the free models refuse it (HTTP ${chat.status}${msg ? `: ${msg}` : ""})` };
-    },
+    check: (k) => listOnlyStatus("OrcaRouter", "https://api.orcarouter.ai/v1", k, getJson),
   },
   {
     name: "Cloudflare R2",

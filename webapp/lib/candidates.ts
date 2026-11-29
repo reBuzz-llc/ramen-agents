@@ -1,9 +1,3 @@
-// Server-side only: what Lead Gen's daily candidate lists achieve, per source (owner, 2026-10-05: are the city
-// list and FreeSerp worth it?). Reads the files scripts/candidates-feed.py writes (common-data/botBox/routed/lead-gen/
-// candidates-<market>-DATE.md, and a midday batch candidates-<market>-DATET12.md; a "## From ..." section
-// per source) and Lead Gen's own database: a candidate is
-// "visited" when Lead Gen opened a page on its site after the list came out, and a "lead" when an accepted lead or
-// lead fix names that site. Read-only.
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { BotProfile } from "./bot";
@@ -15,9 +9,6 @@ import { sq } from "./summary";
 const DIR = path.join(BOTS_DIR, "common-data", "botBox", "routed", "lead-gen");
 
 export type SourceFunnel = { source: string; candidates: number; visited: number; leads: number };
-// own: the new leads in the same days that no list offered (Lead Gen found them itself), so the panel can say where
-// every lead came from (owner, 2026-10-31: "I do not understand this").
-// files: the days with a list (a day's two batches are one); batches: the last day's lists, "11-11" and "11-11 midday".
 export type CandidateFunnel = { days: number; files: number; sources: SourceFunnel[]; lastFile: string | null; own: number; batches?: string[] };
 
 const host = (u: string) => {
@@ -42,7 +33,7 @@ function sourceOf(heading: string): string {
   if (/no website/i.test(heading)) return "City open data, no website";
   if (/freeserp/i.test(heading)) return "FreeSerp";
   if (/overture/i.test(heading)) return "Overture Maps";
-  if (/open data|nyc|city/i.test(heading)) return "City open data";
+  if (/open data|inspections|city/i.test(heading)) return "City open data";
   return heading.replace(/^##\s*From\s*/i, "").slice(0, 40) || "Candidates";
 }
 
@@ -74,7 +65,6 @@ export async function candidateFunnel(leadGen: BotProfile | undefined, days = 7)
       const db = await dbPath(leadGen);
       const [visits, made] = await Promise.all([
         query(db, `SELECT DISTINCT lower(domain) AS d, min(visited_at) AS t FROM visits WHERE visited_at >= ${sq(since)} GROUP BY 1`),
-        // new leads only: a lead fix is not a new lead, so the sources and "found on its own" add up to the week's leads
         query(db, `SELECT payload FROM actions WHERE ts >= ${sq(since)} AND verdict = 'allowed' AND action_type = 'lead'`),
       ]);
       for (const v of visits) {

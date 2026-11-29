@@ -1,52 +1,63 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BotSummary } from "@/lib/bot";
 import type { Identity } from "@/lib/identity";
+import { MAX_GOAL, MAX_RULE, MAX_RULES, oneLine } from "@/lib/plan-limits";
 import { ago } from "@/lib/format";
 import { localIso } from "@/lib/summary";
 import { summaryStatus, TONE_DOT } from "@/lib/status";
 import type { CandidateFunnel } from "@/lib/candidates";
-import { deltaOf, rateOf, REFUSAL_TARGET, verdictOf, type Kind, type Marker } from "@/lib/checks";
+import { batchMarkers, deltaOf, LOW_DAY, rateOf, REFUSAL_TARGET, sortRows, verdictOf, type Kind, type Marker } from "@/lib/checks";
 import type { Tick } from "@/lib/tick";
 import TickLine from "./tick-line";
 import type { LeadResults, Pipeline, ResultGroup } from "@/lib/lead-results";
 import type { TestRun } from "@/lib/test-runs";
 import type { CeoMeasure } from "@/lib/ceo-measure";
-import type { OwnerPlan, PastJob, RefusalDay, RefusalReason, RefusalStats, Rule, WorkCard } from "@/lib/work-plan";
-import type { Board } from "@/lib/board-read";
-import { attempts, endedLine, noPlanHeader, partition, pastDay, pastKey, pastLine, readHash, TAB_PATH, type Tab } from "@/lib/work-plan-rows";
+import type { OwnerPlan, RefusalDay, RefusalReason, RefusalStats, Rule, WorkCard } from "@/lib/work-plan";
+import { asOfLine } from "@/lib/as-of";
+import { nowLines, type BoardNow, type NowLine } from "@/lib/board-now";
+import type { CacheNote } from "@/lib/stale-cache";
+import { endedLine, noPlanHeader, partition, readHash, TAB_PATH, type Tab } from "@/lib/work-plan-rows";
 import { sendJson } from "@/lib/client";
 import { Avatar } from "./bot-switcher";
 import { useLeaveGuard, useNow, usePoll } from "./hooks";
+import { PlaceholderRows } from "./placeholder-rows";
+import { barsThatFit, shortDate, weekStarts } from "@/lib/day-bars";
+import { barLabel, BYS, byOf, LOW_BY, MIN_BARS, searchWithBy, SPAN_WORDS, type By, type RefusalSpan, type Span } from "@/lib/time-bars";
+import { arrow, checkWeeks, fourWeeks } from "@/lib/ceo-weeks";
+import { PastTab } from "./past-tab";
 import PageShell from "./page-shell";
 import { markWorkPlanSeen } from "./work-plan-shortcut";
 import { compact } from "./summary-parts";
 import { buttonClass, Icon, Spinner } from "./ui";
 import SortableTable from "./sortable-table";
+import { PLACES_COVER } from "@/lib/ext-about";
 
-const MAX_GOAL = 200;
-const MAX_RULE = 160;
-const MAX_RULES = 8;
+
+/** "123/160" under a goal or rule while it is typed; red, with how many to cut, once it is over. */
+function Count({ text, max, id }: { text: string; max: number; id?: string }) {
+  const n = oneLine(text).length;
+  const over = n > max;
+  return (
+    <span id={id} aria-live="polite" className={`shrink-0 text-[11px] tabular-nums ${over ? "font-semibold text-bad" : "text-muted"}`} data-plan-count>
+      {n}/{max}
+      {over ? ` · ${n - max} over` : ""}
+    </span>
+  );
+}
 
 const input =
   "h-9 w-full min-w-0 rounded-lg bg-fill-3 px-3 text-sm text-ink placeholder:text-muted focus:ring-2 focus:ring-sys-blue/40 focus:outline-none";
 
-/** Minutes as "45m" or "2h 10m". */
 const dur = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`);
 
 const same = (a: OwnerPlan, b: OwnerPlan) =>
   a.goal === b.goal && a.rules.length === b.rules.length && a.rules.every((r, i) => r.id === b.rules[i].id && r.text === b.rules[i].text);
 const tidy = (p: OwnerPlan): OwnerPlan => ({ goal: p.goal.trim(), rules: p.rules.map((r) => ({ ...r, text: r.text.trim() })).filter((r) => r.text) });
 
-/**
- * Every agent on one line (owner, 2026-09-26; folded 2026-10-30): tap a line for what it is working through now (the
- * engine's checklist) and the goal and rules the owner sets for it in one line each (read by the engine into every
- * step). Past jobs, the Leads numbers and the checks are pages of their own under a nav bar (owner, 2026-10-31), and
- * each page loads only its own part of /api/work-plan.
- */
-export default function WorkPlanView({ identity, tab }: { identity: Identity; tab: Tab }) {
+export default function WorkPlanView({ identity, tab, extra }: { identity: Identity; tab: Tab; extra?: React.ReactNode }) {
   // Looking at these pages is what clears the header's red dot: mark it seen now and while one stays open.
   useEffect(() => {
     markWorkPlanSeen();
@@ -56,21 +67,19 @@ export default function WorkPlanView({ identity, tab }: { identity: Identity; ta
 
   return (
     <PageShell identity={identity} title="Work plan">
-      {/* the section's name; the app's nav (top bar, or the tab bar on a phone) moves between them (2026-10-31) */}
       <h1 className="pt-2 pb-3 text-3xl font-bold text-ink">{TABS.find((t) => t.key === tab)?.label}</h1>
       {tab === "plan" ? <PlanTab /> : tab === "past" ? <PastTab /> : tab === "leads" ? <LeadsTab /> : <ChecksTab />}
+      {tab === "plan" ? extra : null}
     </PageShell>
   );
 }
 
-/** The loading line or the error, until a section's first answer arrives. */
+/** The placeholder rows or the error, until a section's first answer arrives. */
 function Waiting({ error }: { error: string | null }) {
   return error ? (
     <p className="rounded-xl bg-sys-red/10 p-4 text-sm text-bad">{error}</p>
   ) : (
-    <p className="flex items-center gap-2 text-sm text-muted">
-      <Spinner /> Loading…
-    </p>
+    <PlaceholderRows rows={5} />
   );
 }
 
@@ -78,15 +87,8 @@ function PlanTab() {
   const feed = usePoll<{ cards: WorkCard[]; updatedAt: string | null }>("work-plan?part=plan", 15000);
   const fleet = usePoll<BotSummary[]>("bots", 15000);
   const status = useMemo(() => new Map((fleet.data ?? []).map((b) => [b.slug, summaryStatus(b)])), [fleet.data]);
-  // What each agent is doing now, for the header of a card with no plan in hand: the board's state word,
-  // its last action in words, and whether a stopped one is retired.
-  const board = usePoll<Board>("board", 15000);
-  const nowOf = useMemo(() => {
-    const m = new Map<string, NowLine>();
-    for (const c of board.data?.cards ?? []) m.set(c.slug, { state: c.state.word, last: c.last?.words ?? null, retired: false });
-    for (const st of board.data?.stopped ?? []) m.set(st.slug, { state: null, last: null, retired: st.retired === true });
-    return m;
-  }, [board.data]);
+  const board = usePoll<BoardNow>("board?now=1", 15000);
+  const nowOf = useMemo(() => nowLines(board.data), [board.data]);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   const markDirty = useCallback((slug: string, on: boolean) => {
     setDirty((d) => {
@@ -108,9 +110,17 @@ function PlanTab() {
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
   const [showStopped, setShowStopped] = useState(false);
+  const [goneLine, setGoneLine] = useState("");
   useEffect(() => {
     const read = () => {
       const h = readHash(window.location.hash, slugs.split(" "));
+      const name = decodeURIComponent(window.location.hash.slice(1)).replace(/\/chat$/, "");
+      if (h.gone && !document.getElementById(name))
+        void fetch(`/api/work-plan/member-left?slug=${encodeURIComponent(name)}`, { cache: "no-store" })
+          .then((r) => (r.ok ? (r.json() as Promise<{ line?: string }>) : {}))
+          .then((d: { line?: string }) => setGoneLine(d.line ?? ""))
+          .catch(() => setGoneLine(""));
+      else setGoneLine("");
       if (h.tab !== "plan") {
         router.replace(TAB_PATH[h.tab]);
         return;
@@ -131,6 +141,11 @@ function PlanTab() {
   if (!feed.data) return <Waiting error={feed.error} />;
   return (
     <div>
+      {goneLine ? (
+        <p role="status" data-member-gone className="mb-2 rounded-lg bg-fill-3 px-3 py-2 text-sm break-words text-ink">
+          {goneLine}
+        </p>
+      ) : null}
       <p className="mb-2 text-xs text-muted">Each agent reads its goal and rules on its next step. “Can do” flips a card to what the agent can and cannot do.</p>
       <TargetPanel />
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -154,9 +169,14 @@ function PlanTab() {
   );
 }
 
-function PastTab() {
-  const feed = usePoll<{ past: PastJob[] }>("work-plan?part=past", 30000);
-  return feed.data ? <PastList jobs={feed.data.past ?? []} /> : <Waiting error={feed.error} />;
+function AsOf({ notes }: { notes: (CacheNote | undefined)[] }) {
+  const now = useNow(30000);
+  const line = asOfLine(notes, now);
+  return line ? (
+    <p role="status" data-as-of className="mb-2 text-xs break-words text-muted">
+      {line}
+    </p>
+  ) : null;
 }
 
 function LeadsTab() {
@@ -165,7 +185,7 @@ function LeadsTab() {
   const d = feed.data;
   return (
     <div>
-      {d.results ? <HowWeSend results={d.results} /> : null}
+      <AsOf notes={[d.results?.freshness]} />
       {d.results ? <ResultsPanel results={d.results} /> : null}
       {d.candidates ? <CandidatesPanel funnel={d.candidates} /> : null}
       {d.tests?.length ? <TestRunsPanel runs={d.tests} /> : null}
@@ -174,15 +194,30 @@ function LeadsTab() {
 }
 
 function ChecksTab() {
-  const feed = usePoll<{ refusals?: RefusalStats[]; changes?: Marker[]; ceo?: CeoMeasure; tick?: Tick | null; at?: string }>("work-plan?part=checks", 30000);
+  const feed = usePoll<{ refusals?: RefusalStats[]; changes?: Marker[]; ceo?: CeoMeasure; tick?: Tick | null; at?: string; emailed?: number | null; leadsFreshness?: CacheNote }>("work-plan?part=checks", 30000);
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname() ?? "/work-plan/checks";
+  const by = byOf(new URLSearchParams(params?.toString() ?? ""));
+  const onBy = (next: By) => router.push(`${path}${searchWithBy(params?.toString() ?? "", next)}`, { scroll: false });
   if (!feed.data) return <Waiting error={feed.error} />;
   const d = feed.data;
+  const panel = { stats: d.refusals ?? [], changes: d.changes ?? [], at: d.at ?? null, tick: d.tick ?? null, by, onBy };
   return (
     <div>
-      {d.ceo ? <CeoPanel m={d.ceo} /> : null}
-      <RefusalPanel stats={d.refusals ?? []} changes={d.changes ?? []} at={d.at ?? null} tick={d.tick ?? null} />
+      <AsOf notes={[d.ceo?.freshness, d.leadsFreshness]} />
+      {d.ceo ? <CeoPanel m={d.ceo} stats={d.refusals ?? []} emailed={d.emailed} /> : null}
+      {/* the other views read their own part, only while they are shown; a new view starts afresh (key) */}
+      {by === "day" ? <RefusalPanel {...panel} /> : <SpanPanel key={by} span={by} panel={panel} />}
     </div>
   );
+}
+
+type PanelProps = { stats: RefusalStats[]; changes: Marker[]; at: string | null; tick: Tick | null; by: By; onBy: (by: By) => void };
+
+function SpanPanel({ span, panel }: { span: Span; panel: PanelProps }) {
+  const feed = usePoll<{ spans?: RefusalSpan[] }>(`work-plan?part=checks-${span}`, span === "hour" ? 30000 : 120000);
+  return <RefusalPanel {...panel} spans={feed.data?.spans ?? null} spanError={feed.error} />;
 }
 
 const TABS: { key: Tab; label: string }[] = [
@@ -195,7 +230,6 @@ const TABS: { key: Tab; label: string }[] = [
 /** A card in the grid, with its #slug anchor: the address /work-plan#<slug> (the world's nameplates) scrolls to it and
  *  outlines it. Keyed on the saved values: a change to the file starts the card afresh, while polls that bring the same
  *  values leave an edit in progress alone. */
-type NowLine = { state: string | null; last: string | null; retired: boolean };
 
 function CardSlot({ card, tone, now, target, onDirty }: { card: WorkCard; tone?: ReturnType<typeof summaryStatus>; now?: NowLine; target: boolean; onDirty: (slug: string, on: boolean) => void }) {
   const ref = useRef<HTMLLIElement>(null);
@@ -209,89 +243,14 @@ function CardSlot({ card, tone, now, target, onDirty }: { card: WorkCard; tone?:
   );
 }
 
-/** Past jobs, one line each, newest first, 50 at a time under a heading per day (owner, 2026-10-30): bot,
- *  task (with "attempt n of m" when the bot planned it more than once), when it ran, how it ended (and why it was
- *  stuck), active minutes. Tap a line for its steps; an open line stays on its job when newer jobs arrive. */
-function PastList({ jobs }: { jobs: PastJob[] }) {
-  const [shown, setShown] = useState(50);
-  const [open, setOpen] = useState<string | null>(null);
-  if (!jobs.length) return <p className="text-sm text-muted">No finished jobs yet.</p>;
-  const tries = attempts(jobs);
-  const now = new Date();
-  const visible = jobs.slice(0, shown);
-  return (
-    <>
-      <div className="space-y-4">
-        {visible.map((j, i) => {
-          const day = pastDay(j.ended, now);
-          if (i > 0 && pastDay(visible[i - 1].ended, now) === day) return null;
-          const ofDay = visible.filter((x) => pastDay(x.ended, now) === day);
-          return (
-            <section key={day}>
-              <h3 className="mb-1 px-1 text-xs font-semibold text-muted">
-                {day} · {ofDay.length} {ofDay.length === 1 ? "job" : "jobs"}
-              </h3>
-              <ol className="divide-y divide-line rounded-xl bg-panel px-4">
-                {ofDay.map((j2) => {
-                  const k = pastKey(j2);
-                  const l = pastLine(j2);
-                  const why = j2.status === "stuck" && j2.closedReason ? j2.closedReason : "";
-                  return (
-                    <li key={k} className="py-2">
-                      <button type="button" onClick={() => setOpen(open === k ? null : k)} aria-expanded={open === k} className="flex w-full items-baseline gap-3 text-left text-sm">
-                        <span className={`h-2 w-2 shrink-0 self-center rounded-full ${l.ended === "done" ? "bg-sys-green" : l.ended === "stuck" ? "bg-sys-orange" : "bg-sys-gray"}`} aria-hidden />
-                        <span className="w-24 shrink-0 truncate font-medium text-ink sm:w-32">{l.bot}</span>
-                        <span className="min-w-0 flex-1 truncate text-ink">
-                          {l.task}
-                          {tries.get(k) ? <span className="ml-2 text-xs text-muted">{tries.get(k)}</span> : null}
-                        </span>
-                        <span className="hidden shrink-0 text-xs text-muted tabular-nums md:inline">{l.when.replace(/^\d\d-\d\d /, "")}</span>
-                        <span className="w-16 shrink-0 text-right text-xs text-muted" title={why || undefined}>
-                          {l.ended}
-                        </span>
-                        <span className="hidden w-28 shrink-0 text-right text-xs text-muted tabular-nums sm:inline">{l.active}</span>
-                      </button>
-                      {open === k ? (
-                        <div className="mt-1.5 ml-5 space-y-1 text-xs">
-                          <p className="text-muted">
-                            {l.when} · {l.active}
-                            {why ? ` · closed by the engine: ${why}` : j2.status === "stuck" && j2.closedBy === "bot" ? " · the bot gave it up" : ""}
-                          </p>
-                          {j2.note ? <p className="break-words text-muted">{j2.note}</p> : null}
-                          {j2.steps.map((st, s2) => (
-                            <p key={s2} className={`break-words ${st.done ? "text-ink" : "text-muted"}`}>
-                              {st.done ? "✓ " : "○ "}
-                              {st.text}
-                            </p>
-                          ))}
-                        </div>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-          );
-        })}
-      </div>
-      {jobs.length > shown ? (
-        <button type="button" onClick={() => setShown((n) => n + 50)} className={`${buttonClass("plain", "sm")} mt-2`}>
-          More ({jobs.length - shown} older)
-        </button>
-      ) : (
-        <p className="mt-2 px-1 text-xs text-muted">All {jobs.length} past jobs shown.</p>
-      )}
-    </>
-  );
-}
 
 type TargetDoc = { market: string; market_short: string; segment: string; trades: string; areas: string };
 const TARGET_FIELDS: { key: keyof TargetDoc; label: string; hint: string }[] = [
-  { key: "market", label: "Market", hint: "e.g. New York" },
-  { key: "market_short", label: "Short name", hint: "e.g. NYC" },
+  { key: "market", label: "Market", hint: "e.g. Springfield" },
+  { key: "market_short", label: "Short name", hint: "e.g. SPF" },
   { key: "segment", label: "Segment", hint: "e.g. small businesses" },
   { key: "trades", label: "Trades", hint: "e.g. restaurants, shops, clinics" },
-  { key: "areas", label: "Areas", hint: "e.g. Brooklyn, Manhattan, Queens" },
+  { key: "areas", label: "Areas", hint: "e.g. North End, Riverside, Old Town" },
 ];
 
 /** The family's target market, one line each (common-data/knowledge/target.toml): every agent's card follows it on its
@@ -327,8 +286,8 @@ function TargetPanel() {
     if (
       !hasFeed &&
       !window.confirm(
-        `There is no open-data feed for "${market}" yet, so Lead Gen's daily list will come from FreeSerp's index of business websites only ` +
-          `(the Overture places data covers New York City only). Save anyway?`,
+        `There is no open-data feed for "${market}" yet, so Lead Gen's daily list will come from FreeSerp's index of business websites only` +
+          `${PLACES_COVER ? ` (the Overture places data covers ${PLACES_COVER} only)` : ""}. Save anyway?`,
       )
     )
       return;
@@ -353,8 +312,6 @@ function TargetPanel() {
           <Spinner /> Loading…
         </p>
       ) : (
-        // Trades and Areas grow to four lines and wrap; the short three stay one line. Under 1100 px the five take two
-        // rows, Market, Short name and Segment over Trades and Areas, so nothing is clipped (owner, 19:45).
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-6 min-[68.75rem]:grid-cols-[1fr_0.7fr_1fr_1.6fr_1.6fr]">
           {TARGET_FIELDS.map((f) => {
             const long = f.key === "trades" || f.key === "areas";
@@ -431,54 +388,110 @@ function TargetPanel() {
   );
 }
 
-function CeoStat({ label, value, prev, hint }: { label: string; value: number; prev: number; hint: string }) {
+const weekLabel = (w: { from: string; to: string }) => `${w.from.slice(5).replace("-", "/")}–${w.to.slice(5, 7) === w.from.slice(5, 7) ? w.to.slice(8) : w.to.slice(5).replace("-", "/")}`;
+
+/** One part of the CEO's measure: four week columns, newest last, the newest bold. */
+function CeoPart({ title, note, weeks, cell, foot, part }: { title: string; note: string; weeks: { from: string; to: string }[]; cell: (i: number) => React.ReactNode; foot?: React.ReactNode; part: string }) {
   return (
-    <div className="rounded-lg bg-grouped-3 px-3 py-2.5">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-0.5 text-2xl font-bold text-ink tabular-nums">
-        {value}
-        <span className={`ml-2 text-xs font-semibold ${value > prev ? "text-good" : value < prev ? "text-bad" : "text-muted"}`}>
-          {value > prev ? `▲ ${value - prev}` : value < prev ? `▼ ${prev - value}` : "="} vs last week
-        </span>
-      </p>
-      <p className="text-[11px] text-muted">{hint}</p>
+    <div className="rounded-lg bg-grouped-3 px-3 py-2.5" data-ceo-part={part}>
+      <p className="text-sm font-semibold text-ink">{title}</p>
+      <div className="mt-1.5 grid grid-cols-4 gap-1 text-center">
+        {weeks.map((w, i) => (
+          <div key={w.from} className={i === weeks.length - 1 ? "font-semibold" : ""}>
+            <p className="text-[10px] text-muted tabular-nums">{weekLabel(w)}</p>
+            {cell(i)}
+          </div>
+        ))}
+      </div>
+      {foot}
+      <p className="mt-1 text-[11px] break-words text-muted">{note}</p>
     </div>
   );
 }
 
-/** The CEO's two weekly numbers (owner, 2026-10-06): tasks the team finished, leads that answered. Tasks created
- * is deliberately not shown: it is activity, not result. This week large, the three before as small bars. */
-function CeoPanel({ m }: { m: CeoMeasure }) {
-  if (!m.ok)
-    return (
-      <section className="mb-5 rounded-xl border border-dashed border-line px-4 py-3">
-        <h2 className="text-lg font-semibold text-ink">The CEO this week</h2>
-        <p className="mt-1 text-sm text-muted">{/^source not connected/.test(m.reason) ? m.reason : `source not connected: ${m.reason}`}</p>
-      </section>
-    );
-  const [now, ...before] = m.weeks;
-  const max = Math.max(1, ...m.weeks.flatMap((w) => [w.tasksDone, w.leadsAnswered]));
+function ArrowLine({ a, who }: { a: ReturnType<typeof arrow>; who: string }) {
+  if (!a) return null;
   return (
-    <section className="mb-5 rounded-xl bg-panel px-4 pt-3.5 pb-4">
+    <p className={`mt-1 text-xs ${a.dir === "up" ? "text-good" : a.dir === "down" ? "text-bad" : "text-muted"}`}>
+      {who}: {a.dir === "same" ? "the same" : `${a.dir === "up" ? "▲" : "▼"} ${a.points} ${a.points === 1 ? "pt" : "pts"}`} vs the week before
+    </p>
+  );
+}
+
+/** How The CEO is measured: the family's checks getting greener, the proposals the CEO sends you and how you answered,
+ *  and leads that answered; four weeks each, newest last. */
+function CeoPanel({ m, stats, emailed }: { m: CeoMeasure; stats: RefusalStats[]; emailed?: number | null }) {
+  const now = useNow(60_000);
+  const span = now ? fourWeeks(now) : [];
+  const family = now ? checkWeeks(stats, now) : [];
+  const ceo = now ? checkWeeks(stats.filter((s) => s.slug === "the-ceo"), now) : [];
+  const leads = [...m.weeks].reverse(); // oldest first, as the other parts
+  const pct = (v: number | null) => (v === null ? "–" : `${v}%`);
+  return (
+    <section className="mb-5 rounded-xl bg-panel px-4 pt-3.5 pb-4" data-ceo>
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="text-lg font-semibold text-ink">The CEO this week</h2>
-        <span className="text-xs text-muted">How the CEO is measured · last 7 days</span>
+        <span className="text-xs text-muted">How the CEO is measured · four weeks, newest last</span>
       </header>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_minmax(0,1.2fr)]">
-        <CeoStat label="Tasks the team finished" value={now.tasksDone} prev={before[0]?.tasksDone ?? 0} hint={`Moved to Done by a person on ${m.tasksSource ?? "the task board"} · ${m.openTasks} still open`} />
-        <CeoStat label="Leads that answered" value={now.leadsAnswered} prev={before[0]?.leadsAnswered ?? 0} hint="Result reached Replied, Meeting or Client" />
-        <div className="flex items-end gap-3 px-1" aria-label="Last four weeks">
-          {[...m.weeks].reverse().map((w) => (
-            <div key={w.from} className="flex flex-1 flex-col items-center gap-1">
-              <div className="flex h-14 items-end gap-0.5">
-                <span className="w-3 rounded-sm bg-sys-blue/70" style={{ height: `${Math.max(2, (w.tasksDone / max) * 56)}px` }} title={`${w.tasksDone} tasks done`} />
-                <span className="w-3 rounded-sm bg-sys-green" style={{ height: `${Math.max(2, (w.leadsAnswered / max) * 56)}px` }} title={`${w.leadsAnswered} leads answered`} />
-              </div>
-              <span className="text-[10px] text-muted tabular-nums">{w.from.slice(5)}</span>
-            </div>
-          ))}
+      <p className="mt-0.5 text-xs text-muted" data-ceo-whose>
+        What the CEO answers for: the Team&apos;s checks getting greener, the proposals it sends you and how you answer them, and leads that answered the human team&apos;s emails and messages.
+      </p>
+      {span.length ? (
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <CeoPart
+            part="checks"
+            title="The Team's checks"
+            weeks={span}
+            cell={(i) => (
+              <>
+                <p className="text-xl font-bold text-ink tabular-nums">{pct(family[i].share)}</p>
+                <p className="text-[10px] text-muted tabular-nums">CEO {pct(ceo[i].share)}</p>
+              </>
+            )}
+            foot={
+              <>
+                <ArrowLine a={arrow(family)} who="The Team" />
+                <ArrowLine a={arrow(ceo)} who="The CEO" />
+              </>
+            }
+            note="The share of every member's actions the rules accepted: accepted / (accepted + refused), rounded down; fences, held, failed and closed sites apart, as below."
+          />
+          <CeoPart
+            part="proposals"
+            title="Proposals to you"
+            weeks={m.proposals.length ? m.proposals : span}
+            cell={(i) => {
+              const w = m.proposals[i];
+              if (!w) return <p className="text-xl font-bold text-ink">–</p>;
+              return (
+                <>
+                  <p className="text-xl font-bold text-ink tabular-nums">{w.filed}</p>
+                  <p className="text-[10px] leading-tight text-muted tabular-nums">
+                    {w.approved} approved · {w.declined} declined · {w.waiting} waiting{w.expired ? ` · ${w.expired} expired` : ""}
+                  </p>
+                </>
+              );
+            }}
+            note="From common-data/shared-state/ceo-proposals.json: what the CEO filed that reached your Decisions box, by the week it was filed, and how you answered. A refused or duplicate proposal never reaches the box and is not counted; the CEO's own changes (with Undo) are not proposals."
+          />
+          <CeoPart
+            part="leads"
+            title="Leads that answered"
+            weeks={span}
+            cell={(i) => <p className="text-xl font-bold text-ink tabular-nums">{m.ok && leads[i] ? leads[i].leadsAnswered : "–"}</p>}
+            foot={
+              !m.ok ? (
+                <p className="mt-1 text-xs text-muted">{/^source not connected/.test(m.reason) ? m.reason : `source not connected: ${m.reason}`}</p>
+              ) : m.weeks.every((w) => !w.leadsAnswered) && typeof emailed === "number" ? (
+                <p className="mt-1 text-xs text-ink" data-ceo-why>
+                  {emailed ? `${emailed} emailed, no replies yet.` : "Nothing emailed yet."}
+                </p>
+              ) : null
+            }
+            note="A lead's Result reached Replied, Meeting or Client, in the week of its Result date."
+          />
         </div>
-      </div>
+      ) : null}
     </section>
   );
 }
@@ -549,39 +562,6 @@ function TestRunsPanel({ runs }: { runs: TestRun[] }) {
   );
 }
 
-/** The team's sending routine, read once here instead of a board task that never closes (2026-10-10). The bots draft;
- * people send from the business mailbox. */
-
-function HowWeSend({ results }: { results: LeadResults }) {
-  const team = results.sending.team;
-  return (
-    <section className="mb-5 rounded-xl bg-panel px-4 pt-3.5 pb-4">
-      <header className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold text-ink">How we send{team.length ? ` (${team.join(", ")})` : ""}</h2>
-        {results.ready ? (
-          <span className="text-xs text-muted tabular-nums">
-            <span className="font-semibold text-ink">{results.sending.sent}</span> marked Email Sent ·{" "}
-            <span className="font-semibold text-ink">{results.sending.repliesWeek}</span> answers in the last 7 days
-          </span>
-        ) : null}
-      </header>
-      <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink/90">
-        <li>On the Leads board, filter to rows with a Draft email and an empty Status (WhatsApp statuses count as empty).</li>
-        <li>Read the draft against the business&apos;s own site and fix anything wrong. A draft starting &quot;skip:&quot; needs nothing.</li>
-        <li>Send it from your team&apos;s mailbox to the row&apos;s Business email, as written (the first line is the subject if it starts &quot;Subject:&quot;).</li>
-        <li>Set Status to &quot;Email Sent&quot;.</li>
-        <li>
-          When they answer, set Result (Replied, Meeting, Client, Not interested, Bounced) and Result date. This is the only way the
-          family learns what works.
-        </li>
-      </ol>
-      <p className="mt-2 text-xs text-muted">
-        The CEO&apos;s daily task names that day&apos;s drafted businesses with links; finishing it is what counts.
-      </p>
-    </section>
-  );
-}
-
 const STAGES_SHOWN: { key: keyof Pipeline; label: string; who: string }[] = [
   { key: "leads", label: "On the board", who: "Lead Gen" },
   { key: "drafted", label: "Drafted", who: "Outreach Writer" },
@@ -591,9 +571,6 @@ const STAGES_SHOWN: { key: keyof Pipeline; label: string; who: string }[] = [
   { key: "client", label: "Client", who: "the team" },
 ];
 
-/** How far the leads got, and where they pile up (owner, 2026-10-10: "how could this be better?"). A pipeline from the
- * board to a client, the first stage that stalls marked; then the same steps per source and per industry, so the
- * source whose leads answer shows itself. Sent and later come from the team's Status and Result; bots never set them. */
 function ResultsPanel({ results }: { results: LeadResults }) {
   const p = results.pipeline;
   // The stall: the first stage that has nothing while the one before it has work waiting.
@@ -688,11 +665,6 @@ function GroupTable({ title, groups, cols }: { title: string; groups: ResultGrou
   );
 }
 
-/** Lead Gen's daily candidate lists, per source: offered, visited, turned into leads (owner, 2026-10-05: which source
- * pays off). A bar per step, as a share of what that source offered. */
-/** Where Lead Gen's leads come from (owner, 2026-10-31: "I do not understand this"): one sentence first, then one bar
- *  per daily-list source on one shared scale (the businesses each offered), visited inside it and the leads darkest
- *  inside that, and the yield in words, "1 lead in 10 offered". A small source draws a small bar. */
 function CandidatesPanel({ funnel }: { funnel: CandidateFunnel }) {
   if (!funnel.sources.length) return null;
   const fromLists = funnel.sources.reduce((a, s) => a + s.leads, 0);
@@ -754,15 +726,9 @@ function CandidatesPanel({ funnel }: { funnel: CandidateFunnel }) {
   );
 }
 
-// the clean-up's target (engine session, 2026-10-03) and the rate, from lib/checks.ts
 const pctOf = (d: RefusalDay) => rateOf(d);
 const BRAND = "#ff6600";
 
-/** Refused / all actions per agent: today and seven days against the 20 % target; one 100 % bar per
- * day stacked by kind (refused red at the bottom, failed outlined, held grey, closed hatched, fence light, accepted
- * green); a day under 30 actions dimmed and hatched with its count; an empty outline for a day without actions; the
- * top reasons in plain words, a tap opening their last three cases; a source that cannot be read or is stale says so. */
-const LOW_DAY = 30;
 const BAR_H = 40;
 const HATCH = "repeating-linear-gradient(135deg, rgb(0 0 0 / 0.18) 0 2px, transparent 2px 5px)";
 const SEGMENTS: { kind: Exclude<Kind, "allowed">; label: string; cls: string; style?: React.CSSProperties }[] = [
@@ -777,13 +743,23 @@ const stamp = (iso: string) => `${iso.slice(5, 10)} ${iso.slice(11, 16)}`;
 
 const WEEKDAY = ["S", "M", "T", "W", "T", "F", "S"];
 
-function DayBar({ d, marks, today }: { d: RefusalDay; marks: Marker[]; today: boolean }) {
+const countWords = (name: string, d: RefusalDay) => {
   const total = totalOf(d);
   const p = pctOf(d);
-  const low = total > 0 && total < LOW_DAY;
-  const label = `${d.day}: ${total ? `${p ?? 0}% refused (${d.refused} of ${d.allowed + d.refused}); failed ${d.failed}, held ${d.held}, site closed ${d.closed}, fence ${d.fence}, accepted ${d.allowed}` : "no actions"}`;
+  return `${name}: ${total ? `${d.allowed} accepted, ${d.refused} refused (${p ?? 0}% of ${d.allowed + d.refused}); failed ${d.failed}, held ${d.held}, site closed ${d.closed}, fence ${d.fence}` : "no actions"}`;
+};
+const dayWords = (d: RefusalDay) => countWords(d.day, d);
+
+type BarView = { words: string; low: number; top: string; under: string; name: string };
+
+function DayBar({ d, marks, today, weekStart = false, picked = false, onPick, view }: { d: RefusalDay; marks: Marker[]; today: boolean; weekStart?: boolean; picked?: boolean; onPick?: () => void; view?: BarView }) {
+  const total = totalOf(d);
+  const low = total > 0 && total < (view?.low ?? LOW_DAY);
+  const label = view?.words ?? dayWords(d);
+  const monday = !view && weekStarts(d.day);
   return (
-    <span className="relative flex w-5 flex-col items-center" title={label}>
+    <button type="button" onClick={onPick} aria-pressed={picked} className={`relative flex w-5 shrink-0 flex-col items-center rounded-sm ${picked ? "outline outline-2 outline-offset-1" : ""}`} style={picked ? { outlineColor: BRAND } : undefined} title={label}>
+      {weekStart ? <span className="pointer-events-none absolute top-0 -left-[4px] border-l border-line" style={{ height: BAR_H }} aria-hidden /> : null}
       {total ? (
         <span className={`flex w-5 flex-col-reverse overflow-hidden rounded-sm ${low ? "opacity-45" : ""}`} style={{ height: BAR_H, ...(low ? { backgroundImage: HATCH } : {}) }} aria-label={label}>
           {SEGMENTS.map((seg) =>
@@ -797,26 +773,99 @@ function DayBar({ d, marks, today }: { d: RefusalDay; marks: Marker[]; today: bo
       <span className={`mt-0.5 text-[9px] leading-none tabular-nums ${low ? "text-muted" : "text-transparent"}`} aria-hidden={!low}>
         {low ? `${d.refused}/${total}` : "·"}
       </span>
-      {/* B4: the weekday's initial, today's marked */}
-      <span className={`mt-0.5 text-[10px] leading-none ${today ? "rounded-sm px-0.5 font-bold text-ink ring-1" : "text-muted"}`} style={today ? { ["--tw-ring-color" as string]: BRAND } : undefined} title={today ? `${d.day} (today)` : d.day}>
-        {WEEKDAY[new Date(`${d.day}T12:00:00`).getDay()]}
+      <span className={`mt-0.5 min-h-2.5 text-[10px] leading-none whitespace-nowrap tabular-nums ${today ? "rounded-sm px-0.5 font-bold text-ink ring-1" : "text-muted"}`} style={today ? { ["--tw-ring-color" as string]: BRAND } : undefined} title={view ? view.name : today ? `${d.day} (today)` : d.day}>
+        {view ? view.top : WEEKDAY[new Date(`${d.day}T12:00:00`).getDay()]}
       </span>
       {marks.length ? (
         <span
           className="mt-0.5 h-1.5 w-1.5 rounded-full bg-sys-blue"
           title={marks.map((c) => `${stamp(c.at)} · ${c.what}`).join("\n")}
-          aria-label={`${marks.length} change${marks.length === 1 ? "" : "s"} on ${d.day}`}
+          aria-label={`${marks.length} change${marks.length === 1 ? "" : "s"} ${view ? view.name : `on ${d.day}`}`}
         />
       ) : (
         <span className="mt-0.5 h-1.5" aria-hidden />
       )}
+      <span className="mt-0.5 h-2.5 text-[9px] leading-none whitespace-nowrap text-muted tabular-nums" aria-hidden>
+        {view ? view.under : monday ? shortDate(d.day) : ""}
+      </span>
+    </button>
+  );
+}
+
+function useRowWidth() {
+  const box = useRef<HTMLSpanElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const watch = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return [box, width] as const;
+}
+
+function DayBars({ b, changesFor, today }: { b: RefusalStats; changesFor: (slug: string, day: string) => Marker[]; today: string }) {
+  const [box, width] = useRowWidth();
+  const [picked, setPicked] = useState<string | null>(null);
+  const history = b.history?.length ? b.history : b.days;
+  const shown = width === null ? [] : history.slice(-barsThatFit(width, history.length));
+  const pick = shown.find((d) => d.day === picked);
+  return (
+    <span className="min-w-0">
+      {/* the row keeps its height while it is measured, so nothing jumps when the bars come */}
+      <span ref={box} data-day-bars={shown.length} className="relative flex w-full items-start gap-1.5" style={{ minHeight: BAR_H + 34 }}>
+        <span className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed" style={{ top: BAR_H - Math.round((REFUSAL_TARGET / 100) * BAR_H), borderColor: BRAND }} aria-hidden />
+        {shown.map((d, i) => (
+          <DayBar key={d.day} d={d} marks={changesFor(b.slug, d.day)} today={d.day === today} weekStart={i > 0 && weekStarts(d.day)} picked={picked === d.day} onPick={() => setPicked(picked === d.day ? null : d.day)} />
+        ))}
+      </span>
+      {pick ? (
+        <span role="status" className="mt-1 block text-[11px] break-words text-ink tabular-nums">
+          {dayWords(pick)}
+        </span>
+      ) : null}
     </span>
   );
 }
 
-function Reasons({ reasons }: { reasons: RefusalReason[] }) {
+function SpanBars({ s, by, changesFor }: { s: RefusalSpan | undefined; by: Span; changesFor: (slug: string, at: string) => Marker[] }) {
+  const [box, width] = useRowWidth();
+  const [picked, setPicked] = useState<string | null>(null);
+  const bars = s?.buckets ?? [];
+  const shown = width === null ? [] : bars.slice(-barsThatFit(width, bars.length, { min: MIN_BARS[by] }));
+  const room = width === null ? 0 : barsThatFit(width, Infinity, { min: 0 });
+  const current = bars.at(-1)?.day ?? "";
+  const viewOf = (d: RefusalDay): BarView & { divider: boolean } => {
+    const l = barLabel(by, d.day, d.day === current);
+    return { ...l, words: countWords(l.name, d), low: LOW_BY[by] };
+  };
+  const pick = shown.find((d) => d.day === picked);
+  return (
+    <span className="min-w-0">
+      <span ref={box} data-span-bars={shown.length} className="relative flex w-full items-start gap-1.5" style={{ minHeight: BAR_H + 34 }}>
+        {s ? <span className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed" style={{ top: BAR_H - Math.round((REFUSAL_TARGET / 100) * BAR_H), borderColor: BRAND }} aria-hidden /> : null}
+        {shown.map((d, i) => {
+          const view = viewOf(d);
+          return <DayBar key={d.day} d={d} marks={by === "hour" && s ? changesFor(s.slug, d.day) : []} today={d.day === current} weekStart={i > 0 && view.divider} picked={picked === d.day} onPick={() => setPicked(picked === d.day ? null : d.day)} view={view} />;
+        })}
+        {s && s.trimmed && s.first && shown.length === bars.length && room > bars.length ? (
+          <span className="self-center pl-1 text-[11px] whitespace-nowrap text-muted">since {shortDate(s.first)}</span>
+        ) : null}
+        {!s ? <span className="self-center text-xs text-muted">reading…</span> : s.error ? <span className="self-center text-[11px] text-bad">{s.error}</span> : null}
+      </span>
+      {pick ? (
+        <span role="status" className="mt-1 block text-[11px] break-words text-ink tabular-nums">
+          {viewOf(pick).words}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function Reasons({ reasons, none = "nothing refused this week" }: { reasons: RefusalReason[]; none?: string }) {
   const [open, setOpen] = useState<string | null>(null);
-  if (!reasons.length) return <span className="text-xs text-muted">nothing refused this week</span>;
+  if (!reasons.length) return <span className="text-xs text-muted">{none}</span>;
   return (
     <ul className="min-w-0 space-y-0.5 text-xs">
       {reasons.map((r) => (
@@ -826,6 +875,14 @@ function Reasons({ reasons }: { reasons: RefusalReason[] }) {
           </button>
           {open === r.reason ? (
             <ul className="mt-0.5 mb-1 space-y-0.5 border-l-2 border-line pl-2 text-muted">
+              {r.raw ? (
+                <li>
+                  <details>
+                    <summary className="cursor-pointer select-none">details</summary>
+                    <p className="mt-0.5 break-words">{r.raw}</p>
+                  </details>
+                </li>
+              ) : null}
               {r.cases.length ? (
                 r.cases.map((c, i) => (
                   <li key={i} className="break-words">
@@ -844,7 +901,6 @@ function Reasons({ reasons }: { reasons: RefusalReason[] }) {
   );
 }
 
-/** "source not connected" or "last updated …" when a bot's table cannot be read or has nothing for two hours. */
 function Freshness({ b }: { b: RefusalStats }) {
   const now = useNow(60_000);
   if (b.error) return <span className="block text-[11px] font-semibold text-bad">source not connected: {b.error}</span>;
@@ -853,18 +909,55 @@ function Freshness({ b }: { b: RefusalStats }) {
   return age > 2 * 3600e3 ? <span className="block text-[11px] text-muted">last updated {stamp(b.lastAt)}</span> : null;
 }
 
-/** One agent's row (B6: a tap opens the week's numbers per day and the changes, nothing hover-only; B9: its links). */
-function RefusalRow({ b, changesFor, restart, today }: { b: RefusalStats; changesFor: (slug: string, day: string) => Marker[]; restart: Marker | null; today: string }) {
+/** A rate against the target: ✓ under it, ✕ over, – with nothing to rate. */
+const mark = (p: number | null) =>
+  p === null ? <span className="text-muted">–</span> : p <= REFUSAL_TARGET ? <span className="text-good">✓ {p}%</span> : <span className="text-bad">✕ {p}%</span>;
+
+const apartOf = (d: RefusalDay) => (["fence", "held", "failed", "closed"] as const).filter((k) => d[k]).map((k) => `${k === "closed" ? "site closed" : k} ${d[k]}`);
+
+function SpanNumbers({ s, by }: { s: RefusalSpan | undefined; by: Span }) {
+  if (!s) return <span className="text-sm text-muted">–</span>;
+  const w = SPAN_WORDS[by];
+  const delta = deltaOf(s.window, s.prev);
+  const arrow = delta ? (
+    <span className={`ml-1 ${delta.arrow === "↑" ? "text-bad" : delta.arrow === "↓" ? "text-good" : "text-muted"}`} title={`against ${w.prev}`}>
+      {delta.arrow === "=" ? w.same : `${delta.arrow} ${delta.points}`}
+    </span>
+  ) : null;
+  const apart = apartOf(s.window);
+  return (
+    <span className="text-sm tabular-nums" data-span-numbers={by}>
+      {by === "hour" ? (
+        <>
+          <span className="font-semibold">{mark(pctOf(s.head))}</span> <span className="text-xs text-muted">{w.head}</span>
+          <span className="block text-xs">
+            {mark(pctOf(s.window))} <span className="text-muted">{w.window}</span>
+            {arrow}
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="font-semibold">{mark(pctOf(s.window))}</span> <span className="text-xs text-muted">{w.head}</span>
+          <span className="text-xs">{arrow}</span>
+          <span className="block text-xs">
+            {mark(pctOf(s.prev))} <span className="text-muted">{w.prev}</span>
+          </span>
+        </>
+      )}
+      {apart.length ? <span className="block text-[11px] text-muted">{apart.join(" · ")} {w.apart}</span> : null}
+    </span>
+  );
+}
+
+function RefusalRow({ b, changesFor, restart, today, by = "day", span }: { b: RefusalStats; changesFor: (slug: string, day: string) => Marker[]; restart: Marker | null; today: string; by?: By; span?: RefusalSpan }) {
   const [open, setOpen] = useState(false);
   const t = pctOf(b.today);
   const wk = pctOf(b.week);
   const delta = deltaOf(b.week, b.prevWeek);
-  const mark = (p: number | null) =>
-    p === null ? <span className="text-muted">–</span> : p <= REFUSAL_TARGET ? <span className="text-good">✓ {p}%</span> : <span className="text-bad">✕ {p}%</span>;
-  const apart = (["fence", "held", "failed", "closed"] as const).filter((k) => b.week[k]).map((k) => `${k === "closed" ? "site closed" : k} ${b.week[k]}`);
+  const apart = apartOf(b.week);
   return (
     <li className="py-2.5">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_8rem_12rem_minmax(0,1fr)] sm:items-start">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_8rem_minmax(11.5rem,1fr)_minmax(0,22rem)] sm:items-start">
         <span className="min-w-0">
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-6 items-center gap-1 text-left font-medium text-ink hover:underline">
             <span aria-hidden className={`inline-block text-xs text-muted transition-transform ${open ? "rotate-90" : ""}`}>›</span>
@@ -872,6 +965,7 @@ function RefusalRow({ b, changesFor, restart, today }: { b: RefusalStats; change
           </button>
           <Freshness b={b} />
         </span>
+        {by !== "day" ? <SpanNumbers s={span} by={by} /> : (
         <span className="text-sm tabular-nums">
           <span className="font-semibold">{mark(t)}</span> <span className="text-xs text-muted">today</span>
           <span className="block text-xs">
@@ -884,14 +978,9 @@ function RefusalRow({ b, changesFor, restart, today }: { b: RefusalStats; change
           </span>
           {apart.length ? <span className="block text-[11px] text-muted">{apart.join(" · ")} in 7 days</span> : null}
         </span>
-        {/* one 100 % bar per day, oldest first; the orange line is the target, measured from the bottom */}
-        <span className="relative flex items-start gap-1.5">
-          <span className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed" style={{ top: BAR_H - Math.round((REFUSAL_TARGET / 100) * BAR_H), borderColor: BRAND }} aria-hidden />
-          {b.days.map((d) => (
-            <DayBar key={d.day} d={d} marks={changesFor(b.slug, d.day)} today={d.day === today} />
-          ))}
-        </span>
-        <Reasons reasons={b.reasons} />
+        )}
+        {by !== "day" ? <SpanBars s={span} by={by} changesFor={changesFor} /> : <DayBars b={b} changesFor={changesFor} today={today} />}
+        {by !== "day" ? span ? <Reasons reasons={span.reasons} none={SPAN_WORDS[by].none} /> : <span /> : <Reasons reasons={b.reasons} />}
       </div>
       {open ? (
         <div className="mt-2 rounded-lg bg-grouped-3 px-3 py-2 text-xs">
@@ -944,20 +1033,32 @@ function RefusalRow({ b, changesFor, restart, today }: { b: RefusalStats; change
   );
 }
 
-function RefusalPanel({ stats, changes, at, tick }: { stats: RefusalStats[]; changes: Marker[]; at: string | null; tick: Tick | null }) {
+function RefusalPanel({ stats, changes, at, tick, by, onBy, spans = null, spanError = null }: PanelProps & { spans?: RefusalSpan[] | null; spanError?: string | null }) {
   if (!stats.length) return null;
+  const spanOf = (slug: string) => spans?.find((x) => x.slug === slug);
+  const unit = by === "day" ? "day" : SPAN_WORDS[by].unit;
   // Changes that touch a bot (or every bot), by day: marked under that day's bar so a jump has a visible cause.
   const changesFor = (slug: string, day: string) => changes.filter((c) => c.at.startsWith(day) && (c.bots.includes("*") || c.bots.includes(slug)));
   const week = new Set(stats[0]?.days.map((d) => d.day) ?? []);
   const today = stats[0]?.today.day ?? "";
-  const recent = changes.filter((c) => week.has(c.at.slice(0, 10)));
-  const rows = [...stats].sort((a, b) => (pctOf(b.week) ?? -1) - (pctOf(a.week) ?? -1));
+  const recent = batchMarkers(changes.filter((c) => week.has(c.at.slice(0, 10))), stats.length);
+  const sorted = sortRows(stats);
+  const rows = sorted.judged;
   const verdict = verdictOf(stats);
   const restartOf = (slug: string) => changes.find((c) => c.kind === "restart" && c.bots.includes(slug)) ?? null;
   return (
     <section className="mb-5 rounded-xl bg-panel px-4 pt-3.5 pb-3">
       <header className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold text-ink">Refusal rate</h2>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h2 className="text-lg font-semibold text-ink">Refusal rate</h2>
+          <span role="group" aria-label="Bars by" data-checks-by={by} className="flex shrink-0 rounded-full bg-fill-3 p-0.5 text-xs font-semibold">
+            {BYS.map((o) => (
+              <button key={o.by} type="button" onClick={() => onBy(o.by)} aria-pressed={by === o.by} className="min-h-7 rounded-full px-3 py-1" style={by === o.by ? { background: BRAND, color: "#1a0d00" } : undefined}>
+                {o.label}
+              </button>
+            ))}
+          </span>
+        </span>
         <span className="text-xs text-muted">
           {at ? `As of ${stamp(localIso(new Date(at).getTime()))} · ` : ""}refused / (accepted + refused) · target under {REFUSAL_TARGET}% · fence, held, failed and closed sites counted apart
         </span>
@@ -971,6 +1072,7 @@ function RefusalPanel({ stats, changes, at, tick }: { stats: RefusalStats[]; cha
           </span>
         ) : null}
       </p>
+      <p className="mt-0.5 text-xs text-muted" data-sort={sorted.by}>{sorted.why}</p>
       {tick ? <TickLine tick={tick} className="mt-1" /> : null}
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted" aria-label="Legend">
         {SEGMENTS.map((seg) => (
@@ -987,13 +1089,27 @@ function RefusalPanel({ stats, changes, at, tick }: { stats: RefusalStats[]; cha
           <span className="inline-block w-3 border-t-2 border-dashed" style={{ borderColor: BRAND }} aria-hidden />
           target
         </span>
-        <span>· dimmed, with refused/all: under {LOW_DAY} actions that day · dashed outline: no actions · tap a name for its days</span>
+        <span>
+          · dimmed, with refused/all: under {by === "day" ? LOW_DAY : LOW_BY[by]} actions that {unit} · dashed outline: no actions
+          {by === "day" ? "" : ` · ringed: this ${unit}, so far`} · tap a name for its days, a bar for its counts
+        </span>
       </p>
+      {spanError && !spans ? <p className="mt-1 text-xs text-bad">Could not read the {unit}s: {spanError}</p> : null}
       <ul className="mt-2 divide-y divide-line">
         {rows.map((b) => (
-          <RefusalRow key={b.slug} b={b} changesFor={changesFor} restart={restartOf(b.slug)} today={today} />
+          <RefusalRow key={b.slug} b={b} changesFor={changesFor} restart={restartOf(b.slug)} today={today} by={by} span={spanOf(b.slug)} />
         ))}
       </ul>
+      {sorted.few.length ? (
+        <div className="mt-2 border-t border-line pt-2">
+          <p className="text-xs font-semibold text-muted">Too few actions today to judge (under {LOW_DAY})</p>
+          <ul className="divide-y divide-line opacity-80">
+            {sorted.few.map((b) => (
+              <RefusalRow key={b.slug} b={b} changesFor={changesFor} restart={restartOf(b.slug)} today={today} by={by} span={spanOf(b.slug)} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {recent.length ? (
         <div className="mt-3 border-t border-line pt-2.5">
           <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted">
@@ -1087,8 +1203,6 @@ function AgentCard({ card, tone, nowLine, onDirty }: { card: WorkCard; tone?: Re
           ) : null}
         </h3>
         {!plan || plan.status !== "active" ? (
-          // No plan in hand (owner, 18:50: "Enricher, Analyst and Scout show no checklist"): what the agent
-          // is doing now, from the board, and its last ended plan greyed under it. Never an empty box.
           <>
             <p className="text-sm break-words text-muted">
               {noPlanHeader({ stoppedSince: card.stopped ? (card.stoppedSince ?? "?") : null, retired: nowLine?.retired, state: nowLine?.state, last: nowLine?.last })}
@@ -1125,8 +1239,6 @@ function AgentCard({ card, tone, nowLine, onDirty }: { card: WorkCard; tone?: Re
           <>
             <p className="text-sm font-medium break-words text-ink">{plan.task || "(untitled job)"}</p>
             {plan.doneWhen ? <p className="mt-0.5 text-xs break-words text-muted">Done when: {plan.doneWhen}</p> : null}
-            {/* Progress, not estimate against actual (owner, 2026-10-15): steps ticked, how soon the first one was in
-                active minutes (the engine's measure, pauses left out), and how many actions it has taken. */}
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
               <span>
                 {plan.steps.filter((s) => s.done).length} of {plan.steps.length} steps
@@ -1168,13 +1280,12 @@ function AgentCard({ card, tone, nowLine, onDirty }: { card: WorkCard; tone?: Re
         <label className="mb-1.5 block text-xs font-semibold text-muted" htmlFor={`goal-${card.slug}`}>
           Future goal
         </label>
-        {/* Wraps instead of scrolling sideways (owner, 2026-10-03); still one line of text: Enter saves, no newlines. */}
         <textarea
           id={`goal-${card.slug}`}
           className={`${input} h-auto resize-none py-2 leading-snug [field-sizing:content]`}
           rows={1}
           value={draft.goal}
-          maxLength={MAX_GOAL}
+          aria-describedby={`goal-count-${card.slug}`}
           placeholder="One line: where this agent should be heading"
           onChange={(e) => setDraft((d) => ({ ...d, goal: e.target.value.replace(/\s*\n\s*/g, " ") }))}
           onKeyDown={(e) => {
@@ -1184,6 +1295,9 @@ function AgentCard({ card, tone, nowLine, onDirty }: { card: WorkCard; tone?: Re
             }
           }}
         />
+        <div className="mt-0.5 text-right">
+          <Count text={draft.goal} max={MAX_GOAL} id={`goal-count-${card.slug}`} />
+        </div>
         {card.selfGoal ? (
           <p className="mt-1 text-xs break-words text-muted">
             <span className="font-semibold text-ink/80">Its own goal:</span> {card.selfGoal}
@@ -1203,14 +1317,13 @@ function AgentCard({ card, tone, nowLine, onDirty }: { card: WorkCard; tone?: Re
               <input
                 className={input}
                 value={r.text}
-                maxLength={MAX_RULE}
                 aria-label={`Rule ${i + 1}`}
                 placeholder="One line rule"
                 onChange={(e) => setDraft((d) => ({ ...d, rules: d.rules.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) }))}
                 onKeyDown={(e) => e.key === "Enter" && void save()}
               />
+              <Count text={r.text} max={MAX_RULE} />
               {r.by === "ceo" ? (
-                // a rule The CEO wrote itself; rewording it here makes it the owner's
                 <span className="shrink-0 text-xs text-muted" title="The CEO added or edited this rule itself; reword it to make it yours">
                   (CEO)
                 </span>

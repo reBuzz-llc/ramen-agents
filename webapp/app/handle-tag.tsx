@@ -1,4 +1,4 @@
-/** A handle as a small monospaced tag beside a name: "The CEO  ceoA". The handle is computed on the server
+/** A handle as a small monospaced tag beside a name (three letters of the name, then A for an agent or B for a bot). The handle is computed on the server
  * (lib/bots.ts), which knows whether the name belongs to an agent or a bot. */
 export default function HandleTag({ handle, name, className = "" }: { handle: string; name: string; className?: string }) {
   return (

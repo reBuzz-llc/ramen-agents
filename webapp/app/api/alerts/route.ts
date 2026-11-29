@@ -11,7 +11,6 @@ export async function GET(req: NextRequest) {
   return Response.json(view, { headers: NO_STORE });
 }
 
-// POST {op: "read-all" | "clear" | "test" | "notify", type?, on?}
 export async function POST(req: Request) {
   if (!(await sameOrigin(req))) return Response.json({ error: "forbidden" }, { status: 403 });
   let body: { op?: unknown; type?: unknown; on?: unknown };

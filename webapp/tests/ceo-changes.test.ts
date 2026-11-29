@@ -1,5 +1,3 @@
-// The CEO's own changes in the Decisions box: the read, the line, and Undo for each kind, with the
-// "changed since" refusal, the seven days, the indents, the lock and the record's undone fields.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, stat, utimes, writeFile } from "node:fs/promises";
@@ -70,7 +68,7 @@ test("the line's two sides and when Undo shows", () => {
 test("Undo, each kind: before goes back, the plan keeps indent 1 and gets updatedAt, the record is undone", async () => {
   const files = await fixture();
   for (const id of ["a-goal", "a-add", "a-edit", "a-drop"]) {
-    const r = await undo(id, "owner", files, NOW);
+    const r = await undo(id, "the-owner", files, NOW);
     assert.equal(r.ok, true, `${id}: ${r.ok ? "" : r.error}`);
   }
   const planText = await readFile(files.plan, "utf8");
@@ -84,7 +82,7 @@ test("Undo, each kind: before goes back, the plan keeps indent 1 and gets update
   const goal = recs.find((r: { id: string }) => r.id === "a-goal");
   assert.equal(goal.status, "undone");
   assert.equal(goal.undone_at, "2026-11-10T18:00:00");
-  assert.equal(goal.undone_by, "owner");
+  assert.equal(goal.undone_by, "the-owner");
   assert.equal(goal.reason, "fewer refusals"); // the rest kept
   const log = (await readFile(files.applied, "utf8")).trim().split("\n").map((l) => JSON.parse(l));
   assert.equal(log.length, 4);
@@ -136,15 +134,20 @@ test("approving a step-one proposal keeps The CEO's rules (c ids, by ceo) and nu
 });
 
 test("an expired proposal lists as decided at its expired_at with its note, never as open or a change", async () => {
-  const text = JSON.stringify({ proposals: [{ id: "p-x", ts: "2026-11-10T06:29:35", bot: "lead-gen", change: { kind: "add_rule", text: "Skip chains" }, status: "expired", expired_at: "2026-11-11T09:00:00", expired_note: "superseded by self-steering step two (11-10)" }] });
+  const text = JSON.stringify({ proposals: [{ id: "p-x", ts: "2026-11-10T06:29:35", bot: "lead-gen", change: { kind: "add_rule", text: "Skip chains" }, status: "expired", expired_at: "2026-11-11T09:00:00", expired_note: "superseded by self-steering step two" }] });
   const list = parseProposals(text);
   assert.equal(list[0].status, "expired");
   assert.equal(list[0].decided_at, "2026-11-11T09:00:00");
-  assert.equal(list[0].expired_note, "superseded by self-steering step two (11-10)");
+  assert.equal(list[0].expired_note, "superseded by self-steering step two");
   const b = board(list, new Date(2026, 10, 11, 12, 0).getTime());
   assert.deepEqual([b.open.length, b.decided.map((p: { id: string }) => p.id)], [0, ["p-x"]]);
   assert.deepEqual(parseChanges(text), []);
   const files = { proposals: path.join(await mkdtemp(path.join(tmpdir(), "ceo-exp-")), "p.json"), plan: "/nonexistent", applied: "/nonexistent" };
   await writeFile(files.proposals, text);
   assert.deepEqual(await decide("p-x", true, "", files, NOW), { ok: false, error: "already expired" });
+});
+
+test("an approved weekly objective the Validator applied is the owner's decision, not a CEO change to undo", () => {
+  const okr = { id: "okr-1", ts: "2026-11-17T20:00:00", bot: "the-ceo", status: "applied", applied_at: "2026-11-17T21:00:00", change: { kind: "okr", objective: "x", key_results: ["a", "b", "c"], week: { from: "2026-11-23", to: "2026-11-29" } } };
+  assert.deepEqual(parseChanges(JSON.stringify({ version: 1, proposals: [okr] })), []);
 });

@@ -1,9 +1,7 @@
 import { listBots } from "@/lib/bots";
-import { describe, readBoard, type Proposal } from "@/lib/ceo-proposals";
+import { describe, okrProblem, readBoard, weekDates, type Change, type Proposal } from "@/lib/ceo-proposals";
 import CeoProposalActions from "./ceo-proposal-actions";
 
-/** "CEO proposals (n open)": The CEO's proposed changes to the owner's work plan, each with Approve / Decline; the
- *  last 7 days' decisions collapsed below. Hidden when there are none. `compact` (the home board) folds it to its title. */
 export default async function CeoProposals({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   const [{ open, decided }, bots] = await Promise.all([readBoard().catch(() => ({ open: [], decided: [] })), listBots().catch(() => [])]);
   if (!open.length && !decided.length) return null;
@@ -16,7 +14,8 @@ export default async function CeoProposals({ className = "", compact = false }: 
           {open.map((p) => (
             <li key={p.id} className="py-2">
               <Body p={p} bot={name(p.bot)} />
-              <CeoProposalActions id={p.id} canApprove={p.change !== null} />
+              {okrProblem(p.change) ? <p className="mt-1 text-xs text-[#b42318]">Approve is off: {okrProblem(p.change)}.</p> : null}
+              <CeoProposalActions id={p.id} canApprove={p.change !== null && !okrProblem(p.change)} />
             </li>
           ))}
         </ul>
@@ -30,13 +29,14 @@ export default async function CeoProposals({ className = "", compact = false }: 
             {decided.map((p) => (
               <li key={p.id} className="py-1.5">
                 <span className={`mr-2 text-xs font-semibold ${p.status === "approved" ? "text-good" : "text-muted"}`}>
-                  {p.status === "approved" ? "Approved" : p.status === "expired" ? "Expired" : "Declined"} {p.decided_at.replace("T", " ").slice(5, 16)}
+                  {p.status === "approved" ? "Approved" : p.status === "expired" ? "Expired" : p.status === "refused" ? "Refused" : "Declined"} {p.decided_at.replace("T", " ").slice(5, 16)}
                 </span>
                 <span className="text-ink">
-                  {name(p.bot)}: {describe(p.change)}
+                  {name(p.bot)}: <ChangeText c={p.change} />
                 </span>
                 {p.owner_note ? <span className="text-muted"> · “{p.owner_note}”</span> : null}
                 {p.expired_note ? <span className="text-muted"> · {p.expired_note}</span> : null}
+                {p.refused_reason ? <span className="text-bad"> · {p.refused_reason}</span> : null}
               </li>
             ))}
           </ul>
@@ -68,7 +68,7 @@ function Body({ p, bot }: { p: Proposal; bot: string }) {
         <span className="font-semibold">{bot}</span>
         <span className="ml-2 text-xs text-muted tabular-nums">{p.ts.replace("T", " ").slice(5, 16)}</span>
         <br />
-        {describe(p.change)}
+        <ChangeText c={p.change} />
       </p>
       {p.reason ? <p className="text-xs text-muted">Why: {p.reason}</p> : null}
       {p.metric || p.expected ? (
@@ -79,5 +79,30 @@ function Body({ p, bot }: { p: Proposal; bot: string }) {
       ) : null}
       <p className="text-xs text-muted">Validator: {p.validator_note || "not reviewed yet"}</p>
     </div>
+  );
+}
+
+function ChangeText({ c }: { c: Change | null }) {
+  if (c?.kind === "okr")
+    return (
+      <span data-okr className="block">
+        <span className="block font-semibold">The CEO proposes this week&apos;s objective{c.week ? <span className="font-normal text-muted"> · {weekDates(c.week)}</span> : null}</span>
+        <span className="mt-0.5 block break-words">{c.objective}</span>
+        {c.key_results.length ? (
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5 break-words">
+            {c.key_results.map((k, i) => (
+              <li key={i}>{k}</li>
+            ))}
+          </ol>
+        ) : null}
+      </span>
+    );
+  if (c?.kind !== "edit_rule") return <>{describe(c)}</>;
+  return (
+    <span data-edit-rule>
+      Reword rule {c.rule_id}:
+      <span className="block break-words pl-3 text-muted">Before: {c.before || "(the wording was not recorded)"}</span>
+      <span className="block break-words pl-3">After: {c.text}</span>
+    </span>
   );
 }

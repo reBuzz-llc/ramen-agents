@@ -25,12 +25,14 @@ export function useVisibleInterval(fn: () => void, everyMs: number): void {
 type Poll<T> = { data: T | null; error: string | null; at: number; reload: () => void };
 
 /** Poll a JSON endpoint of this app (a path under /api/), keeping the last good data when a request fails. */
-export function usePoll<T>(path: string, everyMs: number): Poll<T> {
+export function usePoll<T>(path: string, everyMs: number, o: { etag?: boolean } = {}): Poll<T> {
   const [result, setResult] = useState<Omit<Poll<T>, "reload">>({ data: null, error: null, at: 0 });
   // Requests can overlap when a data server is slow (the proxy waits up to 8 s, some pages poll every 3 s): number
   // them and drop any answer older than one already shown, so a late timeout never replaces fresher data.
   const sent = useRef(0);
   const shown = useRef(0);
+  const tag = useRef({ path: "", value: "" });
+  const useTag = o.etag === true;
   const load = useCallback(async () => {
     const mine = ++sent.current;
     const apply = (next: (prev: Omit<Poll<T>, "reload">) => Omit<Poll<T>, "reload">) => {
@@ -39,17 +41,23 @@ export function usePoll<T>(path: string, everyMs: number): Poll<T> {
       setResult(next);
     };
     try {
-      const res = await fetch(`/api/${path}`, { cache: "no-store" });
+      const held = useTag && tag.current.path === path ? tag.current.value : "";
+      const res = await fetch(`/api/${path}`, { cache: "no-store", ...(held ? { headers: { "if-none-match": held } } : {}) });
+      if (res.status === 304) {
+        apply((prev) => ({ ...prev, error: null, at: Date.now() }));
+        return;
+      }
       const body = await res.json();
       if (!res.ok) {
         apply((prev) => ({ ...prev, error: body?.detail ?? body?.error ?? `HTTP ${res.status}` }));
         return;
       }
+      if (useTag && mine >= shown.current) tag.current = { path, value: res.headers.get("etag") ?? "" };
       apply(() => ({ data: body as T, error: null, at: Date.now() }));
     } catch (err) {
       apply((prev) => ({ ...prev, error: errorText(err) }));
     }
-  }, [path]);
+  }, [path, useTag]);
   useVisibleInterval(() => void load(), everyMs);
   return { ...result, reload: () => void load() };
 }

@@ -1,11 +1,11 @@
 import { rename, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { BOTS_DIR, listBots } from "@/lib/bots";
-import { findProvider, providerCatalog, readSavedKey, testKey } from "@/lib/keys";
+import { KEY_CHECKS } from "@/lib/key-checks";
+import { mayChat } from "@/lib/key-no-bill";
+import { cleanKey, findProvider, KEYS_DIR, providerCatalog, readSavedKey, testKey, type ProviderInfo } from "@/lib/keys";
 import { sameOrigin } from "@/lib/same-origin";
 
-// POST {name} (owner, 2026-11-12: a Test button on each key in Key providers -> All keys): the saved key of a provider the
-// bots know, tested the page's own way (list models, then a one-token answer). The key never leaves this server.
 const lastTest = new Map<string, number>();
 const TESTS = () => path.join(/*turbopackIgnore: true*/ BOTS_DIR, "common-data", "shared-state", "key-tests.json");
 
@@ -32,15 +32,34 @@ export async function POST(req: Request) {
   if (!/^[a-z0-9-]{2,40}$/.test(name)) return Response.json({ error: "no such provider" }, { status: 400 });
   if (Date.now() - (lastTest.get(name) ?? 0) < 5000) return Response.json({ error: "one test every few seconds" }, { status: 429 });
   lastTest.set(name, Date.now());
-  // the shared chain is the same for most bots: the first bot whose catalog knows the provider answers
+  let entry: ProviderInfo | null = null;
+  let inChain = false;
   for (const bot of await listBots()) {
-    const p = await providerCatalog(bot).then((c) => findProvider(c, name)).catch(() => null);
-    if (!p) continue;
-    const key = await readSavedKey(p);
-    if (!key) return Response.json({ ok: false, level: "error", message: `No key saved for ${name}: add one under By bot or Finds.` });
-    const result = await testKey(p, key);
-    await remember(name, result).catch(() => {});
+    const cat = await providerCatalog(bot).catch(() => null);
+    if (!cat) continue;
+    const live = cat.chain.find((p) => p.name === name);
+    if (live) {
+      entry = live;
+      inChain = true;
+      break;
+    }
+    entry ??= findProvider(cat, name);
+  }
+  if (entry) {
+    const key = await readSavedKey(entry);
+    if (!key) return Response.json({ ok: false, level: "error", message: `No key saved for ${name}: add one with Add key on its row, or under Finds.` });
+    const result = await testKey(entry, key, { mayChat: mayChat(entry, inChain) });
+    if (result.level !== "untested") await remember(name, result).catch(() => {});
     return Response.json(result, { headers: { "cache-control": "no-store" } });
   }
-  return Response.json({ ok: false, level: "error", message: `${name} is not a model provider the bots know: its own check runs with Refresh.` });
+  // a key the bots do not call as a chain model: its own small check, when there is one (lib/key-checks.ts)
+  const check = KEY_CHECKS[name];
+  if (check) {
+    const key = cleanKey(await readFile(/*turbopackIgnore: true*/ path.join(KEYS_DIR, `${name}.key`), "utf8").catch(() => ""));
+    if (!key) return Response.json({ ok: false, level: "error", message: `No key saved for ${name}: paste one first.` });
+    const result = await check(key).catch((e: unknown) => ({ ok: false, level: "error" as const, message: `Could not reach ${name}: ${e instanceof Error ? e.name : "network error"}` }));
+    if (result.level !== "untested") await remember(name, result).catch(() => {});
+    return Response.json(result, { headers: { "cache-control": "no-store" } });
+  }
+  return Response.json({ ok: false, level: "error", message: `${name} has no free check here.` });
 }

@@ -1,13 +1,9 @@
-// The family's names: every made-up name, "what is called what and who is who", kept by the maintainers in
-// common-data/glossary.json ({_note, updated, sections: [{title, items: [{term, what, since?}]}]}); Settings -> Glossary
-// shows it read-only with a search across the sections. Pure (the browser's search uses it); the page reads the file.
-// Self-contained for the node tests.
 
 export type GlossaryItem = { term: string; what: string; since: string };
 export type GlossarySection = { title: string; items: GlossaryItem[] };
 export type Glossary = { updated: string; sections: GlossarySection[] };
 
-const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /** The file's sections, with anything malformed left out; empty when there is no file. */
 export function parseGlossary(raw: unknown): Glossary {
@@ -16,17 +12,17 @@ export function parseGlossary(raw: unknown): Glossary {
     .map((s): GlossarySection => {
       const x = (s ?? {}) as { title?: unknown; items?: unknown };
       return {
-        title: str(x.title, 120),
+        title: str(x.title),
         items: (Array.isArray(x.items) ? x.items : [])
           .map((i) => {
             const y = (i ?? {}) as { term?: unknown; what?: unknown; since?: unknown };
-            return { term: str(y.term, 160), what: str(y.what, 1200), since: str(y.since, 20) };
+            return { term: str(y.term), what: str(y.what), since: str(y.since) };
           })
           .filter((i) => i.term),
       };
     })
     .filter((s) => s.title && s.items.length);
-  return { updated: str(o.updated, 20), sections };
+  return { updated: str(o.updated), sections };
 }
 
 const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
@@ -37,4 +33,20 @@ export function filterGlossary(sections: GlossarySection[], query: string): Glos
   return sections
     .map((s) => ({ ...s, items: s.items.filter((i) => { const t = fold(`${i.term} ${i.what} ${s.title}`); return words.every((w) => t.includes(w)); }) }))
     .filter((s) => s.items.length);
+}
+
+export function splitOpen(sections: GlossarySection[]): { entries: GlossarySection[]; open: GlossaryItem[] } {
+  return {
+    entries: sections.map((s) => ({ ...s, items: s.items.filter((i) => i.since) })).filter((s) => s.items.length),
+    open: sections.flatMap((s) => s.items.filter((i) => !i.since)),
+  };
+}
+
+export const STALE_DAYS = 7;
+/** Whole days since the file's `updated` date (local), or null when it has none. */
+export function daysSince(updated: string, now = Date.now()): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(updated)) return null;
+  const [y, m, d] = updated.split("-").map(Number);
+  const t = new Date(now);
+  return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime() - new Date(y, m - 1, d).getTime()) / 86400e3);
 }

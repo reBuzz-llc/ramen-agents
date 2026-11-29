@@ -1,5 +1,3 @@
-// Run: npm test. The floating screens' pictures: a bot's current screenshot joins the ring only when taken
-// within 60 s after its latest valid page; the ring keeps the newest 12; names are the only thing the route serves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, utimes, writeFile } from "node:fs/promises";

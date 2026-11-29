@@ -7,5 +7,7 @@ export async function register() {
     // Keep a daily usage history for Settings > Key providers > Reports (lib/usage-history.ts).
     const { startUsageRecorder } = await import("./lib/usage-history");
     startUsageRecorder();
+    const { startWarm } = await import("./lib/warm-copies");
+    startWarm();
   }
 }

@@ -1,25 +1,15 @@
-// The owner's open items in the Decisions box (2026-11-10): common-data/shared-state/owner-items.json
-// = {items: [{id, ts, title, how, status}]}, kept by the maintainers. An item the Validator writes for a persona section changed
-// outside a CEO change also carries {bot, section, before}: the box adds Revert, which writes before back. The box lists each open item (title, then "how" in small
-// text) under the decisions; Done sets status "done" and done_ts under the same mkdir lock as the decisions file
-// ("owner-items.json.lock"), and a done item never shows again. Unknown fields are kept. Node imports only, so the test
-// runs with Node's own runner.
 import { mkdir, readFile, rename, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
 
 export type OwnerItem = { id: string; ts: string; title: string; how: string; persona?: PersonaRevert };
-/** A persona section the Validator found changed outside a CEO change: Revert writes `before` back. */
 export type PersonaRevert = { bot: string; section: string; before: string };
 
 const FILE = path.join(process.env.BOTS_DIR ?? path.join(process.env.HOME ?? "", "bots"), "common-data", "shared-state", "owner-items.json");
 const LOCK_STALE_MS = 30_000;
 const line = (v: unknown, max = 1000) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-function localIso(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
 
 /** The lock directory `<file>.lock` around one read-modify-write, as owner-decisions.ts holds it (stale after 30 s). */
 async function withLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
@@ -72,8 +62,7 @@ export async function ownerItems(file = FILE): Promise<OwnerItem[]> {
   return parseOwnerItems(await readFile(/*turbopackIgnore: true*/ file, "utf8").catch(() => ""));
 }
 
-/** Mark one item done: status "done" and done_ts (local time) in the file, under the lock. */
-export async function markItemDone(id: string, opts: { file?: string; now?: number } = {}): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function markItemDone(id: string, opts: { file?: string; now?: number; answer?: { answer: "keep" | "revert"; by: string } } = {}): Promise<{ ok: true } | { ok: false; error: string }> {
   const file = opts.file ?? FILE;
   const now = opts.now ?? Date.now();
   return withLock(file, async () => {
@@ -88,6 +77,7 @@ export async function markItemDone(id: string, opts: { file?: string; now?: numb
     if (!rec) return { ok: false as const, error: "no such item" };
     if (rec.status === "done") return { ok: false as const, error: "already done" };
     Object.assign(rec, { status: "done", done_ts: localIso(now) });
+    if (opts.answer && rec.section && rec.bot) Object.assign(rec, { answer: opts.answer.answer, answered_at: localIso(now), answered_by: opts.answer.by.slice(0, 80) });
     const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
     await writeFile(/*turbopackIgnore: true*/ tmp, JSON.stringify(doc, null, 1) + "\n", { mode: 0o644 });
     await rename(tmp, file);

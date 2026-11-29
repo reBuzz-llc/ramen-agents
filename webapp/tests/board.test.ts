@@ -1,5 +1,3 @@
-// Run: npm test. The home board's state words, words for actions, the plan line and the feed, on fixtures
-// (2026-10-30).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
@@ -7,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 // @ts-ignore TS5097
-import { actionWords, ago, boardBot, familyMessages, hourly, lastModel, withOutage, mergeFeed, nowOn, parseEvents, refusalWords, sentOf, stateOf, stopReason, validPage, webReason, parseDenylist, webData, webMark, webRow, type Hb, subjectOf } from "../lib/board.ts";
+import { actionWords, ago, boardBot, familyMessages, hourly, lastModel, withOutage, mergeFeed, nowOn, parseEvents, refusalWords, sentOf, stateOf, stopReason, validPage, webReason, parseDenylist, webData, webMark, webRow, type Hb, subjectOf, siteWords, activityLine } from "../lib/board.ts";
 
 const NOW = new Date(2026, 9, 30, 14, 30, 0).getTime();
 const at = (hm: string) => `2026-10-30T${hm}:00`;
@@ -76,7 +74,6 @@ test("state: stalled uses the bot's own stall_minutes from the heartbeat (a 30-m
   // Scout at its 10-minute pace: 25 min without progress is not a stall for it, 32 min is
   assert.equal(word({ hb: hb("14:28", "running", "14:05", { stall_minutes: 30 }) }).word, "working");
   assert.deepEqual(word({ hb: hb("14:28", "running", "13:58", { stall_minutes: 30 }) }), { word: "stalled", tone: "bad", why: "no progress for 32 min" });
-  // no column (an engine before cb57a61): the old 15 minutes
   assert.equal(word({ hb: hb("14:28", "running", "14:05", { stall_minutes: null }) }).word, "stalled");
 });
 
@@ -100,14 +97,14 @@ test("board: reads stall_minutes from the heartbeat row; a database without the 
     return { ws, db };
   };
   const scout = await make("scout", true);
-  const old = await make("member-a", false);
+  const old = await make("older-member", false); // a member with the default stall time
   const s = await boardBot({ slug: "scout", name: "Scout", handle: "scoutA" }, scout.ws, scout.db, null, NOW);
-  const o = await boardBot({ slug: "member-a", name: "Member A", handle: "memA" }, old.ws, old.db, null, NOW);
+  const o = await boardBot({ slug: "older-member", name: "Older Member", handle: "oldA" }, old.ws, old.db, null, NOW);
   assert.equal(s.state.word, "working", "25 min without progress is under Scout's 30");
   assert.deepEqual(o.state, { word: "stalled", tone: "bad", why: "no progress for 25 min" });
 });
 
-test("state: The CEO's 09:29 day_block_rest is not a stall when its next episode starts (the live lines of 10-31)", () => {
+test("state: The CEO's 09:29 day_block_rest is not a stall when its next episode starts", () => {
   const D = (hms: string) => `2026-10-31T${hms}`;
   const line = (hms: string, kind: string, extra: Record<string, unknown> = {}) => JSON.stringify({ ts: D(hms), level: "INFO", msg: kind, kind, ...extra });
   const jsonl = [
@@ -142,9 +139,9 @@ test("now on: the plan's task and step, else the question, else the last thought
 });
 
 test("action words", () => {
-  assert.equal(actionWords("open", JSON.stringify({ url: "https://www.sample-brows.example/contact" })), "opened sample-brows.example");
-  assert.equal(actionWords("lead", JSON.stringify({ name: "Juniper" })), "listed lead 'Juniper'");
-  assert.equal(actionWords("update_lead", JSON.stringify({ name: "Sunny Pets", draft_email: "Hi" })), "drafted an email for 'Sunny Pets'");
+  assert.equal(actionWords("open", JSON.stringify({ url: "https://www.harborbrows.example/contact" })), "opened harborbrows.example");
+  assert.equal(actionWords("lead", JSON.stringify({ name: "Lina" })), "listed lead 'Lina'");
+  assert.equal(actionWords("update_lead", JSON.stringify({ name: "Sample Pet Shop", draft_email: "Hi" })), "drafted an email for 'Sample Pet Shop'");
   assert.equal(actionWords("search", JSON.stringify({ query: "springfield florists" })), "searched 'springfield florists'");
   assert.equal(actionWords("weird_thing", "not json"), "weird thing");
   assert.equal(ago(at("14:29:20").slice(0, 19), NOW), "40 s ago");
@@ -152,7 +149,8 @@ test("action words", () => {
 });
 
 test("hourly: counts per hour, refused and own totals", () => {
-  const h = hourly([{ h: "09", n: 10, r: 2, o: 1 }, { h: "14", n: 5, r: 1, o: 2 }]);
+  const h = hourly([{ h: "09", n: 10, r: 2, o: 1, tk: 1 }, { h: "14", n: 5, r: 1, o: 2 }]);
+  assert.equal(h.tasks, 1, "tasks only");
   assert.equal(h.hours[9], 10);
   assert.equal(h.hours[14], 5);
   assert.deepEqual([h.total, h.refused, h.own], [15, 3, 3]);
@@ -187,10 +185,10 @@ test("feed: newest 30 across the family from fixture databases, refusals and oth
     return { ws, db };
   };
   const lg = await make("lead-gen", [
-    [at("09:00"), "lead", '{"name":"Juniper"}', "allowed"],
+    [at("09:00"), "lead", '{"name":"Lina"}', "allowed"],
     [at("14:00"), "lead", '{"name":"Refused Co"}', "rejected: not a business"],
     [at("14:10"), "open", '{"url":"https://a.com"}', "allowed"],
-    [at("14:20"), "lead", '{"name":"Fernwood"}', "allowed"],
+    [at("14:20"), "lead", '{"name":"Bloom"}', "allowed"],
   ]);
   const ra = await make("research-analyst", [[at("12:00"), "note", '{"title":"Pricing"}', "allowed"]]);
   const own = (label: string, where: string) => ({ label, where });
@@ -199,7 +197,7 @@ test("feed: newest 30 across the family from fixture databases, refusals and oth
   assert.equal(a.state.word, "working");
   assert.deepEqual(a.output, { label: "lead", today: 2 });
   assert.equal(a.refusedShare, 0.25);
-  assert.equal(a.last?.words, "listed lead 'Fernwood'");
+  assert.equal(a.last?.words, "listed lead 'Bloom'");
   assert.equal(a.hours[14], 3);
   assert.deepEqual(a.questions, ["Which shops publish an email?", "Do florists list on Yelp?"]);
   assert.deepEqual(a.interests, ["bakeries", "springfield florists"]);
@@ -207,7 +205,7 @@ test("feed: newest 30 across the family from fixture databases, refusals and oth
   const feed = mergeFeed([a, b]);
   assert.deepEqual(
     feed.map((f: { name: string; ts: string; words: string }) => `${f.ts.slice(11, 16)} ${f.name}: ${f.words}`),
-    ["14:20 Lead Gen: listed lead 'Fernwood'", "12:00 Research Analyst: wrote note 'Pricing'", "09:00 Lead Gen: listed lead 'Juniper'"],
+    ["14:20 Lead Gen: listed lead 'Bloom'", "12:00 Research Analyst: wrote note 'Pricing'", "09:00 Lead Gen: listed lead 'Lina'"],
   );
   assert.equal(mergeFeed([a, b], 1).length, 1);
 });
@@ -279,7 +277,7 @@ test("a read without a URL is on the page the bot last opened: the card's screen
   assert.deepEqual(card.last?.screen, { kind: "web", domain: "florist.example", title: "About the florist" });
 });
 
-test("a rest that outlives a restart (engine 158c746): rest-until.json says resting, whatever the log says", () => {
+test("a rest that outlives a restart: rest-until.json says resting, whatever the log says", () => {
   // after a restart the log has rest_resumed (not a rest kind here) and the newest heartbeat is the restart's
   const rest = { until: "2026-10-30T14:50:00", why: "day_block_rest", reason: "three day-blocked actions this episode" };
   assert.deepEqual(word({ hb: hb("14:29"), rest, dayBlocks: 4, jsonl: [ev("14:20", "episode")] }), { word: "resting until 14:50", tone: "muted", why: "4 things blocked today" });
@@ -325,11 +323,11 @@ test("a refused web row says why in plain words", () => {
   const table: [string, string][] = [
     ["rejected: you have read this site enough today; write what you have or move on. It stays blocked until tomorrow.", "site read enough today; blocked until tomorrow"],
     ["rejected: you searched that today; the answer did not change. Open a result you have, or search for something different.", "same search as earlier today"],
-    ["rejected: you already searched 'Oakline Physio Springfield' this episode. Do not search it again in other words: open one of its results (follow N), or search", "same search twice in one episode"],
+    ["rejected: you already searched 'Quiet Pines Springfield' this episode. Do not search it again in other words: open one of its results (follow N), or search", "same search twice in one episode"],
     ["rejected: that was refused or done already today; it stays blocked until tomorrow. Do something different.", "refused or done earlier today; blocked until tomorrow"],
     ["rejected: that action is blocked for this episode (repeated too often, or refused earlier)", "blocked for this episode (repeated or refused before)"],
     ["rejected: open only an address you have actually seen -- on a page's link list this episode, or one you visited before. That URL", "address typed from memory, not from a link list"],
-    ["rejected: move on: 5 pages on hostco.example today and nothing written from it (no lead, update or note). This site", "5 pages on hostco.example today, nothing written; move on"],
+    ["rejected: move on: 5 pages on tti-cloud.example today and nothing written from it (no lead, update or note). This site", "5 pages on tti-cloud.example today, nothing written; move on"],
     ["rejected: you have opened or read 6 pages without noting anything; note what you learned", "6 pages read without a note"],
     ["rejected: www.google.com asks bots not to read that page (robots.txt)", "the site asks bots not to read it (robots.txt)"],
     ["rejected: episode budget used up; summarize now (one last note, ask or say is also fine)", "episode budget used up"],
@@ -403,30 +401,50 @@ test("the model line: provider and time from the newest trace, none without trac
   assert.deepEqual(await lastModel(ws), { label: "api.z.ai/glm-4.5-flash", ts: "2026-10-31T14:05:12" });
 });
 
-test("a STOP file's reason: its first non-empty line, trimmed, cut at 160; an owner's empty STOP has none", () => {
+test("a STOP file's reason: its first non-empty line, trimmed, cut at 160 characters; an empty STOP has none", () => {
   assert.equal(stopReason(""), "");
   assert.equal(stopReason(null), "");
-  assert.equal(stopReason("\n  migration: tasks move, maintainer, back in ~20 min  \nmore\n"), "migration: tasks move, maintainer, back in ~20 min");
+  assert.equal(stopReason("\n  migration: tasks move, the team is back in ~20 min  \nmore\n"), "migration: tasks move, the team is back in ~20 min");
   assert.equal(stopReason("x".repeat(200)).length, 160);
 });
 
 test("a member's item on its world screen comes from the write that names it", () => {
   const lead = JSON.stringify({ type: "update_lead", name: "Maple Lounge", draft_email: "Hi…", pain_point: null, email: "", sources: ["https://x.example"] });
   assert.equal(subjectOf("update_lead", lead), "Maple Lounge · Draft email");
-  assert.equal(subjectOf("update_lead", JSON.stringify({ name: "Elm Cafe", location: "Riverside", size: "3 locations", industry: "Cafe" })), "Elm Cafe · Location, Industry");
+  assert.equal(subjectOf("update_lead", JSON.stringify({ name: "Willow Cafe", location: "Springfield", size: "3 locations", industry: "Cafe" })), "Willow Cafe · Location, Industry");
   assert.equal(subjectOf("provider", JSON.stringify({ name: "Gonka Broker" })), "Gonka Broker");
-  assert.equal(subjectOf("message", JSON.stringify({ to: "The CEO", text: "Handing over the Sample Package package." })), "to The CEO: Handing over the Sample Package package.");
+  assert.equal(subjectOf("message", JSON.stringify({ to: "The CEO", text: "Handing over the Basic Site package." })), "to The CEO: Handing over the Basic Site package.");
   assert.equal(subjectOf("update_lead", "not json"), "");
 });
 
 test("activity lines: plain words, the page's kind, a lead's name and cell, never an email or a phone", async () => {
   // @ts-ignore TS5097
   const { activityLine } = await import("../lib/board.ts");
-  assert.deepEqual(activityLine("open", JSON.stringify({ url: "https://www.pine-diner.example/menu" }), "2026-11-06T15:31:02"), { ts: "2026-11-06T15:31:02", hhmm: "15:31", words: "opened pine-diner.example · menu page", kind: "web" });
-  assert.equal(activityLine("open", JSON.stringify({ url: "https://pine.example/" }), "2026-11-06T15:31:02").words, "opened pine.example · home page");
-  assert.equal(activityLine("search", JSON.stringify({ query: "Pine Diner North End" }), "2026-11-06T15:30:00").words, "searched 'Pine Diner North End'");
+  assert.deepEqual(activityLine("open", JSON.stringify({ url: "https://www.fernhouse-cafe.example/menu" }), "2026-11-06T15:31:02"), { ts: "2026-11-06T15:31:02", hhmm: "15:31", words: "opened fernhouse-cafe.example · menu page", kind: "web" });
+  assert.equal(activityLine("open", JSON.stringify({ url: "https://fernhouse.example/" }), "2026-11-06T15:31:02").words, "opened fernhouse.example · home page");
+  assert.equal(activityLine("search", JSON.stringify({ query: "Fern House Cafe Springfield" }), "2026-11-06T15:30:00").words, "searched 'Fern House Cafe Springfield'");
   assert.equal(activityLine("update_lead", JSON.stringify({ name: "Maple Lounge", phone: "+1 555 555 0100" }), "2026-11-06T15:28:00").words, "updated Maple Lounge · Phone");
   assert.equal(activityLine("message", JSON.stringify({ to: "The CEO", text: "hi" }), "2026-11-06T15:25:00").words, "messaged The CEO");
-  const s = activityLine("search", JSON.stringify({ query: "owner@maple.example +1 555 555 0100 North End" }), "2026-11-06T15:20:00").words;
+  const s = activityLine("search", JSON.stringify({ query: "owner@maple.example +1 555 555 0100 Springfield" }), "2026-11-06T15:20:00").words;
   assert.ok(!/@|555/.test(s), s);
+});
+
+test("a refusal's plain words for the engine's \"Done already\" wording", () => {
+  assert.equal(refusalWords("rejected: Done already today: you searched 'pizza riverside'. The answer has not changed. It stays blocked until tomorrow."), "same search as earlier today");
+  assert.equal(refusalWords("rejected: Done already this episode: you searched 'pizza' in other words. Next: note it."), "same search twice in one episode");
+  assert.equal(refusalWords("rejected: Done already: the note 'Springfield pizzerias' exists. Next: add to it."), "a note that already exists");
+  assert.equal(refusalWords("rejected: Done already: you posted that in the room. Next: wait."), "the same room post again");
+  assert.equal(refusalWords("rejected: Done already today: you changed your goal; one change a day."), "goal already changed today; one change a day");
+});
+
+test("site lines: delivered, refused and why, waiting, turn done", () => {
+  assert.equal(siteWords("page written for 'Maple Grill' (version 3, 22 KB, gemini", "Maple Grill"), "page v3 delivered: 'Maple Grill'");
+  assert.equal(siteWords("the page was not sent (written by gemini/gemini-3.6-flash): numbers not in the facts: 11:30, 12:00 -- every number must come from the facts; names", "Maple Grill"), "page refused: numbers not in the facts: 11:30, 12:00");
+  assert.equal(siteWords("the page was not sent: the open-now script is 1974 characters; at most 1500", ""), "page refused: the open-now script is 1974 characters");
+  assert.equal(siteWords("waiting for a page writer (gemini, mistral unavailable)", "X"), "waiting for a page writer");
+  assert.equal(siteWords("today's turn on the focus site is done (stuck on ...); the next one is tomorrow", "X"), "focus turn done for today");
+  assert.equal(siteWords("no turn on the focus site yet (skipped; the next turn after 90 minutes)", "X"), "waiting for its next focus turn");
+  assert.equal(siteWords("reason must be exactly one of these lines", "X"), "its reason line was not accepted");
+  assert.equal(siteWords("", "Maple Grill"), "worked on 'Maple Grill'");
+  assert.equal(activityLine("site", '{"name":"Maple Grill"}', "2026-11-18T13:55:22", "the page was not sent: names not in the facts: View").words, "13:55 page refused: names not in the facts: View".slice(6));
 });

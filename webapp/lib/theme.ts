@@ -41,7 +41,6 @@ export function applyTheme(choice: ThemeChoice): void {
   window.dispatchEvent(new CustomEvent("themechange", { detail: choice }));
 }
 
-// Liquid Glass look: 0 (clear) to 100 (tinted), like iOS 27's slider. Default 46 matches the kit's glass.
 export const GLASS_COOKIE = "glass";
 export const GLASS_DEFAULT = 46;
 

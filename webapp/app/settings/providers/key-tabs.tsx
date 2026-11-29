@@ -1,33 +1,52 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Segmented } from "../../summary-parts";
-import AllProvidersView from "./all-providers-view";
 import FindsView from "./finds-view";
 import KeyOverviewView from "./key-overview-view";
 import ReportsView from "./reports-view";
+import { EXTRA_TABS } from "./ext-provider-tabs";
 
-/** Key providers: every key on this Mac at a glance (Overview), every provider ramen-agents knows with Add key, Test,
- *  Delete and your own mark (All providers, from common-data/providers.json), the Scout's new finds (Finds), or the usage
- *  over a month, three months, a quarter or a year (Reports). The members share one chain, so there is no per-bot view. */
 export default function KeyTabs() {
-  const [tab, setTab] = useState<"overview" | "all" | "finds" | "reports">("all");
+  const [tab, setTab] = useState<string>(EXTRA_TABS.find((x) => x.opens)?.key ?? "overview");
+  useEffect(() => {
+    const read = () => {
+      if (window.location.hash === "#finds") setTab("finds");
+    };
+    const t = setTimeout(read, 0);
+    window.addEventListener("hashchange", read);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("hashchange", read);
+    };
+  }, []);
   return (
     <div>
       <div className="mb-5">
-        <Segmented<"overview" | "all" | "finds" | "reports">
+        <Segmented<string>
           label="View"
           value={tab}
           onChange={setTab}
           options={[
-            { key: "all", label: "All providers" },
-            { key: "overview", label: "Overview" },
+            ...EXTRA_TABS.map((x) => ({ key: x.key, label: x.label })),
+            { key: "overview", label: "AI" },
+            { key: "other", label: "Other" },
             { key: "finds", label: "Finds" },
-            { key: "reports", label: "Reports" },
+            { key: "reports", label: "Usage" },
           ]}
         />
       </div>
-      {tab === "overview" ? <KeyOverviewView /> : tab === "finds" ? <FindsView /> : tab === "reports" ? <ReportsView /> : <AllProvidersView />}
+      {EXTRA_TABS.find((x) => x.key === tab) ? (
+        EXTRA_TABS.find((x) => x.key === tab)!.view()
+      ) : tab === "overview" ? (
+        <KeyOverviewView scope="ai" />
+      ) : tab === "other" ? (
+        <KeyOverviewView scope="other" />
+      ) : tab === "finds" ? (
+        <FindsView />
+      ) : (
+        <ReportsView />
+      )}
     </div>
   );
 }

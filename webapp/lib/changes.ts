@@ -1,12 +1,11 @@
-// Server-side only: the shared change log, common-data/knowledge/changes.jsonl (owner, 2026-10-06): one line per
-// change that can move a metric, appended by every session, so a jump on the dashboard's charts has a visible cause.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
 import { BOTS_DIR } from "./bots";
-import { engineMarkers, restartMarkers, type Marker } from "./checks";
+import { localIso } from "./local-time";
+import { engineMarkers, restartLogMarkers, restartMarkers, withoutLogged, type Marker } from "./checks";
 
 export type Change = { at: string; by: string; bots: string[]; area: string; what: string; why: string };
 
@@ -45,19 +44,30 @@ export async function readChanges(days = 14): Promise<Change[]> {
 
 const ENGINE = process.env.BOT_CODE_ROOT ?? path.join(homedir(), "Projects", "bot");
 const TICK = path.join(BOTS_DIR, "common-data", "shared-state", "tick-report.json");
+const RESTARTS = path.join(BOTS_DIR, "common-data", "shared-state", "restarts.jsonl");
+const CONTROLS = path.join(BOTS_DIR, "common-data", "shared-state", "owner-controls.jsonl");
 
-/** The change markers under the Checks bars: the engine's commits, each bot's last restart (the
- *  tick report), and the shared change log's notes, newest first. */
 export async function readMarkers(days = 14): Promise<Marker[]> {
-  const [notes, engine, tick] = await Promise.all([
+  const since = localIso(Date.now() - days * 86400e3).slice(0, 19);
+  const [notes, engine, tickText, restarts, controls] = await Promise.all([
     readChanges(days),
     promisify(execFile)("git", ["-C", ENGINE, "log", `--since=${days}.days`, "--pretty=%cI|%h|%s"], { timeout: 5000, maxBuffer: 4 * 1024 * 1024 })
       .then((r) => engineMarkers(r.stdout))
       .catch(() => [] as Marker[]),
-    readFile(/*turbopackIgnore: true*/ TICK, "utf8")
-      .then((t) => restartMarkers(JSON.parse(t)))
-      .catch(() => [] as Marker[]),
+    readFile(/*turbopackIgnore: true*/ TICK, "utf8").catch(() => ""),
+    readFile(/*turbopackIgnore: true*/ RESTARTS, "utf8").catch(() => ""),
+    readFile(/*turbopackIgnore: true*/ CONTROLS, "utf8").catch(() => ""),
   ]);
+  let tickJson: unknown = null;
+  try {
+    tickJson = tickText ? JSON.parse(tickText) : null;
+  } catch {
+    tickJson = null;
+  }
+  const names: Record<string, string> = {};
+  for (const f of (tickJson as { fleet?: { slug?: unknown; name?: unknown }[] } | null)?.fleet ?? []) if (typeof f.slug === "string" && typeof f.name === "string") names[f.slug] = f.name;
+  const logged = restartLogMarkers(restarts, controls, names, since);
+  const tick = withoutLogged(restartMarkers(tickJson), logged);
   const fromNotes: Marker[] = notes.map((c) => ({ at: c.at, by: c.by, bots: c.bots, kind: "note", what: c.what }));
-  return [...fromNotes, ...engine, ...tick].sort((a, b) => (a.at < b.at ? 1 : -1));
+  return [...fromNotes, ...engine, ...logged, ...tick].sort((a, b) => (a.at < b.at ? 1 : -1));
 }

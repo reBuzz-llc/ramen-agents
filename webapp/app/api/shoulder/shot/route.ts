@@ -4,7 +4,6 @@ import { findBot } from "@/lib/bots";
 import { workspaceDir } from "@/lib/control";
 import type { NextRequest } from "next/server";
 
-// The bot's current screenshot, only while it is under 10 minutes old (404 otherwise: the view then shows the page text).
 export async function GET(req: NextRequest) {
   const bot = await findBot(req.nextUrl.searchParams.get("bot") ?? "");
   if (!bot) return new Response("not found", { status: 404 });

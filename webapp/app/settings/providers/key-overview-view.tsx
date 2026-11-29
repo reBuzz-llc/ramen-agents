@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { KeyOverview, KeyRow, UsageBar } from "@/lib/key-overview";
 import { ago } from "@/lib/format";
+import { allowancePct, estimateCaption, estimateHeader, resetWords, type Allowance } from "@/lib/provider-allowance";
 import { keyPage, NEEDS_FIX } from "@/lib/key-pages";
 import { sortOrder, sortValue } from "@/lib/sort-value";
 import type { Verdict } from "@/lib/provider-finds";
-import KeyRowActions, { MarksContext } from "./key-row-actions";
+import { markedStatus } from "@/lib/key-mark-status";
+import { markTone, quickMark } from "@/lib/provider-models";
+import KeyRowActions, { markFor, MarksContext } from "./key-row-actions";
+import type { HandKey } from "@/lib/find-keys";
+import { HandKeysPanel } from "./find-extras";
 import { useNow, usePoll } from "../../hooks";
 import { buttonClass, Icon, Panel, Spinner } from "../../ui";
+import { LINES } from "@/lib/ext-team";
+import { FREE_ONLY } from "@/lib/ext-keys";
 
 const DOT: Record<KeyRow["available"], string> = {
   ready: "bg-sys-green",
@@ -29,7 +36,6 @@ const LABEL: Record<KeyRow["available"], string> = {
   "no key": "No key",
 };
 
-/** "Resets in 5h" / "in 3d" / "in 12m" from an ISO time. */
 function resetsIn(iso: string | null, now: number): string {
   if (!iso || !now) return "";
   const ms = new Date(iso).getTime() - now;
@@ -39,9 +45,75 @@ function resetsIn(iso: string | null, now: number): string {
   return `Resets in ${m < 60 ? `${m}m` : m < 48 * 60 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`}`;
 }
 
-/** One quota as a meter: label and percent on a line, a thin bar, then the reset and the numbers. Grey while there is
- * room, orange from half, red from 80 % (over 100 % stays full and red). */
+const HATCH = { backgroundImage: "repeating-linear-gradient(135deg,currentColor 0 2px,transparent 2px 5px)" };
+
+function AllowanceMeter({ a, label, now }: { a: Allowance; label: string; now: number }) {
+  const pct = allowancePct(a);
+  const est = !a.providerFull && a.estimate ? a.estimate : null;
+  const fill = est ? Math.min(100, Math.max(0, est.pct)) : pct === null ? 0 : Math.min(100, Math.max(0, pct));
+  const answers = !!a.oursOnly;
+  const tone = a.providerFull ? "bg-sys-red" : answers ? "bg-sys-orange" : pct === null ? "bg-sys-gray" : pct >= 80 ? "bg-sys-red" : pct >= 50 ? "bg-sys-orange" : "bg-sys-gray";
+  const hhmm = (iso: string) => iso.slice(11, 16);
+  return (
+    <div data-allowance={a.host}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate text-sm font-medium text-ink">{label}</span>
+        <span className={`shrink-0 text-sm tabular-nums ${a.providerFull || (!answers && pct !== null && pct >= 80) ? "font-semibold text-bad" : answers ? "font-semibold text-sys-orange" : "text-ink/85"}`}>
+          {a.providerFull ? "provider says full" : est ? estimateHeader(est) : pct === null ? "no published limit" : answers ? `${pct}% by our count` : `${pct}%`}
+        </span>
+      </div>
+      <div className={`mt-1.5 overflow-hidden rounded-full ${est ? `h-2 ring-1 ring-inset ring-line ${answers ? "text-sys-orange" : "text-sys-gray"}` : "h-1.5 bg-fill-3"}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill} aria-label={est ? `${label}: share of our estimate, not the provider's limit` : `${label}: share of the provider's own limit`} data-estimate-bar={est ? est.kind : undefined}>
+        <div className={`h-full rounded-full ${est ? "" : tone} transition-[width] duration-700`} style={est ? { width: `${fill}%`, ...HATCH } : { width: `${fill}%` }} />
+      </div>
+      <div className="mt-1 space-y-0.5 text-xs text-muted">
+        <p>
+          <span className="text-ink/85">Allowance:</span> {a.lines.length ? a.lines.join(" · ") : "not published"}{" "}
+          {a.source ? (
+            <a href={a.source.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+              source{a.source.checked ? ` · checked ${a.source.checked.slice(5)}` : ""}
+            </a>
+          ) : null}
+          {!a.verified ? <span className="ml-1 rounded bg-fill-3 px-1 text-[11px]">unverified</span> : null}
+        </p>
+        {a.estimate ? (
+          <p data-estimate={a.estimate.kind}>
+            <span className="text-ink/85">Estimate (ours, not the provider&apos;s):</span> {a.estimate.label} ({a.estimate.basis}) · {a.estimate.today}
+          </p>
+        ) : null}
+        <p className="tabular-nums">
+          <span className="text-ink/85">Used:</span> {a.used.toLocaleString()} {a.unit} {a.window}{a.model ? ` on ${a.model}` : ""}
+          {a.limit ? ` of ${a.limit.toLocaleString()}` : ""}
+          {a.remaining ? ` · Remaining ${a.remaining.n.toLocaleString()} ${a.remaining.unit} (provider says, ${hhmm(a.remaining.at)})` : ""}
+        </p>
+        <p title={a.resetNote}>
+          <span className="text-ink/85">Resets:</span> {a.resetsAt ? resetWords(a.resetsAt, now).replace(/^resets /, "") : a.resetNote.replace(/\s*\(.*$/, "")}
+        </p>
+        {a.note ? <p className="text-[11px] leading-snug">{a.note}</p> : null}
+        {a.ours ? <p>{a.estimate?.ourCap ? `Our cap: ${a.estimate.ourCap}` : a.ours.text[0].toUpperCase() + a.ours.text.slice(1)}{a.ours.reached && !a.oursOnly ? " · reached today" : ""}</p> : null}
+        {a.oursOnly ? (
+          <p data-ours-only className="font-medium text-sys-orange">
+            Our cap reached; the provider still answers (Test {hhmm(a.oursOnly.at)})
+            {a.proposal ? (
+              <>
+                {" · "}
+                <span id={`raise-${a.host}`} title={a.proposal.why} className="underline decoration-dotted">
+                  {a.proposal.text}
+                </span>
+              </>
+            ) : null}
+          </p>
+        ) : a.proposal ? (
+          <p id={`raise-${a.host}`} title={a.proposal.why}>
+            {a.proposal.text[0].toUpperCase() + a.proposal.text.slice(1)} ({LINES.waiting})
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function Meter({ bar, now }: { bar: UsageBar; now: number }) {
+  if (bar.allowance) return <AllowanceMeter a={bar.allowance} label={bar.label} now={now} />;
   const pct = bar.limit ? Math.round((bar.used / bar.limit) * 100) : null;
   const fill = pct === null ? 0 : Math.min(100, Math.max(0, pct));
   const tone = bar.badge === "Paused" ? "bg-sys-red" : bar.badge ? "bg-sys-gray" : pct === null ? "bg-sys-gray" : pct >= 80 ? "bg-sys-red" : pct >= 50 ? "bg-sys-orange" : "bg-sys-gray";
@@ -73,11 +145,26 @@ const QUOTA_OF: Record<string, (label: string) => boolean> = {
 /** The Today cell of a key: its words, then a bar -- against its free limit when one is known (grey, orange from
  * half, red from 80 %, as in the meters above), otherwise its share of the fleet's model calls today (blue). */
 function TodayBar({ row, bars, totalCalls }: { row: KeyRow; bars: UsageBar[]; totalCalls: number }) {
-  const quota = bars.find((b) => QUOTA_OF[row.name]?.(b.label)) ?? bars.find((b) => b.badge && b.label.startsWith(`${row.name} `));
+  const quota = bars.find((b) => b.key === row.name) ?? bars.find((b) => QUOTA_OF[row.name]?.(b.label)) ?? bars.find((b) => b.badge && b.label.startsWith(`${row.name} `));
   let fill = 0;
   let tone = "bg-sys-blue/70";
   let caption = "";
-  if (quota?.badge) {
+  const a = quota?.allowance;
+  const est = a && !a.providerFull ? (a.estimate ?? null) : null;
+  if (a) {
+    const pct = allowancePct(a);
+    fill = est ? Math.min(100, est.pct) : pct === null ? 0 : Math.min(100, pct);
+    tone = est ? "" : a.providerFull ? "bg-sys-red" : a.oursOnly ? "bg-sys-orange" : pct !== null && pct >= 80 ? "bg-sys-red" : pct !== null && pct >= 50 ? "bg-sys-orange" : "bg-sys-gray";
+    caption = a.providerFull
+      ? "the provider says its limit is reached"
+      : a.oursOnly
+        ? `our cap reached; the provider still answers (Test ${a.oursOnly.at.slice(11, 16)})`
+        : est
+          ? estimateCaption(est)
+        : pct === null
+          ? a.lines.length ? "" : "no published limit"
+          : `${pct}% of its free limit`;
+  } else if (quota?.badge) {
     fill = 100;
     tone = "bg-sys-red";
     caption = "paused";
@@ -96,8 +183,8 @@ function TodayBar({ row, bars, totalCalls }: { row: KeyRow; bars: UsageBar[]; to
       <span className="block text-ink/85">{row.today}</span>
       {quota || (row.kind === "AI model" && totalCalls > 0) ? (
         <>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fill-3">
-            <div className={`h-full rounded-full ${tone} transition-[width] duration-700`} style={{ width: `${fill}%` }} />
+          <div className={`mt-1.5 overflow-hidden rounded-full ${est ? `h-2 ring-1 ring-inset ring-line ${a?.oursOnly ? "text-sys-orange" : "text-sys-gray"}` : "h-1.5 bg-fill-3"}`} data-estimate-bar={est ? est.kind : undefined}>
+            <div className={`h-full rounded-full ${tone} transition-[width] duration-700`} style={est ? { width: `${fill}%`, ...HATCH } : { width: `${fill}%` }} />
           </div>
           {caption ? <span className="mt-0.5 block text-[11px] text-muted">{caption}</span> : null}
         </>
@@ -106,11 +193,8 @@ function TodayBar({ row, bars, totalCalls }: { row: KeyRow; bars: UsageBar[]; to
   );
 }
 
-/** 10,978,864 -> "11.0M"; under ten thousand as it is. */
 const compact = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n.toLocaleString());
 
-/** "1st for Lead Enricher, Lead Gen, Outreach Writer, ...; 2nd for Outreach Writer" -> "1st for 6 bots · 2nd for
- *  Outreach Writer": a group of three or more bots by its count (the names stay in the hover title). */
 function shortPosition(position: string): string {
   return position
     .split("; ")
@@ -124,22 +208,28 @@ function shortPosition(position: string): string {
 }
 
 function StatusLine({ row }: { row: KeyRow }) {
+  const { marks } = useContext(MarksContext);
+  const mark = markFor(row.name, marks);
+  const marked = markedStatus(row.available, mark?.verdict);
+  const label = marked?.label ?? LABEL[row.available];
+  const markDot = mark && markTone(mark.verdict, quickMark(mark)) === "bad" ? "bg-sys-red" : "bg-sys-orange";
   return (
-    <span className="flex items-center gap-1.5 whitespace-nowrap">
-      <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[row.available]}`} role="img" aria-label={LABEL[row.available]} />
-      {LABEL[row.available]}
-    </span>
+    <>
+      <span className="flex items-center gap-1.5 whitespace-nowrap" data-status={label}>
+        <span className={`h-2 w-2 shrink-0 rounded-full ${marked ? markDot : DOT[row.available]}`} role="img" aria-label={label} />
+        {label}
+      </span>
+      {marked ? <span className="block text-xs text-muted">{marked.second}</span> : null}
+    </>
   );
 }
 
-/** Where to fix a key that is refused, limited, paused or missing (owner, 2026-11-12): the provider's key page and the
- *  file a new key goes into. A limited or paused key usually only waits; its page shows the plan and the usage. */
 function FixLine({ row: r }: { row: KeyRow }) {
-  if (r.paid || !(NEEDS_FIX as readonly string[]).includes(r.available)) return null;     // not free: no prompt for a key
+  const { marks } = useContext(MarksContext);
+  if (!(NEEDS_FIX as readonly string[]).includes(r.available) || (FREE_ONLY && r.paid)) return null;
+  if (r.available === "no key" && markedStatus(r.available, markFor(r.name, marks)?.verdict)) return null;
   const page = keyPage(r.name);
   const file = `common-data/keys/${r.file ?? `${r.name}.key`}`;
-  // a new key only when the key itself was refused (401/403, rejected, invalid) or is missing; a provider that did not
-  // answer (an empty reply, a timeout) needs a Test, not a key (owner, 2026-11-12)
   const refused = r.available === "no key" || (r.available === "not working" && /\b(401|403)\b|reject|invalid|unauthori[sz]ed|refused/i.test(r.note));
   if (r.available === "not working" && !refused)
     return <span className="mt-1 block text-xs break-words text-ink">Press Test: if it passes, the key is fine and the provider was only busy; the bots clear this on their next good call.</span>;
@@ -166,51 +256,129 @@ function FixLine({ row: r }: { row: KeyRow }) {
   );
 }
 
+function SpecsCell({ r, now }: { r: KeyRow; now: number }) {
+  const s = r.specs!;
+  const a = r.allowance;
+  const reset = a?.resetsAt ? resetWords(a.resetsAt, now).replace(/^resets /, "") : a?.resetNote && a.resetNote !== "reset not known" ? a.resetNote.replace(/ \(.*$/, "") : "—";
+  const more = [`Fit: ${s.fit}`, `Our ${s.ours7Span}: ${s.ours7}`, `Data: ${s.training ? (s.training.mayTrain ? "may train on prompts" : "does not train on prompts") : "—"}`].join("\n");
+  return (
+    <details className="group min-w-0" data-specs={r.name}>
+      <summary className="cursor-pointer list-none space-y-0.5 text-xs text-muted [&>span]:truncate" title={`Plan: ${s.plan}\nResets: ${reset}\nModel: ${s.model}${s.context !== "—" ? ` · ${s.context}` : ""}\n${s.arena}${s.lane ? ` · ${s.lane}` : ""}\n${more}`}>
+        <span className="block">
+          <span className="text-ink/85">Plan:</span> {s.plan}
+          {!s.planVerified ? <span className="ml-1 rounded bg-fill-3 px-1 text-[11px]">unverified</span> : null}
+        </span>
+        <span className="block">
+          <span className="text-ink/85">Resets:</span> {reset}
+        </span>
+        <span className="block">
+          <span className="text-ink/85">Model:</span> {s.model}
+          {s.context !== "—" ? ` · ${s.context}` : ""}
+        </span>
+        <span className="block">
+          {s.training?.mayTrain ? (
+            <span className="mr-1 rounded bg-sys-orange/15 px-1 text-[11px] font-semibold text-sys-orange" title="The provider may train on prompts: not for client data">
+              may train
+            </span>
+          ) : null}
+          {s.arena}
+          {s.lane ? ` · ${s.lane}` : ""}
+        </span>
+      </summary>
+      <span className="mt-1 block space-y-0.5 rounded-md bg-fill-3 px-2 py-1 text-xs text-ink/85">
+        <span className="block">Fit: {s.fit}</span>
+        <span className="block">
+          Our {s.ours7Span}: {s.ours7}
+        </span>
+        <span className="block">
+          Data:{" "}
+          {s.training ? (
+            s.training.url ? (
+              <a href={s.training.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                {s.training.mayTrain ? "may train on prompts" : "does not train on prompts"}
+              </a>
+            ) : s.training.mayTrain ? "may train on prompts" : "does not train on prompts"
+          ) : "—"}
+        </span>
+      </span>
+    </details>
+  );
+}
+
+const AI_GRID = "md:grid-cols-[minmax(0,9fr)_minmax(0,36fr)_minmax(0,36fr)_minmax(0,14fr)_minmax(0,5fr)]";
+const OTHER_GRID = "md:grid-cols-[minmax(0,10rem)_minmax(0,13rem)_minmax(0,1fr)_minmax(0,17rem)_4.5rem]";
+
 /** One key as a row that fits the panel: on a wide screen five columns (key and who uses it, status, today, free limit,
  *  limit hits), on a phone stacked; no sideways scroll. */
-function KeyLine({ row: r, bars, totalCalls, now }: { row: KeyRow; bars: UsageBar[]; totalCalls: number; now: number }) {
+function KeyLine({ row: r, bars, totalCalls, now, ai = false }: { row: KeyRow; bars: UsageBar[]; totalCalls: number; now: number; ai?: boolean }) {
   const used = r.position ? shortPosition(r.position) : r.usedBy.join(", ");
   const full = [r.position || r.usedBy.join(", "), r.stoppedBy?.length ? `stopped: ${r.stoppedBy.join(", ")}` : ""].filter(Boolean).join(" · ");
+  const users = r.liveUsers?.length ? `Used by: ${r.liveUsers.join("; ")}. Deleting stops them, so Delete is off for this key.` : "";
   return (
-    <li className="grid grid-cols-1 gap-x-4 gap-y-1.5 py-3 text-sm md:grid-cols-[minmax(0,13rem)_minmax(0,14rem)_minmax(0,1fr)_minmax(0,9rem)_4.5rem]">
+    <li data-key-row={r.name} className={`grid grid-cols-1 gap-x-4 gap-y-1.5 py-3 text-sm ${ai ? AI_GRID : OTHER_GRID}`}>
       <div className="min-w-0">
         {keyPage(r.name) ? (
-          // every provider's key page (owner, 2026-11-12: "link on all rows so I can add new to our Ramen")
-          <a href={keyPage(r.name)!.url} target="_blank" rel="noopener noreferrer" className="block font-semibold break-words text-ink underline decoration-line underline-offset-2 hover:text-accent"
+          <a href={keyPage(r.name)!.url} target="_blank" rel="noopener noreferrer" className="block font-semibold [overflow-wrap:anywhere] text-ink underline decoration-line underline-offset-2 hover:text-accent"
              title={`Make or replace the key at ${keyPage(r.name)!.host}`}>
             {r.name} ↗
           </a>
         ) : (
-          <span className="block font-semibold break-words text-ink">{r.name}</span>
+          <span className="block font-semibold [overflow-wrap:anywhere] text-ink">{r.name}</span>
         )}
         <span className="block text-xs text-muted">
           {r.kind}
           {r.paid ? " · paid" : ""}
         </span>
-        {used ? (
-          <span className="mt-0.5 line-clamp-3 text-xs break-words text-ink/75" title={full}>
-            {used}
+      </div>
+      <div className={`min-w-0 ${ai && (used || users) ? "md:grid md:grid-cols-2 md:gap-x-3" : ""}`}>
+        <div className="min-w-0">
+          <StatusLine row={r} />
+          {!ai && used ? (
+            <span className="mt-0.5 line-clamp-3 text-xs break-words text-muted" title={full}>
+              Used by {used}
+            </span>
+          ) : null}
+          {r.note ? (
+            <span className="mt-0.5 line-clamp-2 text-xs break-words text-muted" title={r.note}>
+              {r.note}
+            </span>
+          ) : null}
+          <FixLine row={r} />
+        </div>
+        {ai && (used || users) ? (
+          <div className="min-w-0 space-y-0.5">
+            {used ? (
+              <span className="mt-0.5 line-clamp-3 text-xs break-words text-muted md:mt-0" title={full}>
+                Used by {used}
+              </span>
+            ) : null}
+            {users ? (
+              <span className="line-clamp-3 text-xs break-words text-muted" title={users}>
+                {users}
+              </span>
+            ) : null}
+          </div>
+        ) : !ai && users ? (
+          <span className="mt-0.5 line-clamp-3 text-xs break-words text-muted" title={users}>
+            {users}
           </span>
         ) : null}
       </div>
-      <div className="min-w-0">
-        <StatusLine row={r} />
-        {r.note ? (
-          <span className="mt-0.5 line-clamp-2 text-xs break-words text-muted" title={r.note}>
-            {r.note}
-          </span>
-        ) : null}
-        <FixLine row={r} />
-      </div>
-      <div className="min-w-0 text-xs">
+      <div className={`min-w-0 text-xs ${ai ? "md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start md:gap-x-3" : ""}`}>
         <TodayBar row={r} bars={bars} totalCalls={totalCalls} />
-        {/* Test and Usable / Unusable on every key, under the Today bar (owner, 2026-11-12) */}
-        {r.file || r.available !== "no key" ? <KeyRowActions name={r.name} kind={r.kind} /> : null}
+        {r.file || r.available !== "no key" ? <KeyRowActions name={r.name} kind={r.kind} testable={!!r.testable} file={r.file} savedAt={r.savedAt ?? null} liveUsers={r.liveUsers ?? []} showUsers={false} /> : <KeyRowActions name={r.name} kind={r.kind} addOnly />}
       </div>
-      <div className="min-w-0 text-xs break-words text-muted">
-        <span className="text-muted md:hidden">Free limit: </span>
-        {r.free || "–"}
-      </div>
+      {r.specs ? (
+        <div className="min-w-0">
+          <span className="text-xs text-muted md:hidden">Specs: </span>
+          <SpecsCell r={r} now={now} />
+        </div>
+      ) : (
+        <div className="min-w-0 text-xs break-words text-muted">
+          <span className="text-muted md:hidden">Free limit: </span>
+          {r.free || "–"}
+        </div>
+      )}
       <div className="text-xs tabular-nums md:text-right">
         <span className="text-muted md:hidden">Limit hits, 24 h: </span>
         {r.limitHits24h ? (
@@ -226,17 +394,16 @@ function KeyLine({ row: r, bars, totalCalls, now }: { row: KeyRow; bars: UsageBa
   );
 }
 
-// The key list's columns, sortable like every table (owner, 2026-11-12): a heading click sorts, again reverses, a third
-// time restores the page's own order; on a phone a menu does the same.
 const KEY_COLS: { label: string; value: (r: KeyRow) => string | number; right?: boolean }[] = [
-  { label: "Key · used by", value: (r) => r.name },
-  { label: "Status", value: (r) => r.available },
+  { label: "Key", value: (r) => r.name },
+  { label: "Status · used by", value: (r) => r.available },
   { label: "Today", value: (r) => r.tokensToday || r.callsToday },
   { label: "Free limit", value: (r) => r.free },
   { label: "Limit hits, 24 h", value: (r) => r.limitHits24h, right: true },
 ];
+const colLabel = (c: (typeof KEY_COLS)[number], ai: boolean) => (ai && c.label === "Free limit" ? "Specs" : c.label);
 
-function KeyGroup({ title, rows, empty, bars, totalCalls, now }: { title: string; rows: KeyRow[]; empty?: string; bars: UsageBar[]; totalCalls: number; now: number }) {
+function KeyGroup({ title, rows, empty, bars, totalCalls, now, ai = false }: { title: string; rows: KeyRow[]; empty?: string; bars: UsageBar[]; totalCalls: number; now: number; ai?: boolean }) {
   const [sort, setSort] = useState<{ col: number; dir: "asc" | "desc" } | null>(null);
   if (!rows.length && !empty) return null;
   const click = (col: number) => setSort((s) => (!s || s.col !== col ? { col, dir: "asc" } : s.dir === "asc" ? { col, dir: "desc" } : null));
@@ -250,25 +417,25 @@ function KeyGroup({ title, rows, empty, bars, totalCalls, now }: { title: string
             aria-label={`Sort ${title}`}
             value={sort ? `${sort.col}-${sort.dir}` : ""}
             onChange={(e) => setSort(e.target.value ? { col: Number(e.target.value.split("-")[0]), dir: e.target.value.split("-")[1] as "asc" | "desc" } : null)}
-            className="ml-auto rounded-md bg-fill-3 px-2 py-0.5 text-xs font-normal text-ink md:hidden"
+            className="ml-auto rounded-md bg-fill-3 px-2 py-1 text-base font-normal text-ink sm:text-xs md:hidden"
           >
             <option value="">Page order</option>
             {KEY_COLS.flatMap((c, i) => [
-              <option key={`${i}-asc`} value={`${i}-asc`}>{c.label} ↑</option>,
-              <option key={`${i}-desc`} value={`${i}-desc`}>{c.label} ↓</option>,
+              <option key={`${i}-asc`} value={`${i}-asc`}>{colLabel(c, ai)} ↑</option>,
+              <option key={`${i}-desc`} value={`${i}-desc`}>{colLabel(c, ai)} ↓</option>,
             ])}
           </select>
         ) : null}
       </h3>
       {rows.length ? (
         <>
-          <div role="row" className="mt-1 hidden grid-cols-[minmax(0,13rem)_minmax(0,14rem)_minmax(0,1fr)_minmax(0,9rem)_4.5rem] gap-x-4 border-b border-line pb-1 text-xs text-muted md:grid">
+          <div role="row" className={`mt-1 hidden gap-x-4 border-b border-line pb-1 text-xs text-muted md:grid ${ai ? AI_GRID : OTHER_GRID}`}>
             {KEY_COLS.map((c, i) => {
               const on = sort?.col === i;
               return (
                 <span key={c.label} role="columnheader" aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"} className={c.right ? "text-right" : ""}>
                   <button type="button" onClick={() => click(i)} className="inline-flex items-center gap-1 hover:text-ink" title="Sort by this column">
-                    {c.label}
+                    {colLabel(c, ai)}
                     <span aria-hidden className={`text-[10px] ${on ? "text-ink" : "text-muted/60"}`}>{on ? (sort!.dir === "asc" ? "▲" : "▼") : "↕"}</span>
                   </button>
                 </span>
@@ -277,7 +444,7 @@ function KeyGroup({ title, rows, empty, bars, totalCalls, now }: { title: string
           </div>
           <ul className="divide-y divide-line">
             {shown.map((r) => (
-              <KeyLine key={r.name} row={r} bars={bars} totalCalls={totalCalls} now={now} />
+              <KeyLine key={r.name} row={r} bars={bars} totalCalls={totalCalls} now={now} ai={ai} />
             ))}
           </ul>
         </>
@@ -304,11 +471,13 @@ function IdleList({ rows }: { rows: KeyRow[] }) {
           )}
           <span className="w-20 shrink-0 text-muted">{r.kind}</span>
           <span className="min-w-0 flex-1 break-words text-muted">{r.note || r.free || "–"}</span>
-          {r.file ? (
-            <div className="w-full">
-              <KeyRowActions name={r.name} kind={r.kind} />
-            </div>
-          ) : null}
+          <div className="w-full">
+            {r.file ? (
+              <KeyRowActions name={r.name} kind={r.kind} testable={!!r.testable} file={r.file} savedAt={r.savedAt ?? null} liveUsers={r.liveUsers ?? []} />
+            ) : (
+              <KeyRowActions name={r.name} kind={r.kind} addOnly />
+            )}
+          </div>
         </li>
       ))}
     </ul>
@@ -329,8 +498,6 @@ function usageUnits(list: UsageBar[]): UsageBar[][] {
 }
 const usedShare = (b: UsageBar) => (b.limit ? b.used / b.limit : -1);
 
-/** Usage and token budget (owner, 2026-11-12): sortable (most used, name, resets soonest), the bars in two columns on a
- *  wide screen, the first six and "Show all n". */
 function UsagePanel({ bars, now }: { bars: UsageBar[]; now: number }) {
   const [sort, setSort] = useState<UsageSort>("used");
   const [all, setAll] = useState<Record<string, boolean>>({});
@@ -355,7 +522,7 @@ function UsagePanel({ bars, now }: { bars: UsageBar[]; now: number }) {
               <h2 className="text-xs font-semibold tracking-wide text-muted uppercase">{g === "Free quotas" ? "Usage" : "Token budget"}</h2>
               <label className="flex items-center gap-1.5 text-xs text-muted">
                 Sort
-                <select value={sort} onChange={(e) => setSort(e.target.value as UsageSort)} className="rounded-md bg-fill-3 px-2 py-1 text-xs text-ink">
+                <select value={sort} onChange={(e) => setSort(e.target.value as UsageSort)} className="rounded-md bg-fill-3 px-2 py-1 text-base text-ink sm:text-xs">
                   <option value="used">Most used first</option>
                   <option value="name">Name</option>
                   <option value="resets">Resets soonest</option>
@@ -384,9 +551,9 @@ function UsagePanel({ bars, now }: { bars: UsageBar[]; now: number }) {
 }
 
 /** Every key in one view: availability, today's usage, free limit and where it sits in the bots' chains. */
-export default function KeyOverviewView() {
+export default function KeyOverviewView({ scope = "ai" }: { scope?: "ai" | "other" }) {
   const feed = usePoll<KeyOverview>("key-overview", 60000);
-  const finds = usePoll<{ decided: Verdict[] }>("provider-finds", 5 * 60_000);
+  const finds = usePoll<{ decided: Verdict[]; handKeys?: HandKey[] | null; finds?: { slug: string; name: string; onFile: { slug: string } | null; declined?: unknown }[] }>("provider-finds", 5 * 60_000);
   const [fresh, setFresh] = useState<KeyOverview | null>(null);
   const [busy, setBusy] = useState(false);
   const now = useNow(60000);
@@ -411,30 +578,32 @@ export default function KeyOverviewView() {
       </p>
     );
   }
-  const rows = data.rows;
-  // Keys nothing uses (paid ones kept off every chain, providers with no key) fold away under the working ones.
-  const idle = rows.filter((r) => r.available === "unused" || r.available === "no key");
-  // Three groups, so what needs a look is first and the keys nobody has tried yet fold away (owner 2026-11-06: "UX
-  // here is poor": one 34-row table, the broken and limited keys lost among the idle ones).
+  const ai = scope === "ai";
+  const rows = data.rows.filter((r) => (r.kind === "AI model") === ai);
+  const bars = (data.usage ?? []).filter((b) => (ai ? !b.other : !!b.other));
   const attention = rows.filter((r) => r.available === "not working" || r.available === "limited" || r.available === "paused");
-  const working = rows.filter((r) => r.available === "ready");
-  const onFile = rows.filter((r) => r.available === "on file");
+  const marks = finds.data?.decided ?? [];
+  const isMarked = (r: KeyRow) => !!markedStatus(r.available, markFor(r.name, marks)?.verdict);
+  const markedOut = rows.filter(isMarked);
+  const idle = rows.filter((r) => r.available === "unused" || (r.available === "no key" && !isMarked(r)));
+  const working = rows.filter((r) => r.available === "ready" && !isMarked(r));
+  const onFile = rows.filter((r) => r.available === "on file" && !isMarked(r));
   const totalCalls = rows.filter((r) => r.kind === "AI model").reduce((t, r) => t + r.callsToday, 0);
   const count = (a: KeyRow["available"][]) => rows.filter((r) => a.includes(r.available)).length;
   const tokens = data.fleetTokens ?? rows.reduce((t, r) => t + r.tokensToday, 0); // the same count as the token pool
   const tiles = [
-    { label: "Keys on this Mac", value: rows.filter((r) => r.file).length, tone: "text-ink" },
-    { label: "Ready", value: count(["ready", "on file"]), tone: "text-good" },
+    { label: ai ? "AI model keys on this Mac" : "Other keys on this Mac", value: rows.filter((r) => r.file).length, tone: "text-ink" },
+    { label: "Ready", value: working.length + onFile.length, tone: "text-good" },
     { label: "Limited or paused today", value: count(["limited", "paused"]), tone: "text-sys-orange" },
     { label: "Not working", value: count(["not working"]), tone: "text-bad" },
-    { label: "Fleet tokens today", value: compact(tokens), title: tokens.toLocaleString(), tone: "text-ink" },
+    ...(ai ? [{ label: "Fleet tokens today", value: compact(tokens), title: tokens.toLocaleString(), tone: "text-ink" }] : []),
   ];
 
   return (
     <MarksContext.Provider value={{ marks: finds.data?.decided ?? [], reload: finds.reload, tested: () => void refresh() }}>
     <div className="space-y-5">
-      {data.usage?.length ? <UsagePanel bars={data.usage} now={now} /> : null}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      {bars.length ? <UsagePanel bars={bars} now={now} /> : null}
+      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${ai ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
         {tiles.map((t) => (
           <div key={t.label} className="min-w-0 rounded-xl bg-panel px-4 py-3" title={"title" in t ? t.title : undefined}>
             <p className="truncate text-xs text-muted">{t.label}</p>
@@ -444,16 +613,21 @@ export default function KeyOverviewView() {
       </div>
 
       <Panel
-        title="All keys"
-        hint="Availability from the bots' own logs (a provider that hits its rate limit or daily cap is skipped for the time the engine sets: 15 minutes, an hour for OpenRouter) and the services' free checks. Usage is every bot's, today."
+        title={ai ? "AI model keys" : "Other keys"}
+        hint={
+          ai
+            ? "The model providers behind the agents. Availability from the bots' own logs (a provider that hits its rate limit or daily cap is skipped for the time the engine sets: 15 minutes, an hour for OpenRouter) and your tests. Usage is every bot's, today."
+            : "Search, email checks, storage, hosting, sign-in and the portal's and the world's own keys: everything that is not an AI model. Availability from the services' free checks and your tests."
+        }
         aside={
           <button type="button" onClick={() => void refresh()} disabled={busy} className={buttonClass("plain", "sm")}>
             {busy ? <Spinner small /> : <Icon name="arrow-clockwise" className="h-3.5 w-3.5" />} Refresh
           </button>
         }
       >
-        <KeyGroup title="Needs attention" rows={attention} empty="Nothing: every key in use answers." bars={data.usage ?? []} totalCalls={totalCalls} now={now} />
-        <KeyGroup title="Working" rows={working} bars={data.usage ?? []} totalCalls={totalCalls} now={now} />
+        <KeyGroup title="Needs attention" rows={attention} empty="Nothing: every key in use answers." bars={bars} totalCalls={totalCalls} now={now} ai={ai} />
+        <KeyGroup title="Working" rows={working} bars={bars} totalCalls={totalCalls} now={now} ai={ai} />
+        <KeyGroup title="Marked unusable or declined" rows={markedOut} bars={bars} totalCalls={totalCalls} now={now} ai={ai} />
         {onFile.length ? (
           <details className="mt-4 border-t border-line pt-3">
             <summary className="cursor-pointer text-sm font-semibold text-muted">On file, not tested ({onFile.length})</summary>
@@ -468,7 +642,18 @@ export default function KeyOverviewView() {
         ) : null}
       </Panel>
 
-      {data.watch ? (
+      {ai ? null : (
+        <HandKeysPanel
+          keys={finds.data?.handKeys}
+          finds={(finds.data?.finds ?? []).filter((f) => !f.declined && f.onFile?.slug !== f.slug).map((f) => ({ slug: f.slug, name: f.name }))}
+          onDone={() => {
+            void finds.reload();
+            void refresh();
+          }}
+        />
+      )}
+
+      {ai && data.watch ? (
         <p className="text-xs text-muted">
           Free-terms watch, {data.watch.date}
           {now ? ` (${ago(data.watch.date.replace(" ", "T"), now)})` : ""}: {data.watch.changed} provider page{data.watch.changed === "1" ? "" : "s"} changed

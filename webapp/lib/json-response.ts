@@ -1,5 +1,4 @@
-// Server-side only: JSON with gzip when the browser accepts it. `next start` does not compress route-handler
-// responses here, and the pages poll every few seconds (Requests 130 KB every 5 s, 2026-10-05); text JSON shrinks ~10x.
+import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 
 export function jsonResponse(req: Request, body: unknown, init: { status?: number; headers?: Record<string, string> } = {}): Response {
@@ -9,4 +8,13 @@ export function jsonResponse(req: Request, body: unknown, init: { status?: numbe
     return new Response(gzipSync(text), { status: init.status ?? 200, headers: { ...headers, "content-encoding": "gzip" } });
   }
   return new Response(text, { status: init.status ?? 200, headers });
+}
+
+export const etagOf = (text: string) => `"${createHash("sha256").update(text).digest("hex").slice(0, 32)}"`;
+
+/** JSON with an ETag: a caller that sends the current tag back gets a 304 with no body. */
+export function etagResponse(req: Request, body: unknown): Response {
+  const tag = etagOf(JSON.stringify(body));
+  if (req.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { etag: tag, "cache-control": "no-store", vary: "accept-encoding" } });
+  return jsonResponse(req, body, { headers: { etag: tag } });
 }

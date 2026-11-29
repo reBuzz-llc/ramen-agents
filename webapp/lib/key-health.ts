@@ -1,11 +1,6 @@
 // The shared ledger's health line for a provider (model_calls.json "health"), for Key providers -> All keys. Pure.
 export type Health = { last_ok?: string; last_fail?: string; first_fail?: string; last_reason?: string; spent?: string };
-/** The ledger's word on a provider, or null when it answers: "limited" while its allowance is marked spent for today or
- *  this month (engine 2cbe08a), "not working" while its failures run since its last answer. */
 export type KeyTest = { at: string; ok: boolean; level: string; message: string };
-/** `test`: the page's own last test of the saved key (common-data/shared-state/key-tests.json). One that passed after the
- *  bots' last failure says the key and the provider answer now: "ready", with both times (owner, 2026-11-12: Gonka's test
- *  passed while the row still said Not working from a 16:06 failure no bot had called past). */
 export function healthLine(h: Health | undefined, day: string, test?: KeyTest | null): { state: "limited" | "not working" | "ready"; note: string } | null {
   if (!h) return null;
   if (h.spent && (h.spent === day || h.spent === day.slice(0, 7))) return { state: "limited", note: `Allowance spent ${h.spent === day ? "today: back at midnight" : "this month: back on the 1st"}` };
@@ -20,4 +15,13 @@ export function healthLine(h: Health | undefined, day: string, test?: KeyTest | 
     return { state: "not working", note: `Not answering since ${since}${why}` };
   }
   return null;
+}
+
+export type DahlKey = { key_saved?: string; last_request?: string; last_ok?: string; last_result?: string; burns_at?: string; checked?: string };
+const md = (iso?: string) => (iso ? iso.replace("T", " ").slice(5, 16) : "");
+export function dahlLine(d: DahlKey | null | undefined): { note: string; broken: boolean } | null {
+  if (!d || (!d.last_request && !d.last_result)) return null;
+  if (/refused|\b40[13]\b/i.test(d.last_result ?? "")) return { note: "Not working: paste a new key (Dahl gives one key and does not renew it)", broken: true };
+  const parts = [d.last_request ? `Last request ${md(d.last_request)}` : "", d.burns_at ? `tokens burn ${md(d.burns_at)}` : "", "kept alive automatically after 5 idle days"];
+  return { note: parts.filter(Boolean).join(" · "), broken: false };
 }

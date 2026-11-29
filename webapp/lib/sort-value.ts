@@ -1,6 +1,3 @@
-// How a table cell sorts (owner, 2026-11-12: every table sortable, now and in the future): numbers by value ("1,234",
-// "91%", "$0.32", "#22", "3 h" all read as numbers), dates and words by their text, an empty or "–" cell always last.
-// Pure, for app/sortable-table.tsx and its test.
 
 export type SortValue = { num: number | null; text: string; empty: boolean };
 

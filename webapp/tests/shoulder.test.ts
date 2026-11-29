@@ -1,5 +1,3 @@
-// Run: npm test. Over the shoulder (2026-10-31): the screenshot only while fresh, the page from the
-// newest trace, the last 20 actions with their verdicts, on fixtures.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, utimes, writeFile } from "node:fs/promises";
@@ -14,7 +12,7 @@ const PROMPT = [
   "Episode 12",
   "",
   "## Current page",
-  "URL: https://www.business-assoc.example/meet-our-members",
+  "URL: https://www.sampledistrict.example/meet-our-members",
   "Title: Meet Our Members",
   "Already noted: no.",
   "Text:",
@@ -30,8 +28,8 @@ const PROMPT = [
 
 test("trace page: URL, domain, title and the text the bot read; none without a page", () => {
   assert.deepEqual(tracePage(PROMPT), {
-    url: "https://www.business-assoc.example/meet-our-members",
-    domain: "business-assoc.example",
+    url: "https://www.sampledistrict.example/meet-our-members",
+    domain: "sampledistrict.example",
     title: "Meet Our Members",
     text: "100 Sample Street, Springfield\n\nPhone: 555-555-0130",
   });
@@ -41,14 +39,14 @@ test("trace page: URL, domain, title and the text the bot read; none without a p
 
 test("feed rows: words, the verdict as one word, the reason for a refusal", () => {
   const rows = feedRows([
-    { ts: "2026-10-31T09:02:00", action_type: "lead", payload: '{"name":"Fernwood"}', verdict: "allowed", thought: "a florist" },
+    { ts: "2026-10-31T09:02:00", action_type: "lead", payload: '{"name":"Bloom"}', verdict: "allowed", thought: "a florist" },
     { ts: "2026-10-31T09:01:00", action_type: "open", payload: '{"url":"https://a.com"}', verdict: "rejected: you already opened this today", thought: "" },
     { ts: "2026-10-31T09:00:00", action_type: "search", payload: '{"query":"springfield"}', verdict: "failed: timeout", thought: null },
   ]);
   assert.deepEqual(
     rows.map((r: { words: string; verdict: string; reason: string }) => [r.words, r.verdict, r.reason]),
     [
-      ["listed lead 'Fernwood'", "allowed", ""],
+      ["listed lead 'Bloom'", "allowed", ""],
       ["opened a.com", "refused", "you already opened this today"],
       ["searched 'springfield'", "failed", "timeout"],
     ],
@@ -78,7 +76,7 @@ test("screenshot: shown when under 10 minutes old, not when older or missing; pa
   });
   const s = await shoulder(ws, db, now);
   assert.equal(s.shot, null);
-  assert.equal(s.page?.domain, "business-assoc.example");
+  assert.equal(s.page?.domain, "sampledistrict.example");
   assert.equal(s.feed.length, 20);
   assert.equal(s.feed[0].words, "opened s24.com");
   assert.equal(s.feed.find((f: { verdict: string }) => f.verdict === "refused")?.reason, "blocked for today");

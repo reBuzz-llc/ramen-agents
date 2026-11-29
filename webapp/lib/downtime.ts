@@ -1,28 +1,18 @@
-// The family review's downtime line (2026-10-29): when the Mac was off and when every bot sat quiet,
-// so a low day is not read as bad bots. Mac-off spans come from `last reboot shutdown`; a reboot with no shutdown just
-// before it was unplanned, and its gap starts at the latest action any bot logged before that boot. Quiet spans come
-// from one running bot's explorer.jsonl ("quiet" reason=..., then "quiet_over" minutes=...): all bots pause together.
-// Node imports only, so the tests run with Node's own test runner.
 import { execFile } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { promisify } from "node:util";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
 
 const run = promisify(execFile);
 
 /** As family-stats' localIso (copied: Node's test runner needs ".ts" on a relative import, the app's type check forbids it). */
-function localIso(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
 
 export type Span = { from: string; to: string; minutes: number; note: string };
 export type Downtime = { off: Span[]; quiet: Span[]; offMin: number; quietMin: number };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** `last reboot shutdown` lines ("reboot time   Thu Oct 29 19:05"), oldest first. The output has no year: a date that
- *  would fall after now is last year's. */
 export function parseLast(text: string, now: number): { kind: "reboot" | "shutdown"; at: number }[] {
   const out: { kind: "reboot" | "shutdown"; at: number }[] = [];
   const year = new Date(now).getFullYear();
@@ -62,8 +52,6 @@ export async function offSpans(events: { kind: "reboot" | "shutdown"; at: number
   return out;
 }
 
-/** Quiet spans in the window from explorer.jsonl text: each "quiet_over" closes the "quiet" before it (its reason); a
- *  quiet still open at the end runs to now. */
 function quietSpans(text: string, from: number, now: number): Span[] {
   const out: Span[] = [];
   let open: { at: number; reason: string } | null = null;

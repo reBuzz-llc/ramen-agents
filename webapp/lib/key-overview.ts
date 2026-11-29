@@ -1,31 +1,35 @@
-// Server-side only: every key on this Mac in one view, for Settings > Key providers > Overview (owner, 2026-10-02:
-// "an additional tab that shows usage and availability of each key"). Read-only and free to compute:
-//   - which keys are on disk (common-data/keys), what kind each is, and which bots use it (every bot's model chain);
-//   - today's usage: model calls and tokens per host (shared-state/model_calls.json), email checks and credits left
-//     (email-verify.json), Tavily searches against the fleet's 30-a-day cap (tavily-usage.json);
-//   - availability: when a provider last hit a rate limit or daily cap in the bots' logs ("... (429); not using it for
-//     15 minutes") -- paused now if that was under 15 minutes ago -- and the non-model services' own checks;
-//   - the free-tier limit as the owner's notes record it, and the weekly terms watch.
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { BotProfile } from "./bot";
-import { BOTS_DIR, byName, readConfig } from "./bots";
+import { BOTS_DIR, byName, CODE_ROOT, readConfig } from "./bots";
 import { agentPids, flags } from "./control";
 import { KEYS_DIR, providerCatalog, type ProviderInfo } from "./keys";
 import { serviceStatuses } from "./services";
-import { healthLine, type Health, type KeyTest } from "./key-health";
+import { CHECKABLE, PAID_ONLY } from "./key-pages";
+import { keyUsers } from "./key-users";
+import { homedir } from "node:os";
+import { dahlLine, healthLine, type DahlKey, type Health, type KeyTest } from "./key-health";
+import { allowanceOf, estimateOf, type Allowance, type EstimateDay, type Limit, type Observed, type Terms } from "./provider-allowance";
+import { specsOf, type ArenaOurs, type Outcome, type Specs } from "./provider-specs";
+import { mergeDay, readHistory, snapshot } from "./usage-history";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localDay } from "./local-time.ts";
+import { NEW_KEY, OWN_KINDS, OWN_PREFIX_KINDS } from "./ext-keys";
+import { ARENA_FILE } from "./ext-about";
 
 const SHARED = path.join(BOTS_DIR, "common-data", "shared-state");
 const WATCH = path.join(BOTS_DIR, "common-data", "provider-watch-report.md");
 const PAUSE_MIN = 15;
 
-export type KeyKind = "AI model" | "Email check" | "Search" | "Storage" | "Workspace" | "Writing" | "Portal API" | "Training";
+export type KeyKind = "AI model" | "Email check" | "Search" | "Storage" | "Workspace" | "Writing" | "Peek API" | "Portal API" | "Hosting" | "Database" | "Sign-in" | "Link signing" | "Scraping" | "Web previews" | "Other";
 export type KeyRow = {
   name: string;
+  allowance?: Allowance;
+  specs?: Specs;
   file: string | null; // the key file on disk, or null when the provider is known but has no key
   kind: KeyKind;
   usedBy: string[]; // bots whose model chain includes it (models), or what uses it (services)
-  position: string; // where it sits in the running bots' chains ("1st for Lead Gen, Scout")
+  position: string;
   stoppedBy: string[]; // stopped bots whose chain also lists it: they hold nothing while stopped
   free: string; // the free tier as recorded (limits)
   paid: boolean; // pay-as-you-go: kept only as a last resort
@@ -36,19 +40,24 @@ export type KeyRow = {
   lastLimit: string | null; // when it last hit one
   available: "ready" | "on file" | "paused" | "limited" | "not working" | "no key" | "unused";
   pauseMin: number; // how long the bots skip it after a limit hit (from the engine's own log line)
+  testable?: boolean; // a model provider the bots know, or a key with a free check (lib/key-checks.ts): the page's Test
+  liveUsers?: string[]; // what on this Mac (or off it) uses the key file: Delete is off while there is any
+  savedAt?: string | null; // when the key file was last written (local "MM-DD HH:MM"), so a pasted key shows it is there
   note: string;
 };
-// A quota as a bar (owner, 2026-10-02: "something like" a usage meter -- label, percent, bar, "Resets in 1h").
 export type UsageBar = {
   group: "Free quotas" | "Bot daily budgets";
+  other?: boolean; // a service's quota (email checks, Tavily), shown under Other keys, not with the AI model keys
   sub?: boolean; // a bot under the fleet pool bar, drawn indented
   label: string;
   used: number;
   limit: number | null; // null = no cap (shown without a bar)
-  detail: string; // "38 of 100 checks"
-  resetsAt: string | null; // ISO; the page shows "Resets in 5h"
+  detail: string;
+  resetsAt: string | null;
   resetNote: string; // what the reset is based on
   badge?: string; // shown instead of a percent (a pause)
+  key?: string; // the key row it belongs to
+  allowance?: Allowance;
 };
 export type KeyOverview = {
   fleetTokens: number; // every bot's model tokens today (the same count the token pool uses)
@@ -62,27 +71,23 @@ export type KeyOverview = {
 const FREE: Record<string, string> = {
   groq: "8k tokens/min, 200k tokens/day per model",
   gemini: "free tier, per-minute and per-day caps",
-  "ollama-cloud": "pay per token (not in the default chain)",
+  "ollama-cloud": "free plan, hourly and daily caps",
   zai: "glm-4.5-flash at $0",
   openrouter: "~50 requests/day on :free models",
-  speka: "$1 lifetime credit (not in the default chain)",
-  mistral: "needs billing now (not in the default chain)",
+  speka: "$1 of usage a month",
+  mistral: "free plan (activate in console)",
   orcarouter: "free models (account must be established)",
   quickemailverification: "100 checks a day",
   sniffmail: "500 basic checks a month",
   ezverify: "200 checks a month",
   tavily: "1,000 credits a month (fleet cap 30/day)",
   "cloudflare-r2": "10 GB storage free (needs R2 switched on)",
+  // Scout finds with a saved key; terms as the Scout recorded them (providers-found.md).
   "dahl-inference": "free models (GLM-5.3 Flash, MiniMax M2.7, DeepSeek V4 Flash); limits not checked yet",
   textperfector: "10 corrections a day",
 };
-const PAID = new Set(["deepseek", "openai", "moonshot", "replicate", "together", "cerebras", "mistral", "ollama-cloud", "speka", "sambanova"]);
-const NEEDS_BILLING = "Needs billing, not in the default chain";
-// Keys saved before any bot is wired to them: what they wait for.
-const NEW_KEY: Record<string, string> = {
-  "dahl-inference": "In no chain yet",
-  textperfector: "Grammar and rewriting; no member calls it yet",
-};
+const PAID = PAID_ONLY;
+// Keys saved before any bot is wired to them, with what they wait for, come from lib/ext-keys.ts (NEW_KEY).
 const SERVICE_KIND: Record<string, KeyKind> = {
   quickemailverification: "Email check",
   sniffmail: "Email check",
@@ -91,13 +96,17 @@ const SERVICE_KIND: Record<string, KeyKind> = {
   "cloudflare-r2": "Storage",
   orcarouter: "AI model",
   textperfector: "Writing",
-  kaggle: "Training",
+  // a key the bots do not call as a model is named for what it is, and an unknown one is "Other", never a model by default
+  "cloudflare-pages": "Hosting",
+  ...(OWN_KINDS as Record<string, KeyKind>), // this install's own keys (lib/ext-keys.ts)
+  apify: "Scraping",
+  microlink: "Web previews",
+  langsearch: "Search",
+  "dahl-inference": "AI model",
+  dahl: "AI model",
+  freetheai: "AI model",
 };
 
-const localDay = () => {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
 const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 
 async function json<T>(file: string, fallback: T): Promise<T> {
@@ -134,7 +143,6 @@ async function limitEvents(bots: BotProfile[]): Promise<Map<string, { n: number;
       e.n++;
       if (ts > e.last) {
         e.last = ts;
-        // The engine names the pause in the line ("not using it for 60 minutes"); OpenRouter's is an hour.
         const m = /not using it for ([0-9.]+) minutes?/.exec(line);
         e.pauseMin = m ? Number(m[1]) : PAUSE_MIN;
       }
@@ -149,19 +157,63 @@ const g = globalThis as { __keyOverview?: { at: number; data: KeyOverview } };
 export async function keyOverview(bots: BotProfile[], fresh = false): Promise<KeyOverview> {
   if (!fresh && g.__keyOverview && Date.now() - g.__keyOverview.at < 60_000) return g.__keyOverview.data;
   const day = localDay();
-  const [files, catalogs, calls, keyTests, verify, tavily, events, services] = await Promise.all([
+  const [files, catalogs, calls, keyTests, dahl, verify, tavily, events, services, terms, limits] = await Promise.all([
     readdir(/*turbopackIgnore: true*/ KEYS_DIR).catch(() => [] as string[]),
     Promise.all(bots.map(async (b) => ({ bot: b, cat: await providerCatalog(b).catch(() => null) }))),
     json<{ day?: string; counts?: Record<string, number>; usage?: Record<string, Record<string, number[]>>; health?: Record<string, Health> }>(path.join(SHARED, "model_calls.json"), {}),
     json<Record<string, KeyTest>>(path.join(SHARED, "key-tests.json"), {}),
+    json<DahlKey>(path.join(SHARED, "dahl-key.json"), {}),
     json<Record<string, { at?: string; credits?: string; by?: string }>>(path.join(SHARED, "email-verify.json"), {}),
     json<Record<string, number>>(path.join(SHARED, "tavily-usage.json"), {}),
     limitEvents(bots),
     serviceStatuses(),
+    json<Record<string, Terms>>(path.join(BOTS_DIR, "common-data", "provider-terms.json"), {}),
+    json<Record<string, Limit>>(path.join(SHARED, "provider-limits.json"), {}),
   ]);
+  const monthTokens = (calls as { month?: { month?: string; tokens?: Record<string, number> } }).month;
+  // the Specs cell: an Arena snapshot (where an install keeps one), and 7 days of outcomes from the usage history (today live)
+  const arena = ARENA_FILE ? ((await json<{ ours?: ArenaOurs[] }>(path.join(BOTS_DIR, ARENA_FILE), {})).ours ?? []) : [];
+  const outcomes7: Record<string, Outcome> = {};
+  const callsMonth: Record<string, number> = {};
+  let outcomesHours: number | null = null;
+  let usageDays: Record<string, EstimateDay> = {};
+  const observed = await json<Record<string, Observed>>(path.join(SHARED, "provider-observed.json"), {});
+  try {
+    const h = await readHistory();
+    const live = snapshot(calls as Parameters<typeof snapshot>[0], {});
+    const days = live ? { ...h.days, [live.day]: mergeDay(h.days[live.day], live.usage) } : h.days;
+    usageDays = days;
+    const since = new Date(Date.now() - 6 * 86400e3).toISOString().slice(0, 10);
+    const month = day.slice(0, 7);
+    for (const [d, u] of Object.entries(days)) if (d.startsWith(month)) for (const [h, v] of Object.entries(u.hosts ?? {})) callsMonth[h] = (callsMonth[h] ?? 0) + (Number(v?.calls) || 0);
+    const withOutcomes = Object.keys(days).filter((d) => d >= since && days[d].outcomes).sort();
+    if (withOutcomes.length && withOutcomes[0] > since) {
+      const f = days[withOutcomes[0]];
+      const at = f.outcomesAt ?? f.firstAt ?? `${withOutcomes[0]}T00:00:00`;
+      outcomesHours = Math.max(1, Math.round((Date.now() - Date.parse(at)) / 3600e3));
+    }
+    for (const [d, u] of Object.entries(days)) {
+      if (d < since) continue;
+      for (const [m, v] of Object.entries(u.outcomes ?? {})) {
+        const o = outcomes7[m] ?? { ok: 0, fail: 0, empty: 0, refused: 0, lat: [] };
+        outcomes7[m] = { ok: o.ok + v.ok, fail: o.fail + v.fail, empty: o.empty + v.empty, refused: o.refused + v.refused, lat: [...o.lat, ...v.lat] };
+      }
+    }
+  } catch {
+    /* no history yet: the 7 days are a dash */
+  }
+  const lanes = (calls as { lanes?: Record<string, Record<string, number>> }).lanes ?? {};
+  const modelCalls: Record<string, number> = {};
+  if (calls.day === day) for (const lane of Object.values(lanes)) for (const [k, v] of Object.entries(lane ?? {})) modelCalls[k] = (modelCalls[k] ?? 0) + (Number(v) || 0);
+  const modelUse: Record<string, { calls: number; tokens: number }> = {};
+  const bcm = (calls as { by_caller_model?: Record<string, Record<string, { calls?: number; tokens_in?: number; tokens_out?: number }>> }).by_caller_model;
+  if (calls.day === day)
+    for (const perModel of Object.values(bcm ?? {}))
+      for (const [k, v] of Object.entries(perModel ?? {})) {
+        const o = modelUse[k] ?? { calls: 0, tokens: 0 };
+        modelUse[k] = { calls: o.calls + (Number(v?.calls) || 0), tokens: o.tokens + (Number(v?.tokens_in) || 0) + (Number(v?.tokens_out) || 0) };
+      }
 
-  // Which bots are running: a stopped or paused bot holds no key (owner, 2026-10-02: keys looked "assigned to
-  // inactive members"), so the Used by column lists running bots and names the stopped ones apart.
   const running = new Set<string>();
   await Promise.all(
     bots.map(async (b) => {
@@ -183,6 +235,14 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
     }
   }
   const keyNames = new Set(files.filter((f) => /\.(key|json)$/.test(f)).map((f) => f.replace(/\.(key|json)$/, "")));
+  const savedAt = new Map<string, string>();
+  await Promise.all(files.filter((f) => /\.(key|json)$/.test(f)).map(async (f) => {
+    const st = await stat(/*turbopackIgnore: true*/ path.join(KEYS_DIR, f)).catch(() => null);
+    if (st) {
+      const d = new Date(st.mtimeMs - new Date(st.mtimeMs).getTimezoneOffset() * 60_000);
+      savedAt.set(f.replace(/\.(key|json)$/, ""), d.toISOString().slice(5, 16).replace("T", " "));
+    }
+  }));
   const usage = calls.day === day ? (calls.usage ?? {}) : {};
   const counts = calls.day === day ? (calls.counts ?? {}) : {}; // every call per host; usage[] has tokens for some only
   const svc = new Map(services.map((s) => [s.file.replace(/\.(key|json)$/, ""), s]));
@@ -197,21 +257,33 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
     const ev = events.get(host);
     const pausedNow = ev ? now - new Date(ev.last).getTime() < ev.pauseMin * 60000 : false;
     const hasKey = keyNames.has(name) || m.info.hasKey;
-    // the shared ledger's health (owner, 2026-11-12: Gemini showed Ready while every call since 17:51 failed with a 429):
-    // a run of failures since the last answer is "not working", an allowance the engine marked spent is "limited"
     const down = healthLine(calls.health?.[host], day, keyTests[name]);
-    // Group the running bots by position: "1st for Lead Gen, Scout" (one shared chain makes these the same).
     const live = m.chains.filter((c) => running.has(c.bot));
     const byPos = new Map<number, string[]>();
     for (const c of live) byPos.set(c.pos, [...(byPos.get(c.pos) ?? []), c.bot]);
+    const allowance = host
+      ? allowanceOf(host, terms[host] ?? null, limits, {
+          callsToday, tokensToday, modelCalls, modelUse, callsMonth: callsMonth[host] ?? callsToday,
+          tokensMonth: monthTokens?.month === day.slice(0, 7) ? Number(monthTokens.tokens?.[host] ?? 0) : 0,
+        }, now, { chain: name, lastTest: keyTests[name] ? { ok: !!keyTests[name].ok, at: String(keyTests[name].at ?? "") } : null, pausedSince: pausedNow && ev ? ev.last : null })
+      : undefined;
+    if (allowance) allowance.estimate = estimateOf(allowance, observed[host], usageDays, day, { calls: callsToday, tokens: tokensToday });
+    const termsModel = (terms[host]?.model ?? m.info.model ?? "").replace(/ \(.*$/, "").trim();
+    const specs = host
+      ? specsOf({ terms: terms[host] ?? null, planLines: allowance?.lines ?? [], model: m.info.model ?? "", host, slug: name, arena, lanes, ours7: outcomes7[`${host}/${termsModel}`] ?? null, ours7Hours: outcomesHours })
+      : undefined;
     rows.push({
       name,
+      allowance,
+      specs,
       file: hasKey ? `${name}.key` : null,
       kind: "AI model",
+      testable: hasKey,
+      savedAt: savedAt.get(name) ?? null,
       usedBy: live.map((c) => c.bot),
       position: [...byPos.entries()].sort((a, b) => a[0] - b[0]).map(([pos, names]) => `${ordinal(pos)} for ${names.join(", ")}`).join("; "),
       stoppedBy: m.chains.filter((c) => !running.has(c.bot)).map((c) => c.bot),
-      free: FREE[name] ?? (m.info.note || ""),
+      free: allowance?.lines.length ? allowance.lines.join(" · ") : (FREE[name] ?? (m.info.note || "")),
       paid: PAID.has(name),
       today: callsToday ? `${callsToday} calls${tokensToday ? `, ${tokensToday.toLocaleString()} tokens` : ""}` : "no calls today",
       callsToday,
@@ -220,13 +292,13 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
       lastLimit: ev?.last ?? null,
       pauseMin: ev?.pauseMin ?? PAUSE_MIN,
       available: !hasKey ? "no key" : down && down.state !== "ready" ? down.state : (pausedNow ? "paused" : (ev?.n ?? 0) > 0 ? "limited" : live.length ? "ready" : "unused"),
-      note: PAID.has(name)
-        ? NEEDS_BILLING
-        : down && hasKey
+      note: down && hasKey
         ? down.note
         : !hasKey
         ? "Known to the bots, but no key on this Mac"
-        : live.length
+        : PAID.has(name)
+          ? "Paid per call: in no chain (no spending)"
+          : live.length
             ? ""
             : m.chains.length
               ? "Only stopped bots list it"
@@ -246,6 +318,9 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
     .sort((a, b) => ((a.at ?? "") < (b.at ?? "") ? 1 : -1))[0];
   for (const name of keyNames) {
     const s = svc.get(name);
+    // the page's own test of a key the bots do not call as a model, when it ran after the key was last saved
+    const t = keyTests[name];
+    const tested = t && CHECKABLE.has(name) && (!savedAt.get(name) || t.at.slice(5, 16).replace("T", " ") >= (savedAt.get(name) ?? "")) ? t : null;
     let today = "";
     let callsToday = 0;
     if (name === "quickemailverification") {
@@ -261,8 +336,7 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
       callsToday = byChecker("ezverify");
       today = callsToday ? `${callsToday} checks today (third in line)` : "third in line: used when the first two do not answer";
     } else today = "not used yet";
-    // The team portal's own API keys (portal-engine, portal-validator, ...) are not models.
-    const kind = SERVICE_KIND[name] ?? (name.startsWith("portal-") ? "Portal API" : "AI model");
+    const kind = SERVICE_KIND[name] ?? ((OWN_PREFIX_KINDS.find(([p]) => name.startsWith(p))?.[1] as KeyKind | undefined) ?? "Other");
     rows.push({
       name,
       file: files.find((f) => f.replace(/\.(key|json)$/, "") === name) ?? null,
@@ -278,9 +352,10 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
       limitHits24h: 0,
       lastLimit: null,
       pauseMin: PAUSE_MIN,
-      // (1) "Ready" only when a check actually ran; a key nobody may call for free is "on file".
-      available: s ? (s.ok === null ? "on file" : s.ok ? (s.verified === false ? "on file" : "ready") : "not working") : "on file",
-      note: PAID.has(name) ? NEEDS_BILLING : s?.detail ?? NEW_KEY[name] ?? "",
+      available: name === "dahl" && dahlLine(dahl)?.broken ? "not working" : s ? (s.ok === null ? "on file" : s.ok ? (s.verified === false ? "on file" : "ready") : "not working") : tested ? (tested.ok ? "ready" : "not working") : "on file",
+      note: (name === "dahl" ? dahlLine(dahl)?.note : undefined) ?? s?.detail ?? (tested ? `Test at ${tested.at.slice(5, 16).replace("T", " ")}: ${tested.message}` : NEW_KEY[name] ?? ""),
+      testable: CHECKABLE.has(name),
+      savedAt: savedAt.get(name) ?? null,
     });
   }
 
@@ -344,29 +419,20 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
   if (qev?.file) {
     const left = latest?.credits !== undefined && latest?.at?.startsWith(day) ? Number(latest.credits) : null;
     const used = left !== null && Number.isFinite(left) ? Math.max(0, 100 - left) : checksToday.length;
-    usageBars.push({ group: "Free quotas", label: "Email checks (QuickEmailVerification)", used, limit: 100, detail: `${used} of 100 today`, resetsAt: next(utcMidnight), resetNote: "daily, at midnight UTC" });
+    usageBars.push({ group: "Free quotas", other: true, label: "Email checks (QuickEmailVerification)", used, limit: 100, detail: `${used} of 100 today`, resetsAt: next(utcMidnight), resetNote: "daily, at midnight UTC" });
   }
   const tav = row("tavily");
   if (tav?.file) {
-    usageBars.push({ group: "Free quotas", label: "Tavily searches today", used: tav.callsToday, limit: 30, detail: `${tav.callsToday} of 30 (the fleet's own cap)`, resetsAt: next(localMidnight), resetNote: "daily, at midnight here" });
+    usageBars.push({ group: "Free quotas", other: true, label: "Tavily searches today", used: tav.callsToday, limit: 30, detail: `${tav.callsToday} of 30 (the fleet's own cap)`, resetsAt: next(localMidnight), resetNote: "daily, at midnight here" });
     const m = /(\d+) of (\d+) credits/.exec(svc.get("tavily")?.detail ?? "");
-    if (m) usageBars.push({ group: "Free quotas", label: "Tavily credits this month", used: Number(m[1]), limit: Number(m[2]), detail: `${m[1]} of ${m[2]} credits`, resetsAt: next(monthStart), resetNote: "monthly" });
+    if (m) usageBars.push({ group: "Free quotas", other: true, label: "Tavily credits this month", used: Number(m[1]), limit: Number(m[2]), detail: `${m[1]} of ${m[2]} credits`, resetsAt: next(monthStart), resetNote: "monthly" });
   }
-  const groq = row("groq");
-  if (groq?.file) usageBars.push({ group: "Free quotas", label: "Groq tokens today", used: groq.tokensToday, limit: 200000, detail: `${groq.tokensToday.toLocaleString()} of 200,000 (per model)`, resetsAt: next(utcMidnight), resetNote: "daily, at midnight UTC" });
-  const or = row("openrouter");
-  if (or?.file) usageBars.push({ group: "Free quotas", label: "OpenRouter free requests today", used: or.callsToday, limit: 50, detail: or.callsToday === 0 && or.limitHits24h > 0 ? `0 of ~50: refused before any call counted (${or.limitHits24h} limit hits)` : `${or.callsToday} of ~50`, resetsAt: next(utcMidnight), resetNote: "daily, at midnight UTC" });
   for (const r of rows) {
-    if (r.available !== "paused" || !r.lastLimit) continue;
-    const back = new Date(new Date(r.lastLimit).getTime() + r.pauseMin * 60000);
-    const done = Math.min(r.pauseMin, Math.max(0, (now - new Date(r.lastLimit).getTime()) / 60000));
-    usageBars.push({ group: "Free quotas", label: `${r.name} (paused after a limit)`, used: r.pauseMin - done, limit: r.pauseMin, detail: `${r.limitHits24h} limit hits in 24 h`, resetsAt: next(back), resetNote: `the bots skip it for ${r.pauseMin} minutes after a limit hit`, badge: "Paused" });
+    const a = r.allowance;
+    if (!a || !r.file) continue;
+    const words = a.limit ? `${a.used.toLocaleString()} of ${a.limit.toLocaleString()} ${a.unit} ${a.window}` : `${a.used.toLocaleString()} ${a.unit} ${a.window} · ${a.estimate ? `estimate: ${a.estimate.label}` : "no published limit"}`;
+    usageBars.push({ group: "Free quotas", key: r.name, allowance: a, label: r.name, used: a.used, limit: a.limit, detail: words, resetsAt: a.resetsAt, resetNote: a.resetNote });
   }
-  // Token budgets. Since 2026-10-02 15:29 the fleet shares one pool (owner: "active members should take max
-  // leverage"): [model] budget_scope = "active", fleet_token_budget a day, and each RUNNING bot (no STOP or PAUSE,
-  // a live agent, weight > 0) gets budget_weight / (the running bots' weights) of what is left. A bot's allowance is
-  // its tokens today plus that share of the pool left; weight 0 (The CEO) is never paced but spends from the pool.
-  // This mirrors explorer.fleet_budget.active_share; a bot still on budget_scope = "bot" keeps its own daily cap.
   const byBot = calls.day === day ? ((calls as { by_bot?: Record<string, number> }).by_bot ?? {}) : {};
   const cfgs = await Promise.all(
     catalogs.map(async ({ bot }) => {
@@ -438,6 +504,8 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
 
   const order: Record<KeyRow["available"], number> = { "not working": 0, paused: 1, limited: 2, ready: 3, "on file": 4, unused: 5, "no key": 6 };
   rows.sort((a, b) => order[a.available] - order[b.available] || Number(a.paid) - Number(b.paid) || a.name.localeCompare(b.name));
+  const users = await keyUsers(rows.filter((r) => r.file).map((r) => r.name), BOTS_DIR, CODE_ROOT, homedir()).catch(() => new Map<string, string[]>());
+  for (const r of rows) if (r.file) r.liveUsers = users.get(r.name) ?? [];
   const fleetTokens = Object.values(calls.day === day ? ((calls as { by_bot?: Record<string, number> }).by_bot ?? {}) : {}).reduce((t, v) => t + Number(v || 0), 0);
   const data = { fleetTokens, rows, usage: usageBars, watch, generatedAt: new Date().toISOString() };
   g.__keyOverview = { at: Date.now(), data };

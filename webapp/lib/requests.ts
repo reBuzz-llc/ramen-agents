@@ -1,7 +1,3 @@
-// Server-side only: bot-to-bot requests, on record (common-data/shared-state/requests.jsonl, written by
-// src/explorer/fleet_requests.py — owner, 2026-09-24: "a CEO request to any bot is the top priority and must
-// be visible somewhere in the webapp"). Every direct `message` between bots is a "request" event; "read" /
-// "answered" / "resolved" events fold onto it by id. Read-only here — the bots write, this shows it.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { BOTS_DIR } from "./bots";
@@ -79,7 +75,7 @@ export async function readRequests(limit = 500): Promise<FleetRequest[]> {
       continue;
     }
     const existing = byId.get(id);
-    if (!existing) continue; // an answered/resolved/read event for a request line we don't have (or a torn one)
+    if (!existing) continue;
     if (d.kind === "read") existing.readAt ??= String(d.at ?? "");
     else if (d.kind === "answered") {
       existing.answeredAt ??= String(d.at ?? "");

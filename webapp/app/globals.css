@@ -1,12 +1,6 @@
 @import "tailwindcss";
-/* a touch screen with no hover (the copy button shows its icon there). Arbitrary media variants written in square
-   brackets broke the production CSS parse on 2026-11-12; use a named variant like this one, or the built-in pointer-coarse. */
 @custom-variant hover-none (@media (hover: none));
 
-/* Apple theme for the web, built from applebrandkit.md (iOS 27 / Liquid Glass).
- * Values come from Apple's Human Interface Guidelines (Color, Typography, Materials, Accessibility),
- * checked 2026-09-15. The web cannot call UIColor, so these are the documented values; re-run
- * `npm run brandkit:check` to see whether Apple has changed them. */
 
 :root {
   color-scheme: light dark;
@@ -382,6 +376,30 @@ body {
   .pressable:active:not(:disabled) {
     transform: none;
   }
+  .nav-bar {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+a[data-nav-pending] {
+  opacity: 0.7;
+}
+nav[aria-label="Main"] a[data-nav-pending] {
+  opacity: 1;
+  box-shadow: inset 0 0 0 2px #ff6600;
+}
+@keyframes nav-bar {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+.nav-bar {
+  transform-origin: left;
+  animation: nav-bar 8s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
 }
 
 @keyframes menu-in {
@@ -392,19 +410,6 @@ body {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@keyframes sheet-up {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes fade-in {
-  from {
-    opacity: 0;
   }
 }
 
@@ -439,3 +444,4 @@ body {
 :root { --seg-thumb: rgb(255 255 255); }
 :root[data-theme="dark"] { --seg-thumb: rgb(99 99 102 / 0.72); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --seg-thumb: rgb(99 99 102 / 0.72); } }
+

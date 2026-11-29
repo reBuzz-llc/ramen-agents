@@ -1,7 +1,5 @@
-// The Validator's tick report (common-data/shared-state/tick-report.json, written every few minutes) as a heartbeat for
-// the provider pages (on 11-06 it stopped for an hour and nobody saw). Its "at" is local time
-// without a zone, as the Validator writes it. Pure (no imports), so client components and Node's test runner can load it;
-// lib/tick-read.ts reads the file.
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { LAUNCHD } from "./ext-launchd.ts";
 /** Older than this, the line turns red. */
 export const TICK_STALE_MIN = 30;
 
@@ -19,13 +17,12 @@ export function tickOf(at: unknown, now: number): Tick {
   return { at: s, minutes, stale: minutes > TICK_STALE_MIN };
 }
 
-/** The line the pages show: "Last tick 15:49 (3 min ago)", or why it is red. */
 export function tickLine(t: Tick): string {
   if (t.paused) return `${t.paused}.`;
-  if (!t.at || t.minutes === null) return "No tick report from the Validator: these numbers may be old. Check the Validator (launchd com.ramen-agents.validator).";
+  if (!t.at || t.minutes === null) return `No tick report from the Validator: these numbers may be old. Check the Validator (launchd ${LAUNCHD}.validator).`;
   const ago = t.minutes < 1 ? "just now" : t.minutes < 120 ? `${t.minutes} min ago` : `${Math.round(t.minutes / 60)} h ago`;
   const when = t.at.slice(11, 16);
   return t.stale
-    ? `Last tick ${when} (${ago}): the Validator has not reported for over ${TICK_STALE_MIN} minutes, so these numbers may be old. Check the Validator (launchd com.ramen-agents.validator).`
+    ? `Last tick ${when} (${ago}): the Validator has not reported for over ${TICK_STALE_MIN} minutes, so these numbers may be old. Check the Validator (launchd ${LAUNCHD}.validator).`
     : `Last tick ${when} (${ago})`;
 }

@@ -1,4 +1,3 @@
-// Run: npm test. One fixture per health-banner condition (2026-10-29).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore TS5097
@@ -34,11 +33,9 @@ test("(c) idle: rest, quiet and Mac-off time do not count", () => {
   ].join("\n");
   const rests = restIntervals(log, now);
   assert.equal(rests.length, 3);
-  // From 16:00: 1 h before the rests, 18:00-19:06 awake, 21:46-22:00 awake.
   assert.equal(Math.round(awakeMinutes(t("2026-10-29T16:00:00"), now, rests)), 60 + 66 + 14);
   const idle = idleIssue("Lead Gen", "2026-10-29T16:00:00", rests, [], now);
   assert.match(idle!.text, /Lead Gen has had no accepted action since 10-29 16:00 \(2 h 20 min awake/);
-  // The same gap with the Mac off 18:00-19:06 drops under 2 h.
   assert.equal(idleIssue("Lead Gen", "2026-10-29T16:00:00", rests, [[t("2026-10-29T18:00:00"), t("2026-10-29T19:06:00")]], now), null);
 });
 
@@ -58,7 +55,6 @@ test("(d) provider: healthy, failing under an hour, failing over an hour, health
   const down = calls({ "api.z.ai": { last_ok: "2026-10-29T20:03:00", last_fail: "2026-10-29T21:58:00", last_reason: "rate limit" }, "api.groq.com": { last_ok: "2026-10-29T21:59:00" } });
   const i = providerIssue(down, now);
   assert.equal(i?.text, "The main model provider api.z.ai has not answered since 10-29 20:03 (rate limit).");
-  // first_fail (engine d465e06) measures the outage: last answer before a Mac-off gap, failing only 20 min since waking.
   const woke = calls({ "api.z.ai": { last_ok: "2026-10-29T10:00:00", last_fail: "2026-10-29T21:58:00", first_fail: "2026-10-29T21:40:00", last_reason: "rate limit" } });
   assert.equal(providerIssue(woke, now), null);
   const long = calls({ "api.z.ai": { last_ok: "2026-10-29T10:00:00", last_fail: "2026-10-29T21:58:00", first_fail: "2026-10-29T20:30:00", last_reason: "rate limit" } });

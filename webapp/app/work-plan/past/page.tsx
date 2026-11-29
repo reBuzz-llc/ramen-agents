@@ -3,7 +3,6 @@ import WorkPlanView from "../../work-plan-view";
 
 export const metadata = { title: "Past jobs · Work plan · Bot Dashboard" };
 
-// One section of the Work plan on its own page, loading only its own data (owner, 2026-10-31).
 export default async function WorkPlanPastPage() {
   return <WorkPlanView identity={await currentIdentity()} tab="past" />;
 }

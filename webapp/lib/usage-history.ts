@@ -1,14 +1,8 @@
-// Key providers > Reports (owner, 2026-11-05: "need to see month, past 3 month/quarter or year report"). The engine's
-// shared-state/model_calls.json holds today only and starts again each morning, so nothing kept a history: from now on
-// the dashboard keeps one. Every 10 minutes (and on each Overview load) it copies today's counters into
-// shared-state/usage-history.json, one entry per day: model calls and tokens per provider host, tokens per bot, and the
-// day's Tavily, LangSearch and Parallel searches. The counters only grow during a day, so each field keeps its highest
-// reading and the last one before midnight is the day's total (at most 10 minutes short). Email checks need no copy:
-// email-verify.json dates every address's last check, so they reach back before the history began.
-// Read-only towards the bots: this writes only usage-history.json.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localDay } from "./local-time.ts";
 
 export const SHARED = path.join(process.env.BOTS_DIR ?? path.join(homedir(), "bots"), "common-data", "shared-state");
 export const HISTORY_FILE = "usage-history.json";
@@ -18,10 +12,23 @@ export type DayUsage = {
   bots: Record<string, number>; // tokens
   searches: Record<string, number>; // tavily, langsearch, parallel
   recordedAt: string;
+  callers?: Record<string, Record<string, number>>;
+  models?: Record<string, number>;
+  byModel?: Record<string, Record<string, ModelDay>>;
+  outcomes?: Record<string, OutcomeDay>;
+  firstAt?: string;
+  callersAt?: string;
+  byModelAt?: string;
+  outcomesAt?: string;
 };
+export type OutcomeDay = { ok: number; fail: number; empty: number; refused: number; lat: number[] };
+export type ModelDay = { calls: number; tokens: number; est: number };
 export type UsageHistory = { version: 1; since: string; days: Record<string, DayUsage> };
 
-type ModelCalls = { day?: string; counts?: Record<string, number>; usage?: Record<string, Record<string, number[]>>; by_bot?: Record<string, number> };
+type ModelCalls = { day?: string; counts?: Record<string, number>; usage?: Record<string, Record<string, number[]>>; by_bot?: Record<string, number>;
+  by_caller?: Record<string, Record<string, number>>; lanes?: Record<string, Record<string, number>>;
+  by_caller_model?: Record<string, Record<string, { calls?: number; tokens_in?: number; tokens_out?: number; est_calls?: number }>>;
+  outcomes?: Record<string, { ok?: number; fail?: number; empty?: number; refused?: number; lat_ms?: number[] }> };
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
@@ -42,7 +49,26 @@ export function snapshot(calls: ModelCalls, searches: Record<string, Record<stri
   for (const [b, t] of Object.entries(calls.by_bot ?? {})) bots[b] = num(t);
   const s: Record<string, number> = {};
   for (const [name, byDay] of Object.entries(searches)) s[name] = num(byDay?.[day]);
-  return { day, usage: { hosts, bots, searches: s, recordedAt: now.toISOString() } };
+  const callers: Record<string, Record<string, number>> = {};
+  for (const [host, byBot] of Object.entries(calls.by_caller ?? {})) {
+    if (!byBot || typeof byBot !== "object") continue;
+    callers[host] = {};
+    for (const [b, n] of Object.entries(byBot)) callers[host][b] = num(n);
+  }
+  const models: Record<string, number> = {};
+  for (const lane of Object.values(calls.lanes ?? {})) for (const [m, n] of Object.entries(lane ?? {})) models[m] = (models[m] ?? 0) + num(n);
+  const byModel: Record<string, Record<string, ModelDay>> = {};
+  for (const [member, perModel] of Object.entries(calls.by_caller_model ?? {})) {
+    if (!perModel || typeof perModel !== "object") continue;
+    byModel[member] = {};
+    for (const [m, v] of Object.entries(perModel)) byModel[member][m] = { calls: num(v?.calls), tokens: num(v?.tokens_in) + num(v?.tokens_out), est: num(v?.est_calls) };
+  }
+  const outcomes: Record<string, OutcomeDay> = {};
+  for (const [m, v] of Object.entries(calls.outcomes ?? {}))
+    outcomes[m] = { ok: num(v?.ok), fail: num(v?.fail), empty: num(v?.empty), refused: num(v?.refused), lat: (Array.isArray(v?.lat_ms) ? v.lat_ms : []).map(num).filter((x) => x > 0).slice(-50) };
+  const at = now.toISOString();
+  return { day, usage: { hosts, bots, searches: s, recordedAt: at, callers, models, ...(Object.keys(byModel).length ? { byModel } : {}), ...(Object.keys(outcomes).length ? { outcomes } : {}),
+    firstAt: at, ...(Object.keys(callers).length ? { callersAt: at } : {}), ...(Object.keys(byModel).length ? { byModelAt: at } : {}), ...(Object.keys(outcomes).length ? { outcomesAt: at } : {}) } };
 }
 
 /** The day's entry with a new reading: each counter keeps its highest value (a counter never goes down within a day). */
@@ -58,7 +84,36 @@ export function mergeDay(old: DayUsage | undefined, next: DayUsage): DayUsage {
     for (const [k, v] of Object.entries(b)) out[k] = Math.max(out[k] ?? 0, v);
     return out;
   };
-  return { hosts, bots: max(old.bots, next.bots), searches: max(old.searches, next.searches), recordedAt: next.recordedAt };
+  const callers: Record<string, Record<string, number>> = { ...(old.callers ?? {}) };
+  for (const [h, byBot] of Object.entries(next.callers ?? {})) callers[h] = max(callers[h] ?? {}, byBot);
+  let byModel: DayUsage["byModel"] = old.byModel;
+  if (next.byModel) {
+    byModel = { ...(old.byModel ?? {}) };
+    for (const [member, perModel] of Object.entries(next.byModel)) {
+      const o = { ...(byModel[member] ?? {}) };
+      for (const [m, v] of Object.entries(perModel)) {
+        const w = o[m] ?? { calls: 0, tokens: 0, est: 0 };
+        o[m] = { calls: Math.max(w.calls, v.calls), tokens: Math.max(w.tokens, v.tokens), est: Math.max(w.est, v.est) };
+      }
+      byModel[member] = o;
+    }
+  }
+  let outcomes: DayUsage["outcomes"] = old.outcomes;
+  if (next.outcomes) {
+    outcomes = { ...(old.outcomes ?? {}) };
+    for (const [m, v] of Object.entries(next.outcomes)) {
+      const w = outcomes[m] ?? { ok: 0, fail: 0, empty: 0, refused: 0, lat: [] };
+      outcomes[m] = { ok: Math.max(w.ok, v.ok), fail: Math.max(w.fail, v.fail), empty: Math.max(w.empty, v.empty), refused: Math.max(w.refused, v.refused), lat: v.lat.length ? v.lat : w.lat };
+    }
+  }
+  const first = (a?: string, b?: string) => (a && b ? (a < b ? a : b) : a ?? b);
+  const stamps = {
+    firstAt: first(old.firstAt, next.firstAt), callersAt: first(old.callersAt, next.callersAt),
+    byModelAt: first(old.byModelAt, next.byModelAt), outcomesAt: first(old.outcomesAt, next.outcomesAt),
+  };
+  return { hosts, bots: max(old.bots, next.bots), searches: max(old.searches, next.searches), recordedAt: next.recordedAt, callers, models: max(old.models ?? {}, next.models ?? {}),
+    ...(byModel ? { byModel } : {}), ...(outcomes ? { outcomes } : {}),
+    ...Object.fromEntries(Object.entries(stamps).filter(([, v]) => v)) };
 }
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
@@ -242,7 +297,7 @@ export function usageReport(history: UsageHistory, checks: Record<string, { at?:
 }
 
 /** Today in the Mac's own time zone, as model_calls.json dates its day. */
-export const localDay = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+export { localDay };
 
 export async function reportFor(period: Period, dir = SHARED, today = localDay()): Promise<UsageReport> {
   const [history, checks] = await Promise.all([

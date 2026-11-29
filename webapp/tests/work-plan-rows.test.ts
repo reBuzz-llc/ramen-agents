@@ -1,8 +1,6 @@
-// Run: npm test. The Work plan's stopped toggle split, the #fragment and the past-job line
-// (2026-10-30).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-// @ts-ignore TS5097
+// @ts-expect-error TS5097
 import { attempts, endedLine, historyEntry, lastEnded, noPlanHeader, partition, pastDay, pastKey, pastLine, readHash, TAB_PATH, tabOfPath } from "../lib/work-plan-rows.ts";
 
 test("stopped toggle: running in order, stopped apart", () => {
@@ -19,11 +17,11 @@ test("stopped toggle: running in order, stopped apart", () => {
 
 test("expand one: #<slug> opens that row on the plan tab; tabs and old links", () => {
   const slugs = ["lead-gen", "the-ceo"];
-  assert.deepEqual(readHash("#lead-gen", slugs), { tab: "plan", open: "lead-gen" });
-  assert.deepEqual(readHash("#past", slugs), { tab: "past", open: null });
-  assert.deepEqual(readHash("#checks", slugs), { tab: "checks", open: null });
-  assert.deepEqual(readHash("#target", slugs), { tab: "plan", open: null });
-  assert.deepEqual(readHash("", slugs), { tab: "plan", open: null });
+  assert.deepEqual(readHash("#lead-gen", slugs), { tab: "plan", open: "lead-gen" , gone: false });
+  assert.deepEqual(readHash("#past", slugs), { tab: "past", open: null , gone: false });
+  assert.deepEqual(readHash("#checks", slugs), { tab: "checks", open: null , gone: false });
+  assert.deepEqual(readHash("#target", slugs), { tab: "plan", open: null , gone: false });
+  assert.deepEqual(readHash("", slugs), { tab: "plan", open: null , gone: false });
 });
 
 test("past job line: bot, task, when, how it ended, active minutes", () => {
@@ -38,7 +36,6 @@ test("past job line: bot, task, when, how it ended, active minutes", () => {
   assert.equal(l.task, "(untitled job)");
 });
 
-// a card with no plan in hand shows its last ended plan under a header, never an empty box.
 test("no plan: a fixture bot without plan.json shows its last ended plan from plan-history.jsonl", async () => {
   const { readFile, stat } = await import("node:fs/promises");
   // the bot's workspace/plan-history.jsonl, kept as plan-history.fixture (a workspace path and *.jsonl stay out of git)
@@ -62,7 +59,7 @@ test("no plan: a fixture bot without plan.json shows its last ended plan from pl
 });
 
 test("no plan header: the board's state and last action, or stopped by the owner", () => {
-  assert.equal(noPlanHeader({ state: "working", last: "opened sample-canary.example" }), "No plan right now · working: opened sample-canary.example");
+  assert.equal(noPlanHeader({ state: "working", last: "opened bluecanary.example" }), "No plan right now · working: opened bluecanary.example");
   assert.equal(noPlanHeader({ state: "resting", last: null }), "No plan right now · resting");
   assert.equal(noPlanHeader({}), "No plan right now");
   assert.equal(noPlanHeader({ stoppedSince: "2026-10-30", state: "working" }), "stopped by the owner since 2026-10-30");
@@ -76,7 +73,6 @@ test("sections are pages: each tab has its own path, and a path names its tab", 
   assert.equal(tabOfPath("/settings"), null);
 });
 
-// the Past jobs page names repeated attempts, groups by day and keeps an open row on its job.
 test("past jobs: attempts of the same task, day headings, a stable key", () => {
   const j = (slug: string, task: string, started: string) => ({ slug, task, started, ended: started.replace("T0", "T1") });
   const jobs = [j("lead-gen", "Find Springfield leads", "2026-11-02T09:00:00"), j("lead-gen", "find springfield leads ", "2026-11-01T09:00:00"), j("scout", "Find Springfield leads", "2026-11-02T08:00:00"), j("lead-gen", "Other", "2026-11-02T07:00:00")];

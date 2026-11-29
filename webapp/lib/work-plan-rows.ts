@@ -1,6 +1,3 @@
-// The Work plan's compact rows (2026-10-30, owner: "the Work plan page is too long"): cards for the
-// running bots; stopped bots behind a toggle; past jobs one line each on their own tab. The pure parts, for the
-// tests. Type imports only.
 import type { PastJob } from "./work-plan";
 
 export type Tab = "plan" | "past" | "leads" | "checks";
@@ -11,18 +8,22 @@ export function partition<T extends { stopped: boolean }>(cards: T[]): { running
   return { running: cards.filter((c) => !c.stopped), stopped: cards.filter((c) => c.stopped) };
 }
 
-/** Each section's own page (owner, 2026-10-31: "these tabs could be a proper nav bar with a separate page for each"). */
 export const TAB_PATH: Record<Tab, string> = { plan: "/work-plan", past: "/work-plan/past", leads: "/work-plan/leads", checks: "/work-plan/checks" };
 export const tabOfPath = (pathname: string): Tab | null =>
   (Object.entries(TAB_PATH) as [Tab, string][]).find(([, p]) => p === pathname.replace(/\/$/, ""))?.[0] ?? null;
 
-/** The address's #fragment: a tab ("#past"), or a bot's slug, which opens the Work plan tab with that row expanded
- *  (the world's nameplates link to /work-plan#<slug>). "#agents" and "#target" are older links to the first tab. */
-export function readHash(hash: string, slugs: string[]): { tab: Tab; open: string | null } {
-  const h = decodeURIComponent(hash.replace(/^#/, ""));
-  if ((TAB_KEYS as string[]).includes(h)) return { tab: h as Tab, open: null };
-  if (slugs.includes(h)) return { tab: "plan", open: h };
-  return { tab: "plan", open: null };
+export function readHash(hash: string, slugs: string[]): { tab: Tab; open: string | null; gone: boolean } {
+  const raw = hash.replace(/^#/, "");
+  let h = raw;
+  try {
+    h = decodeURIComponent(raw);
+  } catch {
+    /* kept as written */
+  }
+  h = h.replace(/\/chat$/, "");
+  if ((TAB_KEYS as string[]).includes(h)) return { tab: h as Tab, open: null, gone: false };
+  if (slugs.includes(h)) return { tab: "plan", open: h, gone: false };
+  return { tab: "plan", open: null, gone: /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(h) };
 }
 
 /** How a past plan ended, in the owner's words. */
@@ -39,8 +40,6 @@ export function pastLine(j: Pick<PastJob, "name" | "task" | "started" | "ended" 
   return { bot: j.name, task: j.task || "(untitled job)", when, ended: ending(j.status), active };
 }
 
-// A card with no plan in hand: the
-// last ended plan, greyed, under a one-line header from the board. Never an empty box.
 export type EndedPlan = { task: string; status: string; ended: string | null; note: string; steps: { text: string; done: boolean }[] };
 
 const one = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -81,26 +80,19 @@ export function lastEnded(text: string): EndedPlan | null {
   return best;
 }
 
-/** "ended 15:50 · stuck" (with the date when it was not today). */
 export function endedLine(p: Pick<EndedPlan, "ended" | "status">, today: string): string {
   const at = p.ended ? (p.ended.slice(0, 10) === today ? p.ended.slice(11, 16) : `${p.ended.slice(5, 10)} ${p.ended.slice(11, 16)}`) : "";
   return [at ? `ended ${at}` : "ended", ending(p.status)].join(" · ");
 }
 
-/** The header over a card with no plan in hand: "No plan right now · resting: opened x.com", or for a bot the owner
- *  stopped, "stopped by the owner since 2026-10-30". */
 export function noPlanHeader(o: { stoppedSince?: string | null; retired?: boolean; state?: string | null; last?: string | null }): string {
   if (o.stoppedSince) return `${o.retired ? "retired" : "stopped by the owner"} since ${o.stoppedSince}`;
   const now = [o.state, o.last].filter(Boolean).join(": ");
   return now ? `No plan right now · ${now}` : "No plan right now";
 }
 
-/** A past job's identity, stable across refreshes (its bot and when it ran), so an open row stays open on the same job
- *  when newer jobs arrive at the top. */
 export const pastKey = (j: Pick<PastJob, "slug" | "started" | "ended" | "task">) => `${j.slug}|${j.started ?? ""}|${j.ended ?? ""}|${j.task}`;
 
-/** "attempt 2 of 3" for a task the same bot planned more than once (each plan a separate attempt, oldest first); empty
- *  for a task planned once. Keyed by pastKey. */
 export function attempts(jobs: Pick<PastJob, "slug" | "started" | "ended" | "task">[]): Map<string, string> {
   const groups = new Map<string, Pick<PastJob, "slug" | "started" | "ended" | "task">[]>();
   for (const j of jobs) {
@@ -116,7 +108,6 @@ export function attempts(jobs: Pick<PastJob, "slug" | "started" | "ended" | "tas
   return out;
 }
 
-/** The heading for a past job's day, by when it ended, in local time: "Today", "Yesterday", else "Sat 31 Oct". */
 export function pastDay(ended: string | null, now = new Date()): string {
   if (!ended) return "Undated";
   const d = new Date(ended.slice(0, 10) + "T12:00:00");

@@ -1,4 +1,3 @@
-// The owner's open items in the Decisions box: the read and the Done write.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, stat, writeFile, mkdir } from "node:fs/promises";

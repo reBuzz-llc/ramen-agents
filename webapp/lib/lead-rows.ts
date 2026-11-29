@@ -1,5 +1,3 @@
-// The Leads board as plain rows: the board's leads (the local board's or the hosted portal's, one shape) become what the
-// Reports pipeline and The CEO's measure count. Pure, no imports: the tests load it as it is.
 
 export type LeadRow = {
   business: string;
@@ -7,20 +5,20 @@ export type LeadRow = {
   industry: string;
   result: string;
   resultDate: string;
-  /** Its email and WhatsApp status together (and the board's own Status list, when set). */
+  /** Peek's email and WhatsApp status together (two tracks in one list). */
   status: string[];
   draftEmail: string;
   draftWhatsapp: string;
   whatsapp: string;
   mapLink: string;
-  /** When the row last changed (the board's updated_at). */
+  /** When the row last changed (Peek's updated_at). */
   edited: string;
-  /** Which of the optional columns the source has (the board has them all; kept for the counts' wording). */
+  /** Which of the optional columns the source has (Peek has them all; kept so a partial source reads as one). */
   has: { result: boolean; whatsapp: boolean; draftWhatsapp: boolean; mapLink: boolean; draftColumn: boolean };
 };
 
-/** A lead from the board's API (GET /v1/boards/leads/rows, or the local board's row) as a row. */
-export function fromPortal(l: Record<string, unknown>): LeadRow {
+/** A lead from Productive Peek's API (GET /v1/boards/leads/rows) as a row. */
+export function fromPeek(l: Record<string, unknown>): LeadRow {
   const s = (k: string) => (l[k] === null || l[k] === undefined ? "" : String(l[k]));
   return {
     business: s("business"),
@@ -41,8 +39,6 @@ export function fromPortal(l: Record<string, unknown>): LeadRow {
 export const isSent = (r: LeadRow) => r.status.includes("Email Sent");
 export const isSkip = (d: string) => /^skip\s*:/i.test(d.trim());
 
-// The board's Industry cell is free text ("Restaurant", "Food & Beverage", "Educational Support Services"): a few plain
-// groups so the same trade is counted once. First match wins; anything else is "Other", an empty cell "Unknown".
 const INDUSTRY_GROUPS: [string, RegExp][] = [
   ["Franchises and chains", /^franchise|franchis/i],
   ["Food and drink", /restaurant|food|cafe|café|coffee|bakery|baked|catering|beverage|\bbar\b|eatery|pizza|deli|grill|kitchen|dessert|juice|wine|liquor/i],
@@ -140,17 +136,16 @@ export function summarise(rows: LeadRow[], sourceOf: (r: LeadRow) => string, col
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** The cells the dashboard reads from a portal lead (fromPortal): asked for by name, so nothing else travels. */
-export const PORTAL_FIELDS = "business,website,industry,result,result_date,email_status,whatsapp_status,draft_email,draft_whatsapp,whatsapp,map_link";
+/** The cells the dashboard reads from a Peek lead (fromPeek): asked for by name, so nothing else travels. */
+export const PEEK_FIELDS = "business,website,industry,result,result_date,email_status,whatsapp_status,draft_email,draft_whatsapp,whatsapp,map_link";
 
-export type PortalCache = { url: string; rev: number; fullAt: string; etag: string; leads: Record<string, Record<string, unknown>> };
+export type PeekCache = { url: string; rev: number; fullAt: string; etag: string; leads: Record<string, Record<string, unknown>> };
 
-/** The board from a cache kept on this Mac: only the
- *  leads changed since the cache's rev travel (archived ones too, so an archived lead leaves the cache); the first page
- *  carries the last ETag, and a 304 means nothing changed and nothing is pulled. A full pull once a day (or for a new
- *  url, or no cache). Returns the live leads and the cache to save. */
-export async function readPortalCached(url: string, key: string, cache: PortalCache | null, now = Date.now(), fetchFn: Fetch = fetch): Promise<{ leads: Record<string, unknown>[]; cache: PortalCache; pulled: number }> {
-  const full = !cache || cache.url !== url || now - new Date(cache.fullAt).getTime() > 24 * 3600e3;
+/** How old the cache may get before the next read pulls the whole board again: a week. */
+export const FULL_EVERY_MS = 7 * 24 * 3600e3;
+
+export async function readPeekCached(url: string, key: string, cache: PeekCache | null, now = Date.now(), fetchFn: Fetch = fetch): Promise<{ leads: Record<string, unknown>[]; cache: PeekCache; pulled: number }> {
+  const full = !cache || cache.url !== url || now - new Date(cache.fullAt).getTime() > FULL_EVERY_MS;
   const leads: Record<string, Record<string, unknown>> = full ? {} : { ...cache!.leads };
   let since = full ? 0 : cache!.rev;
   let etag = full ? "" : cache!.etag;
@@ -158,10 +153,10 @@ export async function readPortalCached(url: string, key: string, cache: PortalCa
   for (let i = 0; i < 40; i++) {
     const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
     if (i === 0 && etag) headers["If-None-Match"] = etag;
-    const res = await fetchFn(`${url}/v1/boards/leads/rows?since=${since}&limit=500&archived=true&fields=${PORTAL_FIELDS}`, { headers, signal: AbortSignal.timeout(20000) });
+    const res = await fetchFn(`${url}/v1/boards/leads/rows?since=${since}&limit=500&archived=true&fields=${PEEK_FIELDS}`, { headers, signal: AbortSignal.timeout(20000) });
     if (res.status === 304) break;
     const body = (await res.json().catch(() => null)) as { leads?: Record<string, unknown>[]; next?: number; more?: boolean; error?: { message?: string } } | null;
-    if (!res.ok || !body) throw new Error(`The portal answered HTTP ${res.status}${body?.error?.message ? `: ${body.error.message}` : ""}`);
+    if (!res.ok || !body) throw new Error(`Productive Peek answered HTTP ${res.status}${body?.error?.message ? `: ${body.error.message}` : ""}`);
     if (i === 0) etag = res.headers.get("etag") ?? "";
     for (const l of body.leads ?? []) {
       pulled++;
@@ -176,23 +171,7 @@ export async function readPortalCached(url: string, key: string, cache: PortalCa
     }
     since = Number(body.next);
   }
-  const next: PortalCache = { url, rev: since, fullAt: full ? new Date(now).toISOString() : cache!.fullAt, etag, leads };
+  const next: PeekCache = { url, rev: since, fullAt: full ? new Date(now).toISOString() : cache!.fullAt, etag, leads };
   return { leads: Object.values(leads), cache: next, pulled };
-}
-
-/** Every lead, in rev order, page by page (?since=<rev>&limit=500 until `more` is false). Throws with a message the
- *  Reports page can show. */
-export async function readAllPortal(url: string, key: string, fetchFn: Fetch = fetch): Promise<Record<string, unknown>[]> {
-  const out: Record<string, unknown>[] = [];
-  let since = 0;
-  for (let i = 0; i < 40; i++) {
-    const res = await fetchFn(`${url}/v1/boards/leads/rows?since=${since}&limit=500`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20000) });
-    const body = (await res.json().catch(() => null)) as { leads?: Record<string, unknown>[]; next?: number; more?: boolean; error?: { message?: string } } | null;
-    if (!res.ok || !body) throw new Error(`The portal answered HTTP ${res.status}${body?.error?.message ? `: ${body.error.message}` : ""}`);
-    out.push(...(body.leads ?? []));
-    if (!body.more) break;
-    since = Number(body.next);
-  }
-  return out;
 }
 

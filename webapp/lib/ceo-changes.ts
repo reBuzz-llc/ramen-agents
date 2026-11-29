@@ -1,19 +1,7 @@
-// The CEO's own changes: since
-// engine a5d7a66 The CEO applies a change inside its fence at once and records it in
-// common-data/shared-state/ceo-proposals.json with status "applied": {id, ts, bot, change, field, before, after, reason,
-// metric, expected, applied_at, undo_until}. The Validator may set status "reverted" (reverted_at, validator_note).
-// The Decisions box lists them, newest first, with Undo while a change is still "applied" and before undo_until.
-// Undo writes `before` back only when the live value still equals `after` (else "changed since: undo it by hand"), in
-// one locked write per file, as the engine writes them: work-plan.json and daily-goals.json each under their own
-// "<file>.lock" (mkdir; broken after 30 s), tmp + rename, each file keeping its own indent (1 and 2); then the record
-// gets status "undone", undone_at and undone_by under "ceo-proposals.json.lock", which this undo holds throughout so a
-// second click cannot undo twice. Members re-read work-plan.json on its mtime, so an Undo is live on their next cycle.
-// Persona changes (engine b710883): field "persona:<section>", before and after the section's body
-// (from its "## " heading line to the next "## " or "# " line, "### " kept inside) in ~/bots/<slug>/persona.md; Undo writes
-// before back under "persona.md.lock" while the section still reads as after. Personas reload on mtime.
-// Node imports only, so the test runs with Node's own runner.
 import { appendFile, mkdir, readFile, rename, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
 
 export type Status = "applied" | "undone" | "reverted";
 export type Part = "goal" | "rules" | "daily_goal" | "persona";
@@ -25,7 +13,7 @@ export type CeoChange = {
   kind: string;
   field: string;
   part: Part | null; // null: a field this dashboard cannot read (shown, never undone)
-  section: string; // a persona change's heading ("How you work"), else ""
+  section: string;
   before: unknown;
   after: unknown;
   reason: string;
@@ -54,14 +42,8 @@ export const CHANGED_SINCE = "changed since: undo it by hand";
 
 const line = (v: unknown, max = 600) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-export function localIso(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
+export { localIso };
 
-/** The part a record's field names, for its own bot only: "work-plan.json bots.<slug>.goal|rules", "daily-goals.json <slug>",
- *  "persona:<section>". */
 export function partOf(field: string, bot: string): Part | null {
   if (/^persona:\S/.test(field)) return SLUG.test(bot) ? "persona" : null;
   const plan = /^work-plan\.json bots\.([\w-]+)\.(goal|rules)$/.exec(field);
@@ -75,6 +57,7 @@ function parseOne(raw: unknown): CeoChange | null {
   if (!r || typeof r.id !== "string" || !r.id || typeof r.bot !== "string" || !r.bot || !STATUSES.has(r.status as Status)) return null;
   const change = r.change && typeof r.change === "object" ? (r.change as Record<string, unknown>) : {};
   if (change.kind === "roster") return null; // an applied roster proposal is listed with the roster proposals
+  if (change.kind === "okr") return null;
   const field = line(r.field, 200);
   return {
     id: r.id,
@@ -118,7 +101,6 @@ export function undoableNow(list: CeoChange[], now = Date.now()): Set<string> {
   return new Set(list.filter((c) => canUndo(c, now)).map((c) => c.id));
 }
 
-/** One side of the change as the line shows it: a rule's text, "(new rule)" for no before, "(dropped)" for no after. */
 export function sideText(c: CeoChange, side: "before" | "after"): string {
   const v = c[side];
   if (c.part === "rules") {
@@ -133,11 +115,9 @@ export function sideText(c: CeoChange, side: "before" | "after"): string {
   return typeof v === "string" ? line(v, 200) || "(empty)" : v === null ? "(none)" : line(JSON.stringify(v), 200);
 }
 
-/** The field in plain words: "goal", "rules", "daily goal". */
 export const PART_LABEL: Record<Part, string> = { goal: "goal", rules: "rules", daily_goal: "daily goal", persona: "persona" };
 
 // ---- persona sections (as the engine's roster.sections) ---------------------------------------------------------------
-/** [heading, body start, body end] per "## " section: the body runs to the next "## " or "# " line; "### " stays inside. */
 export function personaSections(text: string): [string, number, number][] {
   const heads: [string, string, number, number][] = [];
   let pos = 0;
@@ -149,8 +129,6 @@ export function personaSections(text: string): [string, number, number][] {
   return heads.flatMap(([level, name, , body], i) => (level === "##" ? [[name, body, i + 1 < heads.length ? heads[i + 1][2] : text.length] as [string, number, number]] : []));
 }
 
-/** The text with one section's body replaced, when its body still reads as `expect` (whitespace at the ends aside; null:
- *  whatever it reads); "missing" when the section is gone, "changed" when it reads otherwise. */
 export function replaceSection(text: string, heading: string, expect: string | null, put: string): string | "missing" | "changed" {
   const hit = personaSections(text).find(([name]) => name === heading);
   if (!hit) return "missing";

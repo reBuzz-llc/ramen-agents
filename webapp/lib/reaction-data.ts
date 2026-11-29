@@ -1,0 +1,30 @@
+export const FACTS = {
+  "singed": { on: ["wood", "leaves", "cloth"], by: ["fire"] },
+  "scorched": { on: ["ground"], by: ["fire"] },
+  "flare": { on: ["fire"], by: ["fire", "lightning", "wind", "blast"] },
+  "steam": { on: ["water"], by: ["fire"] },
+  "ice-patch": { on: ["water"], by: ["ice"] },
+  "out": { on: ["fire"], by: ["water"] },
+  "puddle": { on: ["ground"], by: ["water"] },
+  "flicker": { on: ["electric"], by: ["lightning", "magic", "blast"] },
+  "flash": { on: ["water"], by: ["lightning"] },
+  "sway": { on: ["wood", "leaves", "cloth"], by: ["wind", "blast"] },
+  "shake": { on: ["wood", "electric", "stone"], by: ["blast"] },
+  "wave": { on: ["water"], by: ["wind", "blast"] },
+  "sprouts": { on: ["ground"], by: ["nature"] },
+  "dim": { on: ["fire", "electric"], by: ["shadow", "ice"] },
+  "shimmer": { on: ["water", "electric"], by: ["magic"] },
+  "jump": { on: ["alive"], by: ["blast"] },
+} as const;
+
+export const DEFAULT = {
+  fire: { "wood": "singed", "leaves": "singed", "electric": null, "fire": "flare", "water": "steam", "cloth": "singed", "stone": null, "alive": null, "ground": "scorched" },
+  ice: { "wood": null, "leaves": null, "electric": null, "fire": "dim", "water": "ice-patch", "cloth": null, "stone": null, "alive": null, "ground": null },
+  water: { "wood": null, "leaves": null, "electric": null, "fire": "out", "water": null, "cloth": null, "stone": null, "alive": null, "ground": "puddle" },
+  lightning: { "wood": null, "leaves": null, "electric": "flicker", "fire": "flare", "water": "flash", "cloth": null, "stone": null, "alive": null, "ground": null },
+  wind: { "wood": "sway", "leaves": "sway", "electric": null, "fire": "flare", "water": "wave", "cloth": "sway", "stone": null, "alive": null, "ground": null },
+  blast: { "wood": "shake", "leaves": "sway", "electric": "shake", "fire": "flare", "water": "wave", "cloth": "sway", "stone": "shake", "alive": "jump", "ground": null },
+  magic: { "wood": null, "leaves": null, "electric": "shimmer", "fire": null, "water": "shimmer", "cloth": null, "stone": null, "alive": null, "ground": null },
+  shadow: { "wood": null, "leaves": null, "electric": null, "fire": "dim", "water": null, "cloth": null, "stone": null, "alive": null, "ground": null },
+  nature: { "wood": null, "leaves": null, "electric": null, "fire": null, "water": null, "cloth": null, "stone": null, "alive": null, "ground": "sprouts" },
+} as const;

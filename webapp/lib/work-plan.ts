@@ -1,8 +1,3 @@
-// Server-side only: the Work plan page (owner, 2026-09-26). One grid of every agent with:
-//   - its current checklist, written by the engine to <bot>/workspace/plan.json (read-only here);
-//   - the owner's future goal and current rules for it, one line each, in common-data/work-plan.json, which this
-//     app writes and the engine reads into every decide prompt ("## The owner's work plan");
-//   - today's score: accepted outputs against the tokens the bot spent, from model_calls.json and its actions table.
 import { mkdir, readFile, rename, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { BotProfile } from "./bot";
@@ -15,10 +10,9 @@ import { fillTarget, readTarget } from "./target";
 import { localIso, sq } from "./summary";
 import { lastEnded, type EndedPlan } from "./work-plan-rows";
 import { kindOf, reasonLabel, type Case, type Kind } from "./checks";
+import { bucketKeys, GROUP_LEN, spanOf, windowsOf, type RefusalSpan, type Span } from "./time-bars";
+import { MAX_GOAL, oneLine, planProblem } from "./plan-limits";
 
-const MAX_GOAL = 200;
-const MAX_RULE = 160;
-const MAX_RULES = 8;
 
 const PLAN_FILE = path.join(BOTS_DIR, "common-data", "work-plan.json");
 const CALLS_FILE = path.join(BOTS_DIR, "common-data", "shared-state", "model_calls.json");
@@ -28,7 +22,6 @@ const FLAGS_FILE = path.join(BOTS_DIR, "validator", "workspace", "flags.json");
 const OUTPUT_TYPES = ["lead", "update_lead", "task", "update_task", "package", "publish_package", "provider"];
 
 // Each rule keeps a stable id (r1, r2, ...) so a reworded rule is still the same rule to the Validator's checks.
-/** One rule: the owner's (r1, r2, ...; unmarked) or The CEO's own (c1, c2, ..., by "ceo", since engine a5d7a66). */
 export type Rule = { id: string; text: string; by?: "ceo" };
 export type OwnerPlan = { goal: string; rules: Rule[] };
 // Time on a job is WORKING time: the gaps between the bot's own actions, each capped at IDLE_CAP_MIN, so a night with
@@ -40,7 +33,7 @@ type PlanStep = {
   doneAt: string | null;
   estimateMin: number | null;
   spentMin: number | null;
-  activeMin: number | null; // the engine's active minutes on this step (the engine), null before it writes them
+  activeMin: number | null; // the engine's active minutes on this step, null before it writes them
   actionsEngine: number | null;
 };
 export type BotPlan = {
@@ -97,20 +90,17 @@ function cleanOwner(raw: unknown, previous?: OwnerPlan): OwnerPlan {
   }));
   const rules: Rule[] = [];
   for (const x of Array.isArray(r.rules) ? r.rules : []) {
-    // Accept {id, text} or a bare string (a hand-edited file); a missing or repeated id gets the next free one.
-    const text = line(typeof x === "string" ? x : (x as Rule)?.text, MAX_RULE);
+    const text = oneLine(typeof x === "string" ? x : (x as Rule)?.text);
     if (!text) continue;
     let id = typeof x === "object" && x && /^[rc]\d{1,4}$/.test(String((x as Rule).id)) ? String((x as Rule).id) : "";
     if (!id || used.has(id)) id = `r${++next}`;
     used.add(id);
-    // A CEO rule keeps its mark while its text is The CEO's: one the owner rewords on the page becomes the owner's.
     const ceo = typeof x === "object" && x && String((x as Rule).by ?? "").toLowerCase() === "ceo";
     const prior = was.get(id);
     const keep = ceo && (!previous || (prior?.by === "ceo" && prior.text === text));
     rules.push(keep ? { id, text, by: "ceo" } : { id, text });
-    if (rules.length >= MAX_RULES) break;
   }
-  return { goal: line(r.goal, MAX_GOAL), rules };
+  return { goal: oneLine(r.goal), rules };
 }
 
 async function readOwnerPlans(): Promise<PlanDoc> {
@@ -151,9 +141,13 @@ export function writeOwnerPlan(slug: string, raw: unknown): Promise<OwnerPlan> {
   return withPlanLock(() => writeOwnerPlanLocked(slug, raw));
 }
 
+export class PlanLimitError extends Error {}
+
 async function writeOwnerPlanLocked(slug: string, raw: unknown): Promise<OwnerPlan> {
   const doc = await readOwnerPlans();
   const plan = cleanOwner(raw, doc.bots[slug]);
+  const problem = planProblem(plan.goal, plan.rules);
+  if (problem) throw new PlanLimitError(problem);
   doc.bots[slug] = plan;
   doc.updatedAt = new Date().toISOString();
   await mkdir(path.dirname(PLAN_FILE), { recursive: true });
@@ -383,7 +377,7 @@ export async function attentionSince(bots: BotProfile[], since: string): Promise
 }
 
 export type PastStep = { text: string; done: boolean; activeMin: number | null; actions: number | null };
-/** A finished plan as the engine archived it. The active-time fields come from the engine (2026-10-15); older
+/** A finished plan as the engine archived it. The active-time fields come from a later engine; older
  *  lines have none of them, and the page shows "—" for those rather than a guess. */
 export type PastJob = {
   slug: string;
@@ -404,9 +398,6 @@ export type PastJob = {
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
 
-/** Finished jobs from every agent's workspace/plan-history.jsonl (the engine appends one line when a plan ends; the
- * file is append-only and survives fresh starts), newest first. All of them (a cap of 200 hid every job
- * older than the 200th, 103 of 303 on 2026-11-02, while "More" claimed to reach them). */
 export async function pastJobs(bots: BotProfile[], limit = 5000): Promise<PastJob[]> {
   const all: PastJob[] = [];
   for (const bot of bots) {
@@ -451,12 +442,8 @@ export async function pastJobs(bots: BotProfile[], limit = 5000): Promise<PastJo
   return all.sort((a, b) => ((a.ended ?? "") < (b.ended ?? "") ? 1 : -1)).slice(0, limit);
 }
 
-// The rate is refused / (allowed + refused). Counted apart and never against the 20 % target:
-// the fence (the safety rules working: a personal mailbox, an email not on the business's own site, an invented value,
-// a site that asks bots not to read it), "held" (waiting for someone), "failed" (ran and did not work, e.g. a row already
-// drafted) and "closed" (a site closed for the day). lib/checks.ts kindOf decides.
 export type RefusalDay = { day: string; allowed: number; refused: number; fence: number; held: number; failed: number; closed: number };
-export type RefusalReason = { reason: string; kind: Kind; n: number; cases: Case[] };
+export type RefusalReason = { reason: string; kind: Kind; n: number; cases: Case[]; raw?: string };
 export type RefusalStats = {
   slug: string;
   name: string;
@@ -465,11 +452,14 @@ export type RefusalStats = {
   week: RefusalDay;
   /** The seven days before (B1: the ↑/↓ against last week). */
   prevWeek: RefusalDay;
+  history: RefusalDay[];
   reasons: RefusalReason[];
   /** The newest action in the bot's table (its source's freshness); null with `error` when the table cannot be read. */
   lastAt: string | null;
   error: string | null;
 };
+
+export const HISTORY_DAYS = 30;
 
 const emptyDay = (day: string): RefusalDay => ({ day, allowed: 0, refused: 0, fence: 0, held: 0, failed: 0, closed: 0 });
 const addDay = (a: RefusalDay, d: RefusalDay): RefusalDay => ({ day: a.day, allowed: a.allowed + d.allowed, refused: a.refused + d.refused, fence: a.fence + d.fence, held: a.held + d.held, failed: a.failed + d.failed, closed: a.closed + d.closed });
@@ -480,6 +470,7 @@ export async function refusalStats(bots: BotProfile[]): Promise<RefusalStats[]> 
   const today = localIso(Date.now()).slice(0, 10);
   const from = localIso(Date.now() - 6 * 86400e3).slice(0, 10);
   const from14 = localIso(Date.now() - 13 * 86400e3).slice(0, 10);
+  const fromHistory = localIso(Date.now() - (HISTORY_DAYS - 1) * 86400e3).slice(0, 10);
   const monthAgo = localIso(Date.now() - 30 * 86400e3);
   const out: RefusalStats[] = [];
   for (const bot of bots) {
@@ -491,7 +482,7 @@ export async function refusalStats(bots: BotProfile[]): Promise<RefusalStats[]> 
       const db = await dbPath(bot);
       // One row per day and distinct verdict text (allowed rows collapse to one per day), classified here.
       [rows, cases] = await Promise.all([
-        query(db, `SELECT substr(ts,1,10) AS day, CASE WHEN verdict = 'allowed' THEN '' ELSE substr(verdict,1,200) END AS v, COUNT(*) AS n FROM actions WHERE ts >= ${sq(from14)} GROUP BY 1, 2`),
+        query(db, `SELECT substr(ts,1,10) AS day, CASE WHEN verdict = 'allowed' THEN '' ELSE substr(verdict,1,200) END AS v, CASE WHEN verdict = 'allowed' THEN '' ELSE action_type END AS t, COUNT(*) AS n FROM actions WHERE ts >= ${sq(fromHistory)} GROUP BY 1, 2, 3`),
         query(
           db,
           `SELECT ts, verdict AS v, action_type AS t, coalesce(json_extract(payload,'$.name'), json_extract(payload,'$.business'), json_extract(payload,'$.lead'), '') AS b, coalesce(json_extract(payload,'$.query'), json_extract(payload,'$.url'), json_extract(payload,'$.field'), json_extract(payload,'$.title'), '') AS w FROM actions WHERE ts >= ${sq(from)} AND verdict != 'allowed' ORDER BY ts DESC LIMIT 600`,
@@ -504,7 +495,7 @@ export async function refusalStats(bots: BotProfile[]): Promise<RefusalStats[]> 
     }
     if (!error && (!lastAt || lastAt < monthAgo)) continue; // a retired bot: nothing in a month
     const byDay = new Map<string, RefusalDay>();
-    const merged = new Map<string, { kind: Kind; n: number }>();
+    const merged = new Map<string, { kind: Kind; n: number; raw: string }>();
     for (const r of rows) {
       const day = String(r.day);
       const d = byDay.get(day) ?? emptyDay(day);
@@ -513,8 +504,8 @@ export async function refusalStats(bots: BotProfile[]): Promise<RefusalStats[]> 
       const kind = kindOf(v);
       d[kind] += n;
       if (kind !== "allowed" && kind !== "fence" && day >= from) {
-        const key = reasonLabel(v);
-        const m = merged.get(key) ?? { kind, n: 0 };
+        const key = reasonLabel(v, String(r.t ?? ""));
+        const m = merged.get(key) ?? { kind, n: 0, raw: v.replace(/^(rejected|failed|held):\s*/i, "").slice(0, 400) };
         m.n += n;
         merged.set(key, m);
       }
@@ -526,18 +517,61 @@ export async function refusalStats(bots: BotProfile[]): Promise<RefusalStats[]> 
       days.push(byDay.get(d) ?? emptyDay(d));
     }
     const week = days.reduce(addDay, emptyDay("7d"));
-    const prevWeek = [...byDay.values()].filter((d) => d.day < from).reduce(addDay, emptyDay("prev"));
+    const prevWeek = [...byDay.values()].filter((d) => d.day >= from14 && d.day < from).reduce(addDay, emptyDay("prev"));
+    const history: RefusalDay[] = [];
+    for (let i = HISTORY_DAYS - 1; i >= 0; i--) {
+      const d = localIso(Date.now() - i * 86400e3).slice(0, 10);
+      history.push(byDay.get(d) ?? emptyDay(d));
+    }
     const top = [...merged.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 5);
     const reasons: RefusalReason[] = top.map(([reason, m]) => ({
       reason,
       kind: m.kind,
       n: m.n,
+      raw: m.raw,
       cases: cases
-        .filter((c) => reasonLabel(String(c.v ?? "")) === reason)
+        .filter((c) => reasonLabel(String(c.v ?? ""), String(c.t ?? "")) === reason)
         .slice(0, 3)
         .map((c) => ({ ts: String(c.ts), business: String(c.b ?? "").slice(0, 80), tried: `${String(c.t ?? "")}${c.w ? `: ${String(c.w).slice(0, 120)}` : ""}` })),
     }));
-    out.push({ slug: bot.slug, name: bot.name, days, today: days.find((d) => d.day === today) ?? emptyDay(today), week, prevWeek, reasons, lastAt, error });
+    out.push({ slug: bot.slug, name: bot.name, days, today: days.find((d) => d.day === today) ?? emptyDay(today), week, prevWeek, history, reasons, lastAt, error });
+  }
+  return out;
+}
+
+export async function refusalSpans(bots: BotProfile[], by: Span): Promise<RefusalSpan[]> {
+  const now = Date.now();
+  const keys = bucketKeys(by, now);
+  const from = keys[0];
+  const casesFrom = windowsOf(by, keys).window[0];
+  const monthAgo = localIso(now - 30 * 86400e3);
+  const len = GROUP_LEN[by];
+  const out: RefusalSpan[] = [];
+  // one member after another, as refusalStats reads them
+  for (const bot of bots) {
+    let rows: Row[] = [];
+    let cases: Row[] = [];
+    let first: string | null = null;
+    let last: string | null = null;
+    let error: string | null = null;
+    try {
+      const db = await dbPath(bot);
+      let ends: Row[] = [];
+      [rows, cases, ends] = await Promise.all([
+        query(db, `SELECT substr(ts,1,${len}) AS k, CASE WHEN verdict = 'allowed' THEN '' ELSE substr(verdict,1,200) END AS v, CASE WHEN verdict = 'allowed' THEN '' ELSE action_type END AS t, COUNT(*) AS n FROM actions WHERE ts >= ${sq(from)} GROUP BY 1, 2, 3`),
+        query(
+          db,
+          `SELECT ts, verdict AS v, action_type AS t, coalesce(json_extract(payload,'$.name'), json_extract(payload,'$.business'), json_extract(payload,'$.lead'), '') AS b, coalesce(json_extract(payload,'$.query'), json_extract(payload,'$.url'), json_extract(payload,'$.field'), json_extract(payload,'$.title'), '') AS w FROM actions WHERE ts >= ${sq(casesFrom)} AND verdict != 'allowed' ORDER BY ts DESC LIMIT 600`,
+        ).catch(() => [] as Row[]),
+        query(db, "SELECT min(ts) AS first, max(ts) AS last FROM actions"),
+      ]);
+      first = ends[0]?.first ? String(ends[0].first) : null;
+      last = ends[0]?.last ? String(ends[0].last) : null;
+    } catch (err) {
+      error = err instanceof Error ? err.message.split("\n")[0].slice(0, 160) : String(err);
+    }
+    if (!error && (!last || last < monthAgo)) continue; // a retired bot: nothing in a month
+    out.push(spanOf(bot.slug, by, now, rows, cases, first, error));
   }
   return out;
 }

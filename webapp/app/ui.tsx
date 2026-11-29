@@ -1,4 +1,4 @@
-// Building blocks every page uses, in the Apple theme (applebrandkit.md): grouped cards in the content layer,
+// Building blocks every page uses, in the Apple-style theme: grouped cards in the content layer,
 // capsule buttons with a press state, tinted badges, the system activity indicator, and line icons.
 import { TONE_DOT, TONE_FILL, TONE_TEXT, type Tone } from "@/lib/status";
 

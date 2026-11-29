@@ -5,16 +5,16 @@ import { parseOkr } from "@/lib/family-stats";
 import { providerStrip, type Provider } from "@/lib/health";
 import { judgeText, lanesToday, parseModelsQuality, pct } from "@/lib/models-quality";
 import { parseReport, type Block } from "@/lib/report-md";
+import { type AttentionItem, type LaneList, ageOf, attentionItems, cleanupSummary, isEmptyReport, laneLists, loggedColumns, modelParts, quietLine, reportTime, sinceLabels } from "@/lib/reports-view";
 import KeyResults from "../../key-results";
 import { SettingsPage } from "../../settings-ui";
 import SortableTable from "../../sortable-table";
+import OpenOnHash from "./open-on-hash";
+import { staleLine, teamNumbersFresh } from "@/lib/team-numbers";
 
 export const metadata = { title: "Reports · Settings" };
 export const dynamic = "force-dynamic";
 
-// Read-only: the team's numbers with this week's key results, then the Validator's refusal report
-// and its near-duplicate packages (off the home page), then the clean-up inventory (#cleanup, the target of
-// the owner's clean-up decision), as their files have them. The Family review page that used to show them is gone.
 const SHARED = path.join(BOTS_DIR, "common-data", "shared-state");
 const read = (p: string) => readFile(/*turbopackIgnore: true*/ p, "utf8").catch(() => "");
 
@@ -46,80 +46,96 @@ export default async function ReportsPage() {
   } catch {
     /* not written yet */
   }
+  const fresh = teamNumbersFresh(t.at);
   const n = (k: string) => (typeof t[k] === "number" ? (t[k] as number) : null);
   const kr = parseOkr(okr);
+  const since = sinceLabels(t.sent_since); //these counts run from a snapshot, not from Monday
+  const dupeBlocks = parseReport(dupes);
+  const dupeAge = ageOf(reportTime(dupes));
+  const cleanupBlocks = parseReport(cleanup);
+  const cleanupAge = ageOf(reportTime(cleanup));
+  const providers = providerStrip(calls);
+  const reportBlocks = parseReport(report);
+  const attention = attentionItems(reportBlocks, providers);
+  const reportAge = ageOf(reportTime(report));
+  const cols = loggedColumns(quality?.models ?? []);
+  const anyLogged = cols.judge || cols.disagree || cols.redo;
   return (
-    <SettingsPage title="Reports" subtitle="The team's week and the Validator's reports, read-only">
+    <SettingsPage title="Reports" subtitle="The team's week and the Validator's reports, read-only" wrapSubtitle>
+      <Attention items={attention} quiet={quietLine(!!report.trim(), reportAge?.old ?? "")} old={reportAge?.old ? reportAge.asOf : ""} />
       <section className="rounded-xl bg-panel px-4 py-3" aria-labelledby="team">
-        <h2 id="team" className="text-lg font-semibold text-ink">
-          Team
-        </h2>
-        {Object.keys(t).length ? (
+        <SectionHead id="team" title="Team" at={t.at} />
+        {Object.keys(t).length && !fresh ? (
+          <p className="mt-1 text-sm text-muted">{staleLine(t.at)}</p>
+        ) : Object.keys(t).length ? (
           <dl className="mt-2 grid grid-cols-3 gap-3 text-sm">
             <Stat label="Drafts waiting" value={n("drafts_waiting")} />
-            <Stat label="Sent this week" value={n("sent_this_week") ?? n("sent_week")} />
-            <Stat label="Replies this week" value={n("replies_this_week") ?? n("replies_week")} />
+            <Stat label={since.sent} value={n("sent_this_week") ?? n("sent_week")} />
+            <Stat label={since.replies} value={n("replies_this_week") ?? n("replies_week")} />
           </dl>
         ) : (
           <p className="mt-1 text-sm text-muted">The Validator has not written team-numbers.json yet.</p>
         )}
-        {typeof t.note === "string" ? <p className="mt-1 text-xs text-muted">{t.note}</p> : null}
+        {typeof t.note === "string" && fresh && since.keepNote ? <p className="mt-1 text-xs text-muted">{t.note}</p> : null}
         {kr ? <KeyResults okr={kr} /> : null}
-        <Providers list={providerStrip(calls)} />
+        <Providers list={providers} />
       </section>
       <section id="models" className="scroll-mt-24 rounded-xl bg-panel px-4 py-3" aria-labelledby="models-title">
-        <h2 id="models-title" className="text-lg font-semibold text-ink">
-          Models: which one does our work best
-        </h2>
+        <SectionHead id="models-title" title="Models: which one does our work best" at={quality?.at} />
         <p className="mt-1 text-sm text-muted">
           The quality lane (writing, judging, the CEO&apos;s decisions) goes to the best-ranked free model with allowance left; bulk work to the
-          one with the most left. Per model over {quality?.days ?? 7} days{quality?.at ? `, as of ${quality.at.replace("T", " ").slice(0, 16)}` : ""}: a dash means its
-          source does not log the model yet.
+          one with the most left. Per model over {quality?.days ?? 7} days.{anyLogged ? " A dash means its source does not log the model yet." : ""}
         </p>
-        {lanes.length ? (
-          <p className="mt-2 text-sm text-ink">
-            <span className="text-muted">Today: </span>
-            {lanes.map((l, i) => (
-              <span key={`${l.lane}-${l.model}`}>
-                {i ? " · " : ""}
-                {l.lane} {l.model} <span className="tabular-nums">{l.calls.toLocaleString()}</span>
-              </span>
-            ))}
-          </p>
-        ) : null}
+        {lanes.length ? <LanesToday lists={laneLists(lanes)} /> : null}
         {quality?.models.length ? (
-          <div className="-mx-4 mt-2 overflow-x-auto px-4">
-            <SortableTable className="w-full min-w-[52rem] text-sm tabular-nums">
+          <>
+          <ul className="mt-3 divide-y divide-line sm:hidden" aria-label="Models">
+            {quality.models.map((m) => (
+              <li key={`${m.lane}-${m.model}`} title={m.model} className="py-2 text-sm">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 break-words text-ink">{modelParts(m.model).short}</span>
+                  <span className="shrink-0 text-xs text-muted">{m.lane}</span>
+                </span>
+                <span className="block text-xs text-muted tabular-nums">
+                  {m.written.toLocaleString("en-US")} written · {pct(m.refusedShare)} refused
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="-mx-4 mt-2 hidden overflow-x-auto px-4 sm:block">
+            <SortableTable className={`w-full ${anyLogged ? "min-w-[52rem]" : "min-w-[36rem]"} text-sm tabular-nums`}>
               <thead>
                 <tr className="text-left text-xs text-muted">
                   <th className="py-1.5 pr-3 font-medium">Model</th>
                   <th className="py-1.5 pr-3 font-medium">Lane</th>
                   <th className="py-1.5 pr-3 text-right font-medium">Written</th>
                   <th className="py-1.5 pr-3 text-right font-medium">Refused</th>
-                  <th className="py-1.5 pr-3 text-right font-medium">Judge yes / no</th>
-                  <th className="py-1.5 pr-3 text-right font-medium">Second opinion disagreed</th>
-                  <th className="py-1.5 pr-3 text-right font-medium">Redo rate</th>
+                  {cols.judge ? <th className="py-1.5 pr-3 text-right font-medium">Judge yes / no</th> : null}
+                  {cols.disagree ? <th className="py-1.5 pr-3 text-right font-medium">Second opinion disagreed</th> : null}
+                  {cols.redo ? <th className="py-1.5 pr-3 text-right font-medium">Redo rate</th> : null}
                   <th className="py-1.5 font-medium">Members</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {quality.models.map((m) => (
                   <tr key={`${m.lane}-${m.model}`}>
-                    <td className="py-1.5 pr-3 text-ink">
-                      {m.model}
-                      {m.provider ? <span className="block text-xs text-muted">{m.provider}</span> : null}
+                    <td className="py-1.5 pr-3 text-ink" title={m.model} data-sort={modelParts(m.model).short}>
+                      {modelParts(m.model).short}
+                      {m.provider || modelParts(m.model).provider ? <span className="block text-xs text-muted">{m.provider || modelParts(m.model).provider}</span> : null}
                     </td>
                     <td className="py-1.5 pr-3">{m.lane}</td>
                     <td className="py-1.5 pr-3 text-right">{m.written.toLocaleString()}</td>
-                    <td className="py-1.5 pr-3 text-right" data-sort={m.refusedShare ?? ""}>
+                    <td className="py-1.5 pr-3 text-right whitespace-nowrap" data-sort={m.refusedShare ?? ""}>
                       {pct(m.refusedShare)}
                       {m.refused ? <span className="text-xs text-muted"> ({m.refused})</span> : null}
                     </td>
-                    <td className="py-1.5 pr-3 text-right" data-sort={m.judgeYes !== null && (m.judgeYes + (m.judgeNo ?? 0)) ? m.judgeYes / (m.judgeYes + (m.judgeNo ?? 0)) : ""}>
-                      {judgeText(m)}
-                    </td>
-                    <td className="py-1.5 pr-3 text-right">{m.disagree ?? "–"}</td>
-                    <td className="py-1.5 pr-3 text-right" data-sort={m.redoRate ?? ""}>{pct(m.redoRate)}</td>
+                    {cols.judge ? (
+                      <td className="py-1.5 pr-3 text-right" data-sort={m.judgeYes !== null && (m.judgeYes + (m.judgeNo ?? 0)) ? m.judgeYes / (m.judgeYes + (m.judgeNo ?? 0)) : ""}>
+                        {judgeText(m)}
+                      </td>
+                    ) : null}
+                    {cols.disagree ? <td className="py-1.5 pr-3 text-right">{m.disagree ?? "–"}</td> : null}
+                    {cols.redo ? <td className="py-1.5 pr-3 text-right" data-sort={m.redoRate ?? ""}>{pct(m.redoRate)}</td> : null}
                     <td className="py-1.5 text-xs text-muted">
                       {Object.entries(m.members)
                         .sort((a, b) => b[1] - a[1])
@@ -131,31 +147,125 @@ export default async function ReportsPage() {
               </tbody>
             </SortableTable>
           </div>
+          {cols.hiddenLine ? <p className="mt-2 text-xs text-muted">{cols.hiddenLine}</p> : null}
+          </>
         ) : (
           <p className="mt-2 text-sm text-muted">No model numbers yet: the Validator writes models-quality.json once a day.</p>
         )}
       </section>
       <section className="rounded-xl bg-panel px-4 py-3" aria-labelledby="refusals">
-        <h2 id="refusals" className="text-lg font-semibold text-ink">
-          Refusal report
-        </h2>
-        {report.trim() ? <Report blocks={parseReport(report)} /> : <p className="mt-1 text-sm text-muted">No refusal report yet.</p>}
+        <SectionHead id="refusals" title="Refusal report" at={reportTime(report)} />
+        {report.trim() ? <Report blocks={reportBlocks} /> : <p className="mt-1 text-sm text-muted">No refusal report yet.</p>}
       </section>
       <section className="rounded-xl bg-panel px-4 py-3" aria-labelledby="near-duplicates">
-        <h2 id="near-duplicates" className="text-lg font-semibold text-ink">
-          Near-duplicate packages
-        </h2>
-        {dupes.trim() ? <Report blocks={parseReport(dupes)} /> : <p className="mt-1 text-sm text-muted">No near-duplicate report yet.</p>}
+        {isEmptyReport(dupeBlocks) ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            {/* an old report cannot speak for today */}
+            <h2 id="near-duplicates" className="text-sm text-muted">
+              {dupeAge?.old ? "No near-duplicate packages in the last report" : "No near-duplicate packages today"}
+            </h2>
+            <Age age={dupeAge} />
+          </div>
+        ) : (
+          <>
+            <SectionHead id="near-duplicates" title="Near-duplicate packages" at={reportTime(dupes)} />
+            {dupes.trim() ? <Report blocks={dupeBlocks} /> : <p className="mt-1 text-sm text-muted">No near-duplicate report yet.</p>}
+          </>
+        )}
       </section>
       {cleanup.trim() ? (
         <section id="cleanup" className="scroll-mt-24 rounded-xl bg-panel px-4 py-3" aria-labelledby="cleanup-title">
-          <h2 id="cleanup-title" className="text-lg font-semibold text-ink">
-            Clean-up inventory
-          </h2>
-          <Report blocks={parseReport(cleanup)} />
+          <details id="cleanup-details">
+            <summary className="cursor-pointer">
+              <h2 id="cleanup-title" className="inline text-lg font-semibold text-ink">
+                {cleanupSummary(cleanup, cleanupBlocks)}
+              </h2>
+              {cleanupAge?.old ? <span className="ml-2 text-xs text-muted">{cleanupAge.old}</span> : null}
+            </summary>
+            <Report blocks={cleanupBlocks} />
+          </details>
+          <OpenOnHash hash="cleanup" target="cleanup-details" />
         </section>
       ) : null}
     </SettingsPage>
+  );
+}
+
+function Attention({ items, quiet, old }: { items: AttentionItem[]; quiet: string; old: string }) {
+  if (!items.length) {
+    return (
+      <section aria-label="Needs attention" className="rounded-xl bg-panel px-4 py-2.5 text-sm text-muted">
+        {quiet}
+      </section>
+    );
+  }
+  return (
+    <section aria-labelledby="attention" className="rounded-xl border-l-4 border-[#ff6600] bg-panel px-4 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 id="attention" className="text-sm font-semibold text-ink">
+          Needs attention ({items.length})
+        </h2>
+        {old ? <span className="text-xs text-muted">from the report {old}</span> : null}
+      </div>
+      <ul className="mt-1 grid gap-x-6 gap-y-0.5 text-sm lg:grid-cols-2">
+        {items.map((i) => (
+          <li key={i.key} className="min-w-0">
+            <a href={i.href} className="block break-words text-ink underline decoration-line underline-offset-2 hover:decoration-[#ff6600]">
+              {i.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Today's calls per lane: model, calls, and a thin bar for its share of that lane. */
+function LanesToday({ lists }: { lists: LaneList[] }) {
+  return (
+    <div className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+      {lists.map((l) => (
+        <div key={l.lane} className="min-w-0">
+          <h3 className="text-xs font-semibold text-muted">
+            {l.label} today <span className="font-normal tabular-nums">{l.total.toLocaleString("en-US")} calls</span>
+          </h3>
+          <ul className="mt-1 space-y-1">
+            {l.rows.map((r) => (
+              <li key={r.model} title={r.model} className="text-xs">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate text-ink">{r.short}</span>
+                  <span className="shrink-0 text-muted tabular-nums">{r.calls.toLocaleString("en-US")}</span>
+                </span>
+                <span aria-hidden className="mt-0.5 block h-0.5 rounded-full bg-fill-3">
+                  <span className="block h-full rounded-full bg-[#ff6600]" style={{ width: `${Math.max(1, Math.round(r.share * 100))}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Age({ age }: { age: ReturnType<typeof ageOf> }) {
+  if (!age) return null;
+  return (
+    <span className="text-xs text-muted">
+      {age.asOf}
+      {age.old ? ` · ${age.old}` : ""}
+    </span>
+  );
+}
+
+function SectionHead({ id, title, at }: { id: string; title: string; at: unknown }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <h2 id={id} className="text-lg font-semibold text-ink">
+        {title}
+      </h2>
+      <Age age={ageOf(at)} />
+    </div>
   );
 }
 
@@ -173,13 +283,14 @@ function Stat({ label, value }: { label: string; value: number | null }) {
 function Providers({ list }: { list: Provider[] }) {
   if (!list.length) return null;
   return (
-    <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-muted">
-      <span className="text-ink">Model providers today:</span>
+    <p className="relative mt-3 flex gap-x-4 gap-y-1 overflow-x-auto border-t border-line pt-3 text-xs text-muted sm:flex-wrap sm:overflow-visible" data-provider-strip>
+      <span className="shrink-0 text-ink">Model providers today:</span>
       {list.map((p) => (
-        <span key={p.host} className="whitespace-nowrap tabular-nums" title={!p.dot ? "not in the chain: no health kept" : p.ok === null ? "no health logged yet" : p.ok ? "answering" : "failing"}>
+        <span key={p.host} className="shrink-0 whitespace-nowrap tabular-nums" title={!p.dot ? "not in the chain: no health kept" : p.ok === null ? "no health logged yet" : p.ok ? "answering" : "failing"}>
           {p.dot ? <span aria-hidden className={`mr-1 inline-block h-2 w-2 rounded-full ${p.ok === null ? "bg-fill-3" : p.ok ? "bg-good" : "bg-bad"}`} /> : null}
           {p.label}: {p.calls}
-          {p.dot ? <span className="sr-only">{p.ok === null ? " (no health yet)" : p.ok ? " (answering)" : " (failing)"}</span> : null}
+          {p.dot && p.ok === false ? <span className="ml-1 font-semibold text-bad">failing</span> : null}
+          {p.dot && p.ok !== false ? <span className="sr-only">{p.ok === null ? " (no health yet)" : " (answering)"}</span> : null}
         </span>
       ))}
     </p>

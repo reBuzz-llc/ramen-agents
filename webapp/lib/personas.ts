@@ -1,17 +1,7 @@
-// Settings -> Personas: a member's persona.md by section,
-// each heading marked as the owner's or as one the CEO may edit (common-data/persona-sections.toml, an allow list; the
-// CEO's own persona and the Validator's are all the owner's). The owner edits an owner section here: the section is
-// written under persona.md.lock (tmp + rename, lib/ceo-changes.ts writeSection) and the Validator's record of the
-// owner's sections (shared-state/persona-owner-sections.json, {slug: {heading: {sha1, text}}}, sha1 of the trimmed body,
-// 16 hex) is updated under its mkdir lock, so validator/persona_owner.py does not report the owner's own edit as
-// "changed outside a CEO change". A character section is the CEO's and is refused here. The engine reloads a persona on
-// its mtime: no restart.
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-/** (heading, body start, body end) per "## " section, up to the next "## " or "# " line (### stays inside): the engine's
- *  roster.sections and lib/ceo-changes.ts personaSections, repeated here so this file stays self-contained for its test. */
 export function personaSections(text: string): [string, number, number][] {
   const heads: [string, string, number, number][] = [];
   let pos = 0;

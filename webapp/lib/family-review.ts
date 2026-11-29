@@ -1,6 +1,3 @@
-// The family review: per running bot, its actions,
-// refusals, accepted outputs, last action, plan in hand and crashes, for the last 7 days and 24 hours; then the
-// Validator's refusal report and the team's sending. Read-only; one read per bot, side by side, cached a minute.
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { BotProfile } from "./bot";

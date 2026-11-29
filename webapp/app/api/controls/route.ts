@@ -5,11 +5,8 @@ import { currentIdentity } from "@/lib/identity";
 import { control, type Action, type PauseFor } from "@/lib/owner-controls";
 import { sameOrigin } from "@/lib/same-origin";
 
-// The owner's Pause / Resume / Stop / Start from the world's text box: POST {bot, action, for?,
-// reason?}. Same-origin only; runs the fleet scripts as the dashboard's user and answers with what they printed.
-// Engine restarts for updates stay with the maintainers; this is the owner's hand on one bot.
-export const maxDuration = 200;
-const ACTIONS: Action[] = ["pause", "resume", "stop", "start", "bringback"];
+export const maxDuration = 260; // a wake restarts the bot (lift-rest.sh -> restart-bot.sh waits up to 200 s)
+const ACTIONS: Action[] = ["pause", "resume", "stop", "start", "bringback", "wake"];
 const PAUSES: PauseFor[] = ["30m", "2h", "tomorrow"];
 
 export async function POST(req: Request) {
@@ -22,7 +19,7 @@ export async function POST(req: Request) {
   }
   const action = ACTIONS.find((a) => a === body.action);
   const bot = typeof body.bot === "string" ? await findBot(body.bot) : null;
-  if (!bot || !action) return Response.json({ error: "expected {bot, action: pause | resume | stop | start}" }, { status: 400 });
+  if (!bot || !action) return Response.json({ error: "expected {bot, action: pause | resume | stop | start | wake}" }, { status: 400 });
   const choice = PAUSES.find((p) => p === body.for);
   try {
     const res = await control(

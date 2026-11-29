@@ -4,16 +4,12 @@ import { quietDuringTrial } from "@/lib/trial";
 import { readTrial } from "@/lib/trial-read";
 import SeenButton from "./seen-button";
 
-/** A red box when something needs a human; nothing when all is well. One line per issue, each with
- *  a Seen button that hides it until its fact changes. Streamed in a Suspense boundary by its pages, so the
- *  reads never hold the page up. */
 export default async function HealthBanner({
   className = "",
 }: {
   className?: string;
 }) {
   const [all, seen, trial] = await Promise.all([health().catch(() => []), readSeen().catch(() => ({})), readTrial().catch(() => null)]);
-  // a planned pause: the Validator not running and the bots idle are on purpose, not for a human
   const issues = unseen(quietDuringTrial(all, trial), seen);
   if (!issues.length) return null;
   return (

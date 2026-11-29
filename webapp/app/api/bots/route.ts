@@ -1,7 +1,8 @@
+import { jsonResponse } from "@/lib/json-response";
 import { listBots, summarize } from "@/lib/bots";
 
 // Every bot on this Mac with a live status line, for the profile switcher.
-export async function GET() {
+export async function GET(req: Request) {
   const bots = await listBots();
-  return Response.json(await Promise.all(bots.map(summarize)), { headers: { "cache-control": "no-store" } });
+  return jsonResponse(req, await Promise.all(bots.map(summarize)));
 }

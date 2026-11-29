@@ -21,7 +21,9 @@ export default function CeoProposalActions({ id, canApprove }: { id: string; can
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) setError(data.error ?? `could not save (${res.status})`);
-      else router.refresh();
+      else {
+        router.refresh();
+      }
     } catch {
       setError("could not reach the dashboard");
     } finally {

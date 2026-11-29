@@ -1,4 +1,3 @@
-// Run: npm test. The Allowance list: the chain's use against each free tier, and the keys out of it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore TS5097
@@ -38,7 +37,7 @@ const CALLS = {
 };
 const HISTORY = { since: "2026-11-05", days: { "2026-11-05": { hosts: { "proxy.gonkabroker.com": { calls: 10, tokens: 100_000 }, "inference.dahl.global": { calls: 3, tokens: 900 } } } } };
 const run = (over: Partial<Parameters<typeof allowanceOf>[0]> = {}) =>
-  allowanceOf({ config: CONFIG, calls: CALLS, history: HISTORY, keys: ["zai", "groq", "speka", "gonka-broker", "tavily", "quickemailverification", "dahl-inference", "openai", "peek-owner"], search: { tavily: { "2026-10-09": 1 } }, verify: { a: { at: "2026-11-06T12:50:00" }, b: { at: "2026-11-05T10:00:00", by: "sniffmail" } }, ...over }, new Date("2026-11-06T13:00:00"));
+  allowanceOf({ config: CONFIG, calls: CALLS, history: HISTORY, keys: ["zai", "groq", "speka", "gonka-broker", "tavily", "quickemailverification", "dahl-inference", "openai", "peek-example", "notion"], search: { tavily: { "2026-10-09": 1 } }, verify: { a: { at: "2026-11-06T12:50:00" }, b: { at: "2026-11-05T10:00:00", by: "sniffmail" } }, ...over }, new Date("2026-11-06T13:00:00"));
 
 test("the config: the chain, the providers' caps, top-level numbers", () => {
   const c = parseConfig(CONFIG);
@@ -64,7 +63,7 @@ test("a row per chain provider: calls against the cap, Groq's daily tokens, the 
   assert.deepEqual(a.alerts, ["groq at 90%", "speka not answering", "ollama-cloud at 93%"]);
 });
 
-test("keys out of the chain: searches and verifiers with their counts, models with their last day; no portal key", () => {
+test("keys out of the chain: searches and verifiers with their counts, models with their last day; no peek or notion", () => {
   const idle = run().idle;
   assert.deepEqual(idle.map((r) => r.name), ["dahl-inference", "openai", "quickemailverification", "tavily"]);
   const by = (n: string) => idle.find((r) => r.name === n)!;
@@ -100,36 +99,36 @@ test("allowance: the other free tiers pass through, and those at 80% or more war
   // @ts-ignore TS5097
   const { otherAlerts } = await import("../lib/allowance.ts");
   const rows = [
-    { name: "Supabase", what: "database size (the portal's primary)", used: 420, limit: 500, unit: "MB", resets: "", status: "near", how: "" },
-    { name: "Vercel Hobby", what: "fast data transfer", used: null, limit: 100, unit: "GB/month", resets: "", status: "unknown", how: "not measurable" },
-    { name: "Kaggle", what: "GPU hours", used: 6, limit: 30, unit: "hours/week", resets: "", status: "ok", how: "" },
+    { name: "Example DB", what: "database size (the main copy)", used: 420, limit: 500, unit: "MB", resets: "", status: "near", how: "" },
+    { name: "Example Host", what: "fast data transfer", used: null, limit: 100, unit: "GB/month", resets: "", status: "unknown", how: "not measurable" },
+    { name: "Neon", what: "compute hours", used: 6, limit: 30, unit: "hours/month", resets: "", status: "ok", how: "" },
   ] as const;
-  assert.deepEqual(otherAlerts([...rows]), ["Supabase database size (the portal's primary) at 84%"]);
+  assert.deepEqual(otherAlerts([...rows]), ["Example DB database size (the main copy) at 84%"]);
   const a = run({ other: { at: "2026-11-06T20:00:00", rows: [...rows] } });
   assert.equal(a.other.length, 3);
   assert.equal(a.otherAt, "2026-11-06T20:00:00");
-  assert.ok(a.alerts.includes("Supabase database size (the portal's primary) at 84%"));
+  assert.ok(a.alerts.includes("Example DB database size (the main copy) at 84%"));
   assert.deepEqual(run().other, []); // no file yet: nothing, and no alert
 });
 
-test("allowance: Tavily counts The CEO's and the Analyst's files together; LangSearch and Parallel share Lead Gen's searches; ezverify 200 a month", async () => {
+test("allowance: Tavily counts The CEO's and the Analyst's files together; LangSearch takes a share of Lead Gen's searches; ezverify 200 calls a month; Parallel is gone", async () => {
   // @ts-ignore TS5097
   const { mergeDays } = await import("../lib/allowance.ts");
   assert.deepEqual(mergeDays([{ "2026-11-08": 2, "2026-11-07": 1 }, { "2026-11-08": 5 }, {}]), { "2026-11-08": 7, "2026-11-07": 1 });
   const a = run({
-    keys: ["tavily", "langsearch", "parallel", "ezverify"],
-    search: { tavily: mergeDays([{ "2026-11-06": 1 }, { "2026-11-06": 4 }]), langsearch: { "2026-11-06": 3 }, parallel: {} },
+    keys: ["tavily", "langsearch", "parallel", "ezverify"], // a parallel key left on file is a plain key row, not a search one
+    search: { tavily: mergeDays([{ "2026-11-06": 1 }, { "2026-11-06": 4 }]), langsearch: { "2026-11-06": 3 } },
     verify: { a: { at: "2026-11-06T09:00:00", by: "ezverify" }, b: { at: "2026-11-06T10:00:00", by: "ezverify" }, c: { at: "2026-11-06T11:00:00" } },
   });
   const by = (n: string) => a.idle.find((r: { name: string }) => r.name === n)!;
   assert.deepEqual([by("tavily").today, by("tavily").cap], [5, "25 a day (the Analyst) + The CEO's by hand"]);
   assert.match(by("tavily").note, /Research Analyst.*25 a day.*The CEO/);
   assert.deepEqual([by("langsearch").today, by("langsearch").cap, by("langsearch").note], [3, "100 a day", "a share of Lead Gen's searches by allowance left"]);
-  assert.deepEqual([by("parallel").cap, by("parallel").note], ["30 a day", "a share of Lead Gen's searches by allowance left"]);
+  assert.notEqual(by("parallel").kind, "search");
   assert.deepEqual([by("ezverify").today, by("ezverify").cap], [2, "200 a month"]);
 });
 
-test("a spent allowance (engine 2cbe08a): 'spent today' or 'spent this month' with the renew time; an old mark is ignored", () => {
+test("a spent allowance: 'spent today' or 'spent this month' with the renew time; an old mark is ignored", () => {
   const withSpent = (zai: string, speka: string) =>
     run({ calls: { ...CALLS, health: { ...CALLS.health, "api.z.ai": { ...CALLS.health["api.z.ai"], spent: zai }, "speka.me": { ...CALLS.health["speka.me"], spent: speka } } } });
   const a = withSpent("2026-11-06", "2026-11");

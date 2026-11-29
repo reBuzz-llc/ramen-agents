@@ -28,7 +28,7 @@ def key_state(path: str) -> dict:
 def known_catalog() -> list[dict]:
     return [
         {"name": name, "note": info.get("free", ""), "baseUrl": info.get("base_url", ""), "kind": info.get("kind", "openai"),
-         "model": info.get("model", ""), "auto": info.get("auto", True) is not False, "needsBilling": info.get("auto", True) is False, **key_state(key_file(name))}
+         "model": info.get("model", ""), "auto": info.get("auto", True) is not False, **key_state(key_file(name))}
         for name, info in KNOWN_PROVIDERS.items() if name != "gemini"
     ]
 
@@ -69,12 +69,12 @@ def main() -> int:
     guarded = not_a_run_agent(sys.argv[1])
     if guarded:
         chain = judge_chain(sys.argv[1])
-        print(json.dumps({"bot": guarded, "provider": "judge" if chain else "none", "fallback": "none (never the local model)",
+        print(json.dumps({"bot": guarded, "provider": "judge" if chain else "none",
                           "chain": chain, "known": known_catalog(),
                           "note": "The Validator's exact checks use no model; this chain answers its plain-English judgment questions, strongest first."}))
         return 0
     cfg = load_config(sys.argv[1])
-    out: dict = {"bot": cfg.agent.name, "provider": cfg.model.provider, "fallback": cfg.model.fallback_provider, "chain": [], "known": []}
+    out: dict = {"bot": cfg.agent.name, "provider": cfg.model.provider, "chain": [], "known": []}
     remote = cfg.model.provider in ("remote", "gemini") or bool(cfg.model.provider_chain)
     chain = effective_chain(cfg.model) if remote else []
     discovered = set(discovered_providers(cfg.model)) if remote else set()
@@ -93,14 +93,13 @@ def main() -> int:
             name=name,
             auto=name in discovered,
             note=KNOWN_PROVIDERS.get(name, {}).get("free", ""),
-            closedToLeadData=name in (cfg.model.personal_closed or []),
             usage={k: {"calls": v[0], "tokens": v[1] + v[2]} for k, v in sorted(used.items())},
         )
         out["chain"].append(entry)
     for name, info in KNOWN_PROVIDERS.items():
         if name in chain or name == "gemini":
             continue
-        out["known"].append({"name": name, "note": info.get("free", ""), "baseUrl": info.get("base_url", ""), "kind": info.get("kind", "openai"), "model": info.get("model", ""), "auto": info.get("auto", True) is not False, "needsBilling": info.get("auto", True) is False, **key_state(key_file(name))})
+        out["known"].append({"name": name, "note": info.get("free", ""), "baseUrl": info.get("base_url", ""), "kind": info.get("kind", "openai"), "model": info.get("model", ""), "auto": info.get("auto", True) is not False, **key_state(key_file(name))})
     print(json.dumps(out))
     return 0
 

@@ -83,28 +83,24 @@ export async function readConfig(configPath: string, seen: string[] = []): Promi
   return merged;
 }
 
-/** slug -> handle and earlier names from the family's one roster (common-data/family-roster.toml,
- *  2026-10-10), so the dashboard shows the handle the bots themselves are told. A member not on it falls back to
- *  handleFor(name). `aliases`: the names a rename left behind (roster_apply.py keeps them), so a member
- *  still running under its old name until its restart, and its ledgers keyed by that name, stay its own. */
-async function rosterHandles(): Promise<Map<string, { handle?: string; aliases: string[] }>> {
-  const out = new Map<string, { handle?: string; aliases: string[] }>();
+async function rosterHandles(): Promise<Map<string, { handle?: string; short?: string; publicRole?: string; aliases: string[] }>> {
+  const out = new Map<string, { handle?: string; short?: string; publicRole?: string; aliases: string[] }>();
   let text = "";
   try {
     text = await readFile(/*turbopackIgnore: true*/ path.join(BOTS_DIR, "common-data", "family-roster.toml"), "utf8");
   } catch {
     return out;
   }
-  let cur: { slug?: string; handle?: string; aliases?: string[] } = {};
-  const flush = () => cur.slug && out.set(cur.slug, { handle: cur.handle, aliases: cur.aliases ?? [] });
+  let cur: { slug?: string; handle?: string; short?: string; public_role?: string; aliases?: string[] } = {};
+  const flush = () => cur.slug && out.set(cur.slug, { handle: cur.handle, ...(cur.short ? { short: cur.short } : {}), ...(cur.public_role ? { publicRole: cur.public_role } : {}), aliases: cur.aliases ?? [] });
   for (const line of text.split("\n")) {
     if (line.trim() === "[[member]]") {
       flush();
       cur = {};
       continue;
     }
-    const m = line.match(/^\s*(slug|handle)\s*=\s*"([^"]*)"/);
-    if (m) cur[m[1] as "slug" | "handle"] = m[2];
+    const m = line.match(/^\s*(slug|handle|short|public_role)\s*=\s*"([^"]*)"/);
+    if (m) cur[m[1] as "slug" | "handle" | "short" | "public_role"] = m[2];
     const a = line.match(/^\s*aliases\s*=\s*\[(.*)\]\s*(?:#.*)?$/);
     if (a) cur.aliases = [...a[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1].replace(/\\(["\\])/g, "$1"));
   }
@@ -121,14 +117,14 @@ export async function listBots(): Promise<BotProfile[]> {
   }
   const handles = await rosterHandles();
   const bots = await Promise.all(
-    // only the family's members (the roster): a folder
+    // only the family's members: a folder
     // whose member left the roster is not listed; with no roster to read, every bot folder is
     entries.filter((e) => SLUG.test(e) && (!handles.size || handles.has(e))).map(async (slug): Promise<(BotProfile & { portSet: boolean }) | null> => {
       const configPath = path.join(BOTS_DIR, slug, "config.toml");
       try {
         const toml = await readConfig(configPath);
         const port = toml.get("dashboard.port");
-        // A timer job (the Validator, valB) is not shown here at all (owner, 2026-09-25): it has no loop to run or
+        // A timer job (the Validator) is not shown here at all: it has no loop to run or
         // watch, only a report. Its config marks it with [agent] not_a_bot_run_agent = true.
         if (toml.get("agent.not_a_bot_run_agent") === true) return null;
         return {
@@ -140,6 +136,8 @@ export async function listBots(): Promise<BotProfile[]> {
           configPath,
           handle: handles.get(slug)?.handle ?? handleFor(String(toml.get("agent.name") ?? slug)),
           ...(handles.get(slug)?.aliases.length ? { aliases: handles.get(slug)!.aliases } : {}),
+          ...(handles.get(slug)?.short ? { short: handles.get(slug)!.short } : {}),
+          ...(handles.get(slug)?.publicRole ? { publicRole: handles.get(slug)!.publicRole } : {}),
           ...(typeof toml.get("agent.cycle_delay_seconds") === "number" ? { cycleSec: Number(toml.get("agent.cycle_delay_seconds")) } : {}),
         };
       } catch {

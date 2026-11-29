@@ -1,13 +1,12 @@
-// The free allowance, provider by provider (the owner's standing goal "drain every free token"):
-// how much of each free tier the family has used today and how much is left, so nothing free goes unspent and nothing
-// dead stays unnoticed. Read-only, from files on this Mac; no key is ever read, only the key files' names.
-//
-//   chain:  common-data/configs/web-bots.toml (provider_chain, each provider's calls_per_day and, when set, tokens_per_day or
-//           tokens_per_month), common-data/shared-state/model_calls.json (today's calls, tokens and each host's last
-//           ok/fail), usage-history.json (this month's earlier days, for the monthly tiers' paced budget).
-//   keyed, not in the chain: the key files' names, the search engines' *-usage.json, email-verify.json, usage-history.
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localDay } from "./local-time.ts";
+// @ts-expect-error TS5097 -- the same
+import { markOf, overlaid, readTables } from "./provider-tables.ts";
+import type { LimitSource } from "./provider-tables";
+// @ts-expect-error TS5097 -- the same
+import { IDLE_NOTES, NOT_PROVIDER_KEYS } from "./ext-keys.ts";
 
 export type Health = { lastOk: string | null; lastFail: string | null; firstFail: string | null; reason: string; spent?: "day" | "month" | "" };
 export type ChainRow = {
@@ -25,16 +24,10 @@ export type ChainRow = {
   health: Health;
   status: "ok" | "near" | "dead" | "spent" | "idle";
   note: string;
-  /** Who made today's calls: the bots, and the Validator's own jobs (polish, second opinion,
-   *  pain refresh), from the ledger's by_caller; null until the ledger carries a split for this host (the bots write
-   *  it after their restart on engine d9575ff; a host with only the Validator's entries while its count is larger is
-   *  not split yet either). */
   split: { bots: number; validator: number } | null;
+  marks: { calls: LimitSource | null; tokens: LimitSource | null };
 };
 export type IdleRow = { name: string; kind: "search" | "verifier" | "model" | "other"; lastUse: string | null; today: number | null; cap: string; note: string };
-/** A free limit beyond the models: hosting, the databases, file storage, training. Written hourly
- *  by scripts/free-tiers.py (which alone calls the providers); "unknown" with the reason when the free plan gives no
- *  number. */
 export type OtherTier = { name: string; what: string; used: number | null; limit: number | null; unit: string; resets: string; status: "ok" | "near" | "over" | "unknown"; how: string };
 export type Allowance = { at: string; day: string; chain: ChainRow[]; idle: IdleRow[]; since: string | null; alerts: string[]; other: OtherTier[]; otherAt: string | null; tickAt?: string | null; paused?: string | null };
 
@@ -42,9 +35,6 @@ export type Allowance = { at: string; day: string; chain: ChainRow[]; idle: Idle
 export const otherAlerts = (rows: OtherTier[]) =>
   rows.filter((r) => (r.status === "near" || r.status === "over") && r.used !== null && r.limit).map((r) => `${r.name} ${r.what} at ${Math.round(((r.used ?? 0) / (r.limit ?? 1)) * 100)}%`);
 
-// Token-bound tiers the config does not state yet (a later change adds tokens_per_day / tokens_per_month to the
-// provider tables; a value there wins). Groq: gpt-oss-120b's 200k tokens a day (its rate-limit headers). Gonka Broker:
-// about 1M tokens a month (freellm.net, the owner's key note). Ollama Cloud: a monthly cap whose size is not published.
 const TOKEN_TIERS: Record<string, { per: "day" | "month"; limit: number | null; note?: string }> = {
   groq: { per: "day", limit: 200_000 },
   "gonka-broker": { per: "month", limit: 1_000_000 },
@@ -58,10 +48,7 @@ const KNOWN_HOSTS: Record<string, string> = {
   freetheai: "freetheai",
   replicate: "api.replicate.com",
 };
-// Key files that are not providers of free work, or not this page's business.
-const NOT_PROVIDERS = /^(portal-|peek-|cloudflare-r2$)/;
-// The keyed search engines. Each engine's day
-// counts are the sum of its usage files: Tavily's are The CEO's by hand and the Research Analyst's own daily share.
+const NOT_PROVIDERS = NOT_PROVIDER_KEYS;
 const SEARCH: Record<string, { files: string[]; capKey: string; cap: number; capText?: string; note: string }> = {
   tavily: {
     files: ["tavily-usage.json", "tavily-usage-analyst.json"],
@@ -71,7 +58,6 @@ const SEARCH: Record<string, { files: string[]; capKey: string; cap: number; cap
     note: "the Research Analyst's searches, up to 25 a day, and The CEO's special searches by hand",
   },
   langsearch: { files: ["langsearch-usage.json"], capKey: "langsearch_per_day", cap: 100, note: "a share of Lead Gen's searches by allowance left" },
-  parallel: { files: ["parallel-usage.json"], capKey: "parallel_per_day", cap: 30, note: "a share of Lead Gen's searches by allowance left" },
 };
 
 /** Day counts from several usage files, summed per day. */
@@ -134,9 +120,6 @@ type Calls = {
   by_caller?: Record<string, Record<string, number>>;
 };
 
-/** A host's calls by caller: Validator = the "validator:*" entries, bots = the rest ("unnamed" included); null when the
- *  ledger has no split for it yet, or only the Validator's entries while the day's count is larger (the bots not yet
- *  writing theirs). */
 export function splitOf(byCaller: Record<string, number> | undefined, calls: number): ChainRow["split"] {
   if (!byCaller || !Object.keys(byCaller).length) return null;
   let validator = 0;
@@ -151,7 +134,6 @@ export function splitOf(byCaller: Record<string, number> | undefined, calls: num
 type History = { since?: string; days?: Record<string, { hosts?: Record<string, { calls: number; tokens: number }> }> };
 
 /** Days left in the month, today included (local date "YYYY-MM-DD"). */
-/** "2026-11" -> "2026-12-01", "2026-12" -> "2027-01-01": the day a monthly allowance renews. */
 export function nextMonthFirst(month: string): string {
   const [y, m] = month.split("-").map(Number);
   return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
@@ -164,21 +146,26 @@ export function daysLeft(day: string): number {
 
 /** The allowance from the files' contents (pure, for tests). */
 export function allowanceOf(
-  input: { config: string; calls: Calls; history: History; keys: string[]; search: Record<string, Record<string, number>>; verify: Record<string, { at?: string; by?: string }>; other?: { at?: string; rows?: OtherTier[] } },
+  input: { config: string; /** common-data/providers.toml's text; "" or absent: web-bots.toml's tables alone */ providers?: string; calls: Calls; history: History; keys: string[]; search: Record<string, Record<string, number>>; verify: Record<string, { at?: string; by?: string }>; other?: { at?: string; rows?: OtherTier[] } },
   now: Date,
 ): Allowance {
   const cfg = parseConfig(input.config);
+  const { tables, facts } = overlaid(readTables(input.providers ?? "", "providers"), cfg.providers);
   const day = input.calls.day ?? localDay(now);
   const month = day.slice(0, 7);
   const histDays = Object.entries(input.history.days ?? {});
   const chain: ChainRow[] = cfg.chain.map((name) => {
-    const p = cfg.providers[name] ?? {};
+    const p = tables[name] ?? {};
     const host = hostOf(name, p.base_url);
     const kinds = Object.values(input.calls.usage?.[host] ?? {});
     const calls = Math.max(input.calls.counts?.[host] ?? 0, kinds.reduce((n, k) => n + (k[0] ?? 0), 0));
     const tokens = kinds.reduce((n, k) => n + (k[1] ?? 0) + (k[2] ?? 0), 0);
     const callsCap = num(p.calls_per_day);
     const tier = num(p.tokens_per_day) ? { per: "day" as const, limit: num(p.tokens_per_day) } : num(p.tokens_per_month) ? { per: "month" as const, limit: num(p.tokens_per_month) } : (TOKEN_TIERS[name] ?? null);
+    const marks = {
+      calls: markOf(facts[name], "calls_per_day", callsCap),
+      tokens: num(p.tokens_per_day) ? markOf(facts[name], "tokens_per_day", num(p.tokens_per_day)) : num(p.tokens_per_month) ? markOf(facts[name], "tokens_per_month", num(p.tokens_per_month)) : null,
+    };
     let tokenLimit: ChainRow["tokenLimit"] = null;
     let tokensLeft: number | null = null;
     let tokenShare: number | null = null;
@@ -201,8 +188,6 @@ export function allowanceOf(
     }
     const callShare = callsCap ? calls / callsCap : null;
     const h = input.calls.health?.[host] ?? {};
-    // health[host].spent is the day ("2026-11-11") or the month ("2026-11") the allowance
-    // ran out; it holds only while that day or month lasts, and an answer clears it
     const spent = h.spent === day ? "day" : h.spent === month ? "month" : "";
     const health: Health = { lastOk: h.last_ok ?? null, lastFail: h.last_fail ?? null, firstFail: h.first_fail ?? null, reason: h.last_reason ?? "", spent };
     const dead = !!health.lastFail && (!health.lastOk || health.lastFail > health.lastOk);
@@ -217,9 +202,8 @@ export function allowanceOf(
         ? `not answering since ${(health.firstFail ?? health.lastFail ?? "").slice(5, 16).replace("T", " ")}${health.reason ? ` (${health.reason})` : ""}`
         : `has never answered${health.reason ? ` (${health.reason})` : ""}`
       : "";
-    // a provider table's own `note` comes first (Mistral "1 a day until activated")
     const note = [p.note ?? "", deadNote || (p.note ? "" : (TOKEN_TIERS[name]?.note ?? ""))].filter(Boolean).join(" · ");
-    return { name, host, calls, callsCap, tokens, tokenLimit, left: { calls: callsCap ? Math.max(0, callsCap - calls) : null, tokens: tokensLeft }, used, health, status, note, split: splitOf(input.calls.by_caller?.[host], calls) };
+    return { name, host, calls, callsCap, tokens, tokenLimit, left: { calls: callsCap ? Math.max(0, callsCap - calls) : null, tokens: tokensLeft }, used, health, status, note, split: splitOf(input.calls.by_caller?.[host], calls), marks };
   });
 
   const inChain = new Set(cfg.chain);
@@ -249,7 +233,7 @@ export function allowanceOf(
         const last = ats.at(-1);
         return { name, kind: "verifier", lastUse: last ? last.slice(0, 16).replace("T", " ") : null, today: ats.filter((x) => x.startsWith(day)).length, cap: v.cap, note: "checks a lead's email before it is recorded" };
       }
-      const p = cfg.providers[name];
+      const p = tables[name];
       const host = hostOf(name, p?.base_url);
       return {
         name,
@@ -257,7 +241,7 @@ export function allowanceOf(
         lastUse: lastInHistory(host),
         today: null,
         cap: p ? "paid key, in no chain" : "",
-        note: p ? "the owner pays for nothing: kept on file only" : name === "freeai" ? "left the chain 10-30: its allowance was used up" : name === "dahl-inference" ? "keyed, out of the chain: allowance exhausted" : "",
+        note: p ? IDLE_NOTES.paid : IDLE_NOTES.byName[name] ?? "",
       };
     });
 
@@ -266,17 +250,15 @@ export function allowanceOf(
   return { at: now.toISOString(), day, chain, idle, since: input.history.since ?? null, alerts: [...alerts, ...otherAlerts(other)], other, otherAt: input.other?.at ?? null };
 }
 
-function localDay(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 const readJson = async <T,>(file: string, fallback: T): Promise<T> => readFile(/*turbopackIgnore: true*/ file, "utf8").then((t) => JSON.parse(t) as T, () => fallback);
 
 /** The allowance now, from the files under `bots` (~/bots). */
 export async function readAllowance(bots: string, now = new Date()): Promise<Allowance> {
   const shared = path.join(bots, "common-data", "shared-state");
-  const [config, calls, history, keyFiles, verify, other, ...search] = await Promise.all([
+  const [config, providers, calls, history, keyFiles, verify, other, ...search] = await Promise.all([
     readFile(/*turbopackIgnore: true*/ path.join(bots, "common-data", "configs", "web-bots.toml"), "utf8").catch(() => ""),
+    readFile(/*turbopackIgnore: true*/ path.join(bots, "common-data", "providers.toml"), "utf8").catch(() => ""),
     readJson<Calls>(path.join(shared, "model_calls.json"), {}),
     readJson<History>(path.join(shared, "usage-history.json"), {}),
     readdir(/*turbopackIgnore: true*/ path.join(bots, "common-data", "keys")).catch(() => [] as string[]),
@@ -284,11 +266,8 @@ export async function readAllowance(bots: string, now = new Date()): Promise<All
     readJson<{ at?: string; rows?: OtherTier[] }>(path.join(shared, "free-tiers.json"), {}),
     ...Object.values(SEARCH).map((s) => Promise.all(s.files.map((file) => readJson<Record<string, number>>(path.join(shared, file), {}))).then(mergeDays)),
   ]);
-  // the Validator's last tick, for the stale line above the allowance
   const tickAt = await readJson<{ at?: unknown }>(path.join(shared, "tick-report.json"), {}).then((d) => (typeof d.at === "string" ? d.at : null));
-  // a planned pause: the old tick is expected, the line says why
-  // (loaded here, not at the top: the test runner loads this file without the server-side readers)
   const paused = (await import("./trial-read").then((m) => m.readTrial(bots)).catch(() => null))?.line ?? null;
   const keys = [...new Set(keyFiles.filter((f) => f.endsWith(".key")).map((f) => f.replace(/\.key$/, "")))];
-  return { ...allowanceOf({ config, calls, history, keys, search: Object.fromEntries(Object.keys(SEARCH).map((k, i) => [k, search[i] as Record<string, number>])), verify, other: other as { at?: string; rows?: OtherTier[] } }, now), tickAt, paused };
+  return { ...allowanceOf({ config, providers, calls, history, keys, search: Object.fromEntries(Object.keys(SEARCH).map((k, i) => [k, search[i] as Record<string, number>])), verify, other: other as { at?: string; rows?: OtherTier[] } }, now), tickAt, paused };
 }

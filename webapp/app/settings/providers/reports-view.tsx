@@ -12,7 +12,7 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: "quarter", label: "Quarter" },
   { key: "year", label: "Year" },
 ];
-const SEARCH_NAMES: Record<string, string> = { tavily: "Tavily", langsearch: "LangSearch", parallel: "Parallel" };
+const SEARCH_NAMES: Record<string, string> = { tavily: "Tavily", langsearch: "LangSearch" };
 const UNIT: Record<Period, string> = { month: "day", "3months": "week", quarter: "week", year: "month" };
 const big = (n: number) =>
   n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n.toLocaleString();
@@ -196,10 +196,18 @@ export default function ReportsView() {
 
           <Panel title="Searches and checks" hint="Keyed searches the bots made (FreeSerp is keyless and not counted), and email addresses checked with QuickEmailVerification.">
             <ul className="space-y-1 text-sm">
-              {["tavily", "langsearch", "parallel"].map((k) => (
+              {["tavily", "langsearch"].map((k) => (
                 <li key={k} className="flex justify-between border-t border-line py-1.5 first:border-t-0">
                   <span className="text-ink">{SEARCH_NAMES[k]} searches</span>
                   <span className="tabular-nums">{(data.totals.searches[k] ?? 0).toLocaleString()}</span>
+                </li>
+              ))}
+              {searches.filter(([k]) => !SEARCH_NAMES[k]).map(([k, n]) => (
+                <li key={k} className="flex justify-between border-t border-line py-1.5" data-past-search={k}>
+                  <span className="text-ink">
+                    {k.charAt(0).toUpperCase() + k.slice(1)} searches <span className="text-xs text-muted">· no longer used: history only</span>
+                  </span>
+                  <span className="tabular-nums">{n.toLocaleString()}</span>
                 </li>
               ))}
               <li className="flex justify-between border-t border-line py-1.5">

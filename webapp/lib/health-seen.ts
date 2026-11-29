@@ -1,12 +1,8 @@
-// "Seen" on the health banner (owner, 10-31: "cannot interact with this, cannot clear it as a
-// user"): each line gets a Seen button; Seen writes {id, text, seen_at} to shared-state/health-seen.json, and the line
-// stays hidden until its fact changes. The id is a hash of the fact (the issue's key and since: a new reboot time, a new
-// outage start, another idle bot or a later Validator failure is a new fact), never its words. Two tabs may write at
-// once, so every read-modify-write holds the lock directory "health-seen.json.lock", as owner-decisions does (a lock
-// older than 30 s is broken). Node imports only, so the test runs with Node's own runner.
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
 
 export type Seen = Record<string, { text: string; seen_at: string }>;
 const LOCK_STALE_MS = 30_000;
@@ -55,11 +51,6 @@ async function withLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-const localIso = (ms: number) => {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
 
 /** Mark one line seen (under the lock; facts seen over 30 days ago are dropped, so the file stays small). */
 export async function markSeen(o: { id: string; text: string; now?: number; file?: string }): Promise<Seen> {

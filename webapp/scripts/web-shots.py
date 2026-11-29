@@ -1,16 +1,4 @@
-"""Pictures for the floating screens: render the family's recent valid pages on this Mac.
-
-The bots read pages with the light browser (plain HTTP to text), so they almost never leave a screenshot. This renders
-each page in /api/web's recent_pages (already the validity-filtered list: allowed, titled, 500+ characters, not
-refused, captcha, login, search or denylisted) that has no picture yet: headless Chromium at 1280x800, device scale
-0.5 (a 640x400 file, well under 200 KB), 12 s, no media, no fonts, no third-party scripts, images or requests (the
-page's own images and any stylesheet stay). A page that lands on a login, consent or captcha page is discarded. The
-file goes into the ring as <slug>-<YYYYMMDDTHHMMSS>-<8 hex of sha1(url)>.png, where /api/web matches it to its page by
-the address hash. Every attempt is logged in web-shots/attempts.json {url: {at, ok, reason}}; an address is tried at
-most once a day. One Chromium per run, closed at the end. Run by launchd every 2 minutes (com.ramen-agents.web-shots), or:
-    npm run web-shots
-It uses the engine's venv (Playwright for Python, the browser already installed there), never Node Playwright.
-"""
+""""""
 from __future__ import annotations
 
 import datetime as dt
@@ -95,6 +83,10 @@ def main() -> int:
     if not todo:
         print("web-shots: nothing new")
         return 0
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from heavy_lock import hold
+
+    hold("look", "web-shots")
     from playwright.sync_api import sync_playwright  # only when there is work: the import starts nothing
 
     done = 0

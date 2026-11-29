@@ -2,6 +2,7 @@
 // section list stays a plain value on the server).
 import Link from "next/link";
 import { Icon } from "./ui";
+import { EXTRA_SETTINGS } from "@/lib/ext-nav";
 
 export const SETTINGS_SECTIONS = [
   { href: "/settings/appearance", label: "Appearance", detail: "Light, dark or automatic", icon: "circle-half", tile: "bg-sys-blue" },
@@ -10,8 +11,9 @@ export const SETTINGS_SECTIONS = [
   { href: "/settings/reports", label: "Reports", detail: "The team's week and the refusal report", icon: "chart", tile: "bg-[#ff6600]" },
   { href: "/settings/personas", label: "Personas", detail: "Each member's persona: yours or the CEO's", icon: "person-circle", tile: "bg-sys-purple" },
   { href: "/settings/glossary", label: "Glossary", detail: "What is called what and who is who", icon: "note", tile: "bg-sys-orange" },
+  ...EXTRA_SETTINGS, // this install's own settings pages (lib/ext-nav.ts)
   { href: "/settings/remote", label: "Remote access", detail: "Open it from your iPhone", icon: "link", tile: "bg-sys-green" },
-  { href: "/settings/about", label: "About", detail: "Versions and design kit", icon: "info", tile: "bg-sys-gray" },
+  { href: "/settings/about", label: "About", detail: "Versions and the latest code", icon: "info", tile: "bg-sys-gray" },
 ] as const;
 
 /** A section row: a colored icon tile, a label and a chevron, as in iOS Settings. */
@@ -35,13 +37,13 @@ export function SectionRow({ section, active = false, compact = false }: { secti
 }
 
 /** The top of one settings section: same title-block height as every other page. */
-export function SettingsPage({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+export function SettingsPage({ title, subtitle, wrapSubtitle = false, children }: { title: string; subtitle?: string; wrapSubtitle?: boolean; children: React.ReactNode }) {
   return (
     <>
-      <div className="mb-5 flex h-[4.75rem] items-end pt-2">
+      <div className={`mb-5 flex items-end pt-2 ${wrapSubtitle ? "min-h-[4.75rem]" : "h-[4.75rem]"}`}>
         <div className="min-w-0">
           <h1 className="truncate text-3xl font-bold text-ink">{title}</h1>
-          <p className="mt-0.5 h-5 truncate text-sm text-muted">{subtitle ?? " "}</p>
+          <p className={`mt-0.5 text-sm text-muted ${wrapSubtitle ? "" : "h-5 truncate"}`}>{subtitle ?? " "}</p>
         </div>
       </div>
       <div className="space-y-5">{children}</div>

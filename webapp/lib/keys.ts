@@ -1,17 +1,13 @@
-// Server-side only: save and test provider API keys for Settings > Key providers.
-//
-// Safety rules: a key is written only inside the shared keys folder (chmod 600, atomic), only for a provider
-// the bot code knows, and is never sent back to the browser, logged, or put in an error message. Testing
-// makes the smallest possible request: list models (is the key valid?), then a one-token completion (does
-// it have quota or credit?). Paid-per-second providers are only checked for a valid key.
 import { execFile } from "node:child_process";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { BotProfile } from "./bot";
+import { WEB_SAYS, webAnswer, type WebAnswer } from "./provider-models";
 import { CODE_ROOT } from "./bots";
-import { needsTermsScript, TERMS_FIRST } from "./key-terms";
+import { noBillTest } from "./key-no-bill";
+import { needsTermsScript, TERMS_FIRST } from "./ext-key-terms";
 
 const run = promisify(execFile);
 
@@ -22,8 +18,6 @@ export type ProviderInfo = {
   name: string;
   position?: number;
   auto: boolean;
-  needsBilling?: boolean; // not free: shown as such, with no key prompt
-  closedToLeadData?: boolean; // takes no call with lead data until the person chooses (add-key.sh)
   note: string;
   model: string;
   baseUrl: string;
@@ -32,7 +26,7 @@ export type ProviderInfo = {
   hasKey: boolean;
   usage?: Record<string, { calls: number; tokens: number }>;
 };
-export type ProviderCatalog = { bot: string; provider: string; fallback: string; chain: ProviderInfo[]; known: ProviderInfo[] };
+export type ProviderCatalog = { bot: string; provider: string; chain: ProviderInfo[]; known: ProviderInfo[] };
 
 export async function providerCatalog(bot: BotProfile): Promise<ProviderCatalog> {
   const python = path.join(CODE_ROOT, ".venv", "bin", "python");
@@ -59,7 +53,7 @@ export function cleanKey(raw: unknown): string | null {
 }
 
 export async function saveKey(p: ProviderInfo, key: string): Promise<void> {
-  if (needsTermsScript(p.name)) throw new Error(TERMS_FIRST);
+  if (needsTermsScript(p.name)) throw new Error(TERMS_FIRST); // the starter: Gemini only through its terms script
   const file = safeKeyPath(p);
   if (!file) throw new Error(`${p.name}'s key file is outside ${KEYS_DIR}; set it there in the bot config first`);
   await mkdir(/*turbopackIgnore: true*/ KEYS_DIR, { recursive: true, mode: 0o700 });
@@ -79,13 +73,15 @@ export async function readSavedKey(p: ProviderInfo): Promise<string | null> {
   }
 }
 
-export type TestResult = { ok: boolean; level: "works" | "valid" | "no-quota" | "rejected" | "error"; message: string };
+export type TestResult = { ok: boolean; level: "works" | "valid" | "no-quota" | "rejected" | "error" | "untested"; message: string };
 
-async function call(url: string, init: RequestInit): Promise<{ status: number; text: string }> {
+async function call(url: string, init: RequestInit): Promise<{ status: number; text: string; web: WebAnswer }> {
   const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(15000) });
-  const text = (await res.text()).slice(0, 600);
-  return { status: res.status, text };
+  const text = (await res.text()).slice(0, 4000);
+  return { status: res.status, text: text.slice(0, 600), web: webAnswer(text, res.headers.get("content-type") ?? "") };
 }
+
+const webResult = (w: "html" | "botcheck"): TestResult => ({ ok: false, level: "error", message: WEB_SAYS[w] });
 
 /** Pull a human message out of a provider's error body, with any key-looking string removed. */
 function reason(text: string, key: string): string {
@@ -96,14 +92,18 @@ function reason(text: string, key: string): string {
   } catch {
     /* plain text */
   }
+  if (/<\/?(html|body|pre|title|head|meta|!doctype)\b/i.test(msg)) msg = msg.match(/<pre>([\s\S]*?)<\/pre>/i)?.[1]?.replace(/<[^>]+>/g, " ") ?? `a web page${msg.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ? ` titled "${msg.match(/<title>([\s\S]*?)<\/title>/i)![1].trim()}"` : ""}`;
   return msg.split(key).join("…").replace(/[A-Za-z0-9_-]{24,}/g, "…").replace(/\s+/g, " ").trim().slice(0, 180);
 }
 
-export async function testKey(p: ProviderInfo, key: string): Promise<TestResult> {
+/** `mayChat` is off unless the caller has read the catalogue (key-no-bill's mayChat): a forgotten option cannot spend. */
+export async function testKey(p: ProviderInfo, key: string, opts: { mayChat?: boolean; realTest?: boolean } = {}): Promise<TestResult> {
   try {
+    if (!opts.mayChat && p.kind !== "replicate") return await noBillTest({ ...p, realTest: opts.realTest }, key, { call, why: reason, web: webResult });
     if (p.kind === "gemini") {
       const base = p.baseUrl.replace(/\/$/, "");
       const list = await call(`${base}/models?pageSize=1`, { headers: { "x-goog-api-key": key } });
+      if (list.web) return webResult(list.web);
       if (list.status === 400 || list.status === 401 || list.status === 403) return { ok: false, level: "rejected", message: `Key rejected (${list.status}): ${reason(list.text, key)}` };
       if (list.status >= 400) return { ok: false, level: "error", message: `Gemini answered ${list.status}: ${reason(list.text, key)}` };
       const gen = await call(`${base}/models/${p.model}:generateContent`, {
@@ -123,12 +123,14 @@ export async function testKey(p: ProviderInfo, key: string): Promise<TestResult>
     const base = p.baseUrl.replace(/\/$/, "");
     const auth = { authorization: `Bearer ${key}` };
     const models = await call(`${base}/models`, { headers: auth });
+    if (models.web && models.status >= 300) return webResult(models.web);
     if (models.status === 401 || models.status === 403) return { ok: false, level: "rejected", message: `Key rejected (${models.status}): ${reason(models.text, key)}` };
     const chat = await call(`${base}/chat/completions`, {
       method: "POST",
       headers: { ...auth, "content-type": "application/json" },
       body: JSON.stringify({ model: p.model, messages: [{ role: "user", content: "Reply with: ok" }], max_tokens: 1 }),
     });
+    if (chat.web) return webResult(chat.web);
     if (chat.status < 300) return { ok: true, level: "works", message: `Key works and ${p.model} answered.` };
     if (chat.status === 401 || chat.status === 403) return { ok: false, level: "rejected", message: `Key rejected (${chat.status}): ${reason(chat.text, key)}` };
     if (chat.status === 402 || chat.status === 429) return { ok: false, level: "no-quota", message: `Key is valid, but no quota or credit (${chat.status}): ${reason(chat.text, key)}` };

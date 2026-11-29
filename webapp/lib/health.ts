@@ -1,11 +1,3 @@
-// The health banner (2026-10-29): one red line at the top of the dashboard when something needs a
-// human, nothing when all is well. Each condition is one short sentence with the time it started:
-//   (a) the Validator's last_run older than 8 h, or its last_full_sweep older than 30 h;
-//   (b) an unplanned reboot (no shutdown logged) in the last 24 h;
-//   (c) a running bot with no accepted action for 2 h of time it was awake: not quiet, not resting, Mac not off.
-//   (d) the main model provider (most calls today) failing for over an hour, from model_calls.json "health".
-// The checks are pure functions over the files' text, so the tests run them on fixtures; health() reads the files.
-// Node imports only.
 
 export type Issue = { key: string; since: string; text: string };
 
@@ -32,10 +24,6 @@ export function validatorIssue(stateText: string, now: number): Issue | null {
   return null;
 }
 
-/** (a) from the Validator's own shared-state/validator-health.json (written after every run): the same
- *  last_run / last_full_sweep conditions read from it, plus one line per board job whose last result failed, "The
- *  Validator's <job> failed at HH:MM: <error>", which clears when the job next succeeds. Without the file (or when it
- *  cannot be read) the conditions come from its state.json as before. */
 export function validatorHealthIssues(healthText: string | null, stateText: string, now: number): Issue[] {
   let h: { last_run?: unknown; last_full_sweep?: unknown; jobs?: Record<string, { ok?: unknown; error?: unknown; at?: unknown }> } | null = null;
   if (healthText) {
@@ -61,14 +49,12 @@ export function validatorHealthIssues(healthText: string | null, stateText: stri
   return out;
 }
 
-/** (b) Unplanned reboots in the last 24 h, from the downtime spans ("no clean shutdown logged"). */
 export function rebootIssue(off: { from: string; to: string; note: string }[], panics: { name: string; gpu: boolean }[] = []): Issue | null {
   const bad = off.filter((s) => s.note === "no clean shutdown logged");
   if (!bad.length) return null;
   const s = bad[bad.length - 1];
-  // what it was, in one clause, when macOS filed a panic report for those minutes; just the times otherwise
   const p = panicFor(panics, s.from, s.to);
-  const why = p ? ` (a kernel panic${p.gpu ? " in the GPU memory driver" : ""}; the bots restarted on their own)` : "";
+  const why = p ? ` (a kernel panic${p.gpu ? " in the graphics driver" : ""})` : "";
   return { key: "reboot", since: s.from, text: `The Mac went off without a clean shutdown at ${hhmm(s.from)} and came back at ${hhmm(s.to)}${why}.` };
 }
 
@@ -142,8 +128,6 @@ export function idleIssue(name: string, lastAccepted: string | null, rests: Inte
 type ProviderHealth = { last_ok?: string; last_fail?: string; last_reason?: string; first_fail?: string };
 export type Provider = { host: string; label: string; calls: number; ok: boolean | null; dot: boolean };
 
-// Ledger keys that are not chain providers, with their label: the Validator's judge counts a Gemini call by its host, with
-// no health record, and asks Gemini only after your yes in add-key.sh; the chain's Gemini calls count under "gemini".
 const SIDE_KEYS: Record<string, string> = { "generativelanguage.googleapis.com": "Gemini (Validator judge)" };
 const LABELS: Record<string, string> = { gemini: "Gemini" };
 type ModelCalls = { counts?: Record<string, number>; health?: Record<string, ProviderHealth> };
@@ -171,9 +155,6 @@ export function providerStrip(text: string): Provider[] {
     });
 }
 
-/** (d) The main provider (the most calls today among the chain's) has been failing for over an hour: from first_fail (engine d465e06: set
- *  on the first failure after a success, cleared by the next), so a Mac-off gap is no outage; a record from before
- *  that engine falls back to its last answer (or, if it never answered, its last failure). Missing health = no condition. */
 export function providerIssue(text: string, now: number): Issue | null {
   const m = modelCalls(text);
   const main = providerStrip(text).find((p) => p.dot)?.host;

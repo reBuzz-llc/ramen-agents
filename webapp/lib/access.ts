@@ -45,8 +45,6 @@ async function tailnet(): Promise<Tailnet> {
       continue;
     }
     try {
-      // Without TAILSCALE_BE_CLI the app's binary, started from a launchd job, tries to open the GUI
-      // ("The Tailscale GUI failed to start") instead of answering as the command-line tool.
       const { stdout } = await run(cli, ["status", "--json"], {
         timeout: 4000,
         maxBuffer: 8 * 1024 * 1024,

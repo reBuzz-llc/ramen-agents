@@ -1,10 +1,4 @@
 "use client";
-// Every table on the dashboard sorts (owner, 2026-11-12: "any table that we may have now, had or in future"): write
-// <SortableTable> where a <table> would go, with its <thead> and <tbody> as children. A click on a heading sorts the
-// rows by that column (again: the other way; a third time: the original order). React reorders the rows itself, so a
-// table that refreshes keeps working. A cell sorts by its text (numbers, %, $ and dates read as such) unless it carries
-// data-sort="<value>". A heading with data-nosort stays plain; rows of one group can be one <Fragment>. tests/tables.test.ts
-// fails on a bare <table> anywhere under app/, so a new table cannot skip this.
 import { Children, cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { sortOrder, sortValue } from "@/lib/sort-value";
 

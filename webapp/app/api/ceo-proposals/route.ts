@@ -1,8 +1,6 @@
 import { sameOrigin } from "@/lib/same-origin";
 import { decide } from "@/lib/ceo-proposals";
 
-// Approve or decline one of The CEO's open proposals: POST {id, action: "approve" | "decline", note?}. Approve applies
-// the change to common-data/work-plan.json. Only this app's own page may call it.
 export async function POST(req: Request) {
   if (!(await sameOrigin(req))) return Response.json({ error: "forbidden" }, { status: 403 });
   let body: { id?: unknown; action?: unknown; note?: unknown };

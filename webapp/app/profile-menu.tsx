@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useVisibleInterval } from "./hooks";
 import type { Identity } from "@/lib/identity";
+import { EXTRA_NAV } from "@/lib/ext-nav";
 import { ThemeSegmented } from "./theme-picker";
 import { Icon } from "./ui";
 
@@ -88,6 +89,21 @@ export default function ProfileMenu({ identity }: { identity: Identity }) {
             <ThemeSegmented />
           </div>
           <div className="border-t border-line pt-1.5">
+            {/* this install's own pages (lib/ext-nav.ts): on the top bar on a wider screen, so here only below that */}
+            {EXTRA_NAV.filter((n) => n.menu).map((n) => (
+              <Link
+                key={n.href}
+                href={n.href}
+                onClick={() => setOpen(false)}
+                className={`flex items-center gap-3 rounded-[0.875rem] px-2.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-fill-3 ${n.menu}`}
+              >
+                <span className="grid h-7 w-7 place-items-center rounded-[8px] bg-[#ff6600] text-[#1d1d1f]">
+                  <Icon name={n.icon} className="h-4 w-4" />
+                </span>
+                <span className="flex-1">{n.label}</span>
+                <Icon name="chevron-right" className="h-3.5 w-3.5 text-muted" />
+              </Link>
+            ))}
             <Link
               href="/settings"
               onClick={() => setOpen(false)}

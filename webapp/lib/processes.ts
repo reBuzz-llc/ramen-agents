@@ -1,6 +1,3 @@
-// Server-side only: this Mac's process table, and which processes belong to a bot. One reader for the
-// "On this Mac" panel (lib/machine.ts) and for Run / Stop (lib/control.ts), so both agree on what
-// "the bot is running" means.
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -47,7 +44,7 @@ function isAgentProcess(args: string, configPath: string): boolean {
 }
 
 /** The process holding the bot's run lock (workspace/explorer.pid), when it is alive. Catches agents that
- * are not a `bot ... run` command line, such as an app bundle that runs an agent. */
+ * are not a `bot ... run` command line, such as an .app bundle running an agent. */
 async function lockHolder(pidFile: string, procs: Proc[]): Promise<Proc | null> {
   let pid: number;
   try {

@@ -8,7 +8,6 @@ import { useVisibleInterval } from "./hooks";
 
 const SEEN_KEY = "workplan-seen";
 
-/** Local time without an offset, the way the engine stamps plan.json ("2026-09-26T18:40:12"). */
 function localStamp(ms: number): string {
   return new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 19);
 }
@@ -31,10 +30,6 @@ export function markWorkPlanSeen(): void {
   window.dispatchEvent(new Event("workplanseen"));
 }
 
-/**
- * What moved on the agents' checklists since the owner last looked (owner, 2026-09-26): a job finished or stuck, or
- * three or more steps ticked. The nav's Work plan tab shows it as a red dot (2026-10-31: the check icon is gone).
- */
 export function useWorkPlanAttention(): { dot: boolean; why: string } {
   const here = tabOfPath(usePathname()) !== null; // any of its pages
   const [att, setAtt] = useState<Attention | null>(null);

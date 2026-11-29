@@ -1,9 +1,3 @@
-// Server-side only: read and write a bot's persona, goals and bio.
-//
-// The bot reads `[agent] persona_file` (persona.md) and `[agent] bio` from its config once, when the agent
-// starts, and puts both in its system prompt (src/explorer/controller.py, prompts.py). There is no separate
-// goals file: goals are a `## ...goal...` section of persona.md (the CEO's "The goal right now"), so the page
-// edits that section on its own and the rest of the persona beside it, and saves them back into one file.
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";

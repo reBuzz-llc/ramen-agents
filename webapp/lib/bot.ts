@@ -55,16 +55,15 @@ export type BotProfile = {
   bio: string;
   port: number;
   configPath: string;
-  /** ceoA for an agent (its own model-driven loop), valB for a bot (a timer job): lib/handle.ts. */
+  /** The handle: three letters and A for an agent (its own model-driven loop), B for a bot (a timer job): lib/handle.ts. */
   handle: string;
-  /** Seconds between its steps ([agent] cycle_delay_seconds), when set (when a member is between steps). */
   cycleSec?: number;
-  /** Earlier names from the roster's `aliases` (a rename). */
   aliases?: string[];
+  short?: string;
+  /** The roster's `public_role`: its job in plain words for the public world (round 22). */
+  publicRole?: string;
 };
 
-// A profile plus a live status summary, for the switcher.
-// A pause or slow-down The CEO put on this bot (workspace/HOLD, engine hold.py; owner, 2026-10-07). Ends by itself.
 export type BotHold = { by: string; mode: "pause" | "slow"; until: string; why: string };
 
 export type BotSummary = BotProfile & {

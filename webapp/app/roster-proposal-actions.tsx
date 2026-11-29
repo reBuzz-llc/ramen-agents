@@ -1,15 +1,15 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { buttonClass, Spinner } from "./ui";
+import { rosterOutcomes, saidLine } from "@/lib/decision-outcomes";
+import { AnswerColumns, useDecisionSaid } from "./decision-actions";
 
 type Draft = { name: string; goal: string; persona: [string, string][] };
 
-/** Approve / Decline for one roster proposal, with a one-line note. A create shows its name, goal and persona
- *  text as fields the owner may edit before approving; only what changed is sent. A start or stop takes up to two
- *  minutes (the owner's own start path restarts the member). */
-export default function RosterProposalActions({ id, action, draft }: { id: string; action: string; draft?: Draft | null }) {
+export default function RosterProposalActions({ id, action, member, newName = "", draft }: { id: string; action: string; member: string; newName?: string; draft?: Draft | null }) {
   const router = useRouter();
+  const said = useDecisionSaid();
+  const answers = rosterOutcomes(action, member, newName);
   const [note, setNote] = useState("");
   const [name, setName] = useState(draft?.name ?? "");
   const [goal, setGoal] = useState(draft?.goal ?? "");
@@ -35,7 +35,10 @@ export default function RosterProposalActions({ id, action, draft }: { id: strin
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) setError(data.error ?? `could not save (${res.status})`);
-      else router.refresh();
+      else {
+        said(saidLine(approve ? answers.yes : answers.no));
+        router.refresh();
+      }
     } catch {
       setError("could not reach the dashboard");
     } finally {
@@ -78,30 +81,17 @@ export default function RosterProposalActions({ id, action, draft }: { id: strin
           ) : null}
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-transparent px-2 text-xs text-ink"
-          placeholder="Note (optional)"
-          maxLength={300}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          disabled={busy !== null}
-        />
-        <button type="button" className={buttonClass("prominent", "sm")} disabled={busy !== null} onClick={() => void send(true)}>
-          {busy === "approve" ? <Spinner small /> : null}
-          Approve
-        </button>
-        <button type="button" className={buttonClass("gray", "sm")} disabled={busy !== null} onClick={() => void send(false)}>
-          {busy === "decline" ? <Spinner small /> : null}
-          Decline
-        </button>
-      </div>
+      <AnswerColumns answers={[answers.yes, answers.no]} busy={busy} onAnswer={(o) => void send(o.value === "approve")} />
+      <input
+        className="h-7 w-full min-w-0 rounded-md border border-line bg-transparent px-2 text-xs text-ink sm:max-w-xs"
+        placeholder="Note (optional)"
+        aria-label="Note"
+        maxLength={300}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        disabled={busy !== null}
+      />
       {busy === "approve" && (action === "start" || action === "stop") ? <p className="text-xs text-muted">Working: a start or stop can take two minutes.</p> : null}
-      {action === "create" || action === "retire" ? (
-        <p className="text-xs text-muted">
-          Approve records your yes; {action === "create" ? "the new member" : "the retirement"} is not applied automatically yet. The record says the steps by hand.
-        </p>
-      ) : null}
       {error ? <p className="text-xs text-bad">{error}</p> : null}
     </div>
   );

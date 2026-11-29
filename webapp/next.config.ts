@@ -7,7 +7,6 @@ const nextConfig: NextConfig = {
   // scripts/deploy.sh builds into a staging folder while the live dashboard keeps serving .next, so a build in
   // progress -- or one that fails -- never takes the dashboard down.
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  // The removed pages (owner, 2026-10-30) send old links home, not to a 404. Not permanent: a browser must not cache it.
   async redirects() {
     return REMOVED_ROUTES.map((source) => ({ source, destination: "/", permanent: false }));
   },

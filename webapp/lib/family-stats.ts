@@ -4,6 +4,10 @@
 import { execFile } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { promisify } from "node:util";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { OWN_OUTPUT_MORE } from "./ext-team.ts";
 
 const run = promisify(execFile);
 const SQLITE = "/usr/bin/sqlite3";
@@ -15,12 +19,7 @@ type OutputType = (typeof OUTPUT_TYPES)[number];
 export type Window = { actions: number; refused: number; refusedShare: number; accepted: Record<OutputType, number> };
 export type BotStats = { w7: Window; w24: Window; lastAction: string | null; crashes: Crashes };
 
-/** A local timestamp in the format the engine writes ("2026-10-28T17:03:28"), for comparing as text. */
-export function localIso(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
+export { localIso };
 
 const sq = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
@@ -62,9 +61,6 @@ export async function actionStats(db: string, now = Date.now()): Promise<{ w7: W
   return { w7, w24, lastAction: last };
 }
 
-/** Crashes in launchd.err.log: Traceback blocks, a chained one ("During handling of the above exception..." / "The above
- *  exception was the direct cause...") counted once with the one before it. The log's lines carry no time and the file
- *  is never cleared, so this is a total since the file was created, not a 24-hour or 7-day figure. */
 export function crashCount(logText: string): number {
   const lines = logText.split("\n");
   let n = 0;
@@ -80,8 +76,6 @@ export function crashCount(logText: string): number {
 type LastCrash = { ts: string; exception: string; message: string };
 export type Crashes = { w7: number; w24: number; last: LastCrash | null; total: number; since: string | null };
 
-/** The engine's "run_loop_crashed" lines (engine e831f59 on) in explorer.jsonl text: counts in the last 7 days and 24
- *  hours, and the latest one. A bot writes them only once it runs that engine; before that both counts are 0. */
 export function crashEvents(text: string, from7: string, from24: string): { w7: number; w24: number; last: LastCrash | null } {
   let w7 = 0;
   let w24 = 0;
@@ -171,7 +165,6 @@ export function parseOkr(md: string): Okr | null {
   return { objective, week: week ? `${week[1].slice(5)} to ${week[2].slice(5)}` : "", krs };
 }
 
-/** Each bot's own output: the accepted action that is its job, as SQL on the actions table. */
 export const OWN_OUTPUT: Record<string, { label: string; where: string }> = {
   "lead-gen": { label: "lead", where: "action_type = 'lead'" },
   "lead-enricher": { label: "lead update", where: "action_type = 'update_lead'" },
@@ -182,6 +175,7 @@ export const OWN_OUTPUT: Record<string, { label: string; where: string }> = {
   "package-designer": { label: "package", where: "action_type = 'package'" },
   "research-analyst": { label: "note", where: "action_type = 'note'" },
   "the-ceo": { label: "package or task", where: "action_type IN ('publish_package', 'task')" },
+  ...OWN_OUTPUT_MORE, // this install's own members' outputs (lib/ext-team.ts)
 };
 
 /** The time of the bot's last accepted output of its own kind, or null (none yet, or a bot with no own kind). */
@@ -192,7 +186,6 @@ export async function lastOwnOutput(db: string, slug: string): Promise<string | 
   return typeof r?.t === "string" ? r.t : null;
 }
 
-/** "3 h ago", "2 d 4 h ago", "12 min ago". */
 export function agoWords(iso: string, now: number): string {
   const min = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60e3));
   if (min < 60) return `${min} min ago`;

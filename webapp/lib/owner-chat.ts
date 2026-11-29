@@ -1,22 +1,11 @@
-// The owner's private chat with one agent (owner, 10-31: "old chat was too busy; create a new one
-// with minimal msgs"): only what the owner wrote to this agent and what it wrote back.
-//   common-data/shared-state/owner-chat/<slug>.jsonl, one line per message {ts, from: "Owner" | "<bot name>", text}.
-//   This app appends the owner's lines; the engine appends the bot's replies (its `message` action to "Owner").
-// The owner's line also goes to the bot's inbox as <ws>/inbox/<YYYY-MM-DD-HHMMSS>-owner.json, in the shape the bots'
-// handoff.send_message writes ({from, kind: "message", sent_at, text}); the bot reads it on its next step and files it
-// to inbox/done/. Every write is whole: the chat line is one append of the full line (O_APPEND), the inbox file a temp
-// file renamed into place (the inbox reads only *.json). Node imports only, so the test runs with Node's own runner.
 import { appendFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
 
 export type ChatLine = { ts: string; from: string; text: string };
 export const MAX_CHAT = 500;
 
-function localIso(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
 
 /** The lines of a chat file, oldest first, the last `limit`; a torn or malformed line is skipped. */
 export function parseChat(text: string, limit = 100): ChatLine[] {
@@ -63,22 +52,17 @@ export async function postChat(o: { chatFile: string; ws: string; text: string; 
   return { line, inbox: file };
 }
 
-/** The time of the agent's last line in a chat, for the unread dot; null when it never answered, or when the owner wrote
- *  after it (the owner writes from the open Chat tab, so has seen it). */
 export function lastReplyTs(lines: ChatLine[]): string | null {
   const last = lines[lines.length - 1];
   return last && last.from !== "Owner" ? last.ts : null;
 }
 
-/** Each agent's last reply time, from shared-state/owner-chat/<slug>.jsonl (the unread marker). */
 export async function latestReplies(dir: string, slugs: string[]): Promise<Record<string, string | null>> {
   const out: Record<string, string | null> = {};
   await Promise.all(slugs.map(async (s) => (out[s] = lastReplyTs(await readChat(path.join(dir, `${s}.jsonl`), 500)))));
   return out;
 }
 
-/** Each chat's last line from the owner and from the agent (a paper plane down to the agent when the owner
- *  writes, up out of the scene when it answers). */
 export async function chatTimes(dir: string, slugs: string[]): Promise<Record<string, { owner: string | null; agent: string | null }>> {
   const out: Record<string, { owner: string | null; agent: string | null }> = {};
   await Promise.all(

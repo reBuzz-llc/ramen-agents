@@ -1,17 +1,16 @@
-// The CEO's proposals (2026-10-30, step one of the CEO steering plan): The CEO proposes a change to
-// one bot's line in the owner's work plan (its goal, or a rule added or dropped); the owner approves or declines it on
-// the dashboard. Nothing is applied without the owner.
-//   common-data/shared-state/ceo-proposals.json = {version: 1, proposals: [...]}, oldest first. The engine only appends
-//   open proposals (and may add a validator_note to an open one); this app is the only writer of status, owner_note and
-//   decided_at, and on Approve the only writer of common-data/work-plan.json, with one line per applied change in
-//   shared-state/ceo-proposals-applied.jsonl ({id, bot, before, after, ts}) so it can be reverted by hand.
-// Two writers share the file, so every read-modify-write holds the lock directory "ceo-proposals.json.lock" (mkdir is
-// atomic in Node and Python alike; a lock older than 30 s is broken). Unknown fields are kept.
-// Node imports only, so the test runs with Node's own runner.
 import { appendFile, mkdir, readFile, rename, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
+// @ts-expect-error TS5097
+import { MAX_GOAL, MAX_RULE, MAX_RULES, oneLine, overBy } from "./plan-limits.ts";
 
-export type Change = { kind: "goal"; text: string } | { kind: "add_rule"; text: string } | { kind: "drop_rule"; rule_id: string; text: string };
+export type Change =
+  | { kind: "goal"; text: string }
+  | { kind: "add_rule"; text: string }
+  | { kind: "drop_rule"; rule_id: string; text: string }
+  | { kind: "edit_rule"; rule_id: string; text: string; before: string }
+  | { kind: "okr"; objective: string; key_results: string[]; week: string };
 export type Proposal = {
   id: string;
   ts: string;
@@ -20,23 +19,19 @@ export type Proposal = {
   reason: string;
   metric: string;
   expected: string;
-  status: "open" | "approved" | "declined" | "expired";
+  status: "open" | "approved" | "declined" | "expired" | "refused";
+  refused_reason: string;
   validator_note: string;
   owner_note: string;
   decided_at: string; // for an expired one: its expired_at, so it sorts and ages as a decision
   expired_note: string;
 };
-type Rule = { id: string; text: string; by?: "ceo" };
+type Rule = { id: string; text: string; by?: string };
 type Plan = { goal: string; rules: Rule[] };
 type Files = { proposals: string; plan: string; applied: string };
 
-// As the work-plan editor (lib/work-plan.ts; not imported: Node's test runner needs ".ts" on a relative import).
-const MAX_GOAL = 200;
-const MAX_RULE = 160;
-const MAX_RULES = 8;
 const LOCK_STALE_MS = 30_000;
 const KEEP_DECIDED_DAYS = 7;
-// the owner's rules are r1, r2, ...; The CEO's own (step two, engine a5d7a66) are c1, c2, ... and carry by: "ceo"
 const RULE_ID = /^[rc]\d{1,4}$/;
 
 const BOTS = process.env.BOTS_DIR ?? path.join(process.env.HOME ?? "", "bots");
@@ -48,10 +43,34 @@ const FILES: Files = {
 
 const line = (v: unknown, max = 600) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-function localIso(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+
+export function weekOf(v: unknown): string {
+  const raw = v && typeof v === "object" ? (v as { from?: unknown }).from : v;
+  const s = typeof raw === "string" ? raw.trim() : "";
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T12:00:00Z`) : null;
+  const w = /^(\d{4})-W(\d{2})$/.exec(s);
+  let monday: Date | null = null;
+  if (d && !isNaN(+d)) monday = new Date(+d - ((d.getUTCDay() + 6) % 7) * 86400e3);
+  else if (w) {
+    const jan4 = new Date(Date.UTC(+w[1], 0, 4, 12));
+    monday = new Date(+jan4 - ((jan4.getUTCDay() + 6) % 7) * 86400e3 + (+w[2] - 1) * 7 * 86400e3);
+  }
+  return monday ? monday.toISOString().slice(0, 10) : "";
+}
+
+export function weekDates(monday: string): string {
+  if (!monday) return "";
+  const m = new Date(`${monday}T12:00:00Z`), su = new Date(+m + 6 * 86400e3);
+  const md = (d: Date) => d.toISOString().slice(5, 10);
+  return `Mon ${md(m)} – Sun ${md(su)}`;
+}
+
+/** Why an OKR proposal cannot be approved as it stands ("" when it can): three key results, a week. */
+export function okrProblem(c: Change | null): string {
+  if (c?.kind !== "okr") return "";
+  if (c.key_results.length !== 3) return `it needs three key results; it has ${c.key_results.length}`;
+  if (!c.week) return "it does not say which week it is for";
+  return "";
 }
 
 function parseChange(raw: unknown): Change | null {
@@ -60,18 +79,23 @@ function parseChange(raw: unknown): Change | null {
   if (c.kind === "goal" && text) return { kind: "goal", text };
   if (c.kind === "add_rule" && text) return { kind: "add_rule", text };
   if (c.kind === "drop_rule" && RULE_ID.test(String(c.rule_id))) return { kind: "drop_rule", rule_id: String(c.rule_id), text };
+  if (c.kind === "edit_rule" && RULE_ID.test(String(c.rule_id)) && text) return { kind: "edit_rule", rule_id: String(c.rule_id), text, before: line(c.before) };
+  if (c.kind === "okr" && line(c.objective)) {
+    const krs = (Array.isArray(c.key_results) ? c.key_results : []).map((k) => line(k, 240)).filter(Boolean).slice(0, 5);
+    return { kind: "okr", objective: line(c.objective, 300), key_results: krs, week: weekOf(c.week) };
+  }
   return null;
 }
 
 function parseOne(raw: unknown): Proposal | null {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
   if (!r || typeof r.id !== "string" || !r.id || typeof r.bot !== "string" || !r.bot) return null;
-  // The CEO's own changes (status applied, undone, reverted: lib/ceo-changes.ts) share the file and are not proposals.
-  // "expired": an open proposal step two superseded, with expired_at and expired_note; listed as decided.
-  // Roster proposals have their own list: lib/roster-proposals.ts.
   if (r.change && typeof r.change === "object" && (r.change as Record<string, unknown>).kind === "roster") return null;
-  if (r.status !== undefined && r.status !== "open" && r.status !== "approved" && r.status !== "declined" && r.status !== "expired") return null;
-  const status = r.status === "approved" || r.status === "declined" || r.status === "expired" ? r.status : "open";
+  // an approved OKR the Validator has written to okr-week.md is "applied": still the owner's approval here
+  const okrApplied = r.status === "applied" && !!r.change && typeof r.change === "object" && (r.change as Record<string, unknown>).kind === "okr";
+  const st = okrApplied ? "approved" : r.status;
+  if (st !== undefined && st !== "open" && st !== "approved" && st !== "declined" && st !== "expired" && st !== "refused") return null;
+  const status = st === "approved" || st === "declined" || st === "expired" || st === "refused" ? st : "open";
   return {
     id: r.id,
     ts: line(r.ts, 40),
@@ -85,6 +109,7 @@ function parseOne(raw: unknown): Proposal | null {
     owner_note: line(r.owner_note),
     decided_at: line(status === "expired" ? r.expired_at : r.decided_at, 40),
     expired_note: status === "expired" ? line(r.expired_note) : "",
+    refused_reason: status === "refused" ? line(r.refused_reason, 300) : "",
   };
 }
 
@@ -113,11 +138,12 @@ export async function readBoard(files: Files = FILES, now = Date.now()): Promise
   return board(await readFile(/*turbopackIgnore: true*/ files.proposals, "utf8").then(parseProposals, () => []), now);
 }
 
-/** "Lead Gen: goal → …" style one-liner for a change. */
 export function describe(c: Change | null): string {
   if (!c) return "a change this dashboard cannot read";
   if (c.kind === "goal") return `New goal: ${c.text}`;
   if (c.kind === "add_rule") return `Add rule: ${c.text}`;
+  if (c.kind === "edit_rule") return `Reword rule ${c.rule_id}: ${c.text}`;
+  if (c.kind === "okr") return `This week's objective: ${c.objective}`;
   return `Drop rule ${c.rule_id}${c.text ? `: ${c.text}` : ""}`;
 }
 
@@ -152,26 +178,40 @@ function planOf(raw: unknown): Plan {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const rules: Rule[] = [];
   for (const x of Array.isArray(r.rules) ? r.rules : []) {
-    const text = line(typeof x === "string" ? x : (x as Rule)?.text, MAX_RULE);
+    const text = oneLine(typeof x === "string" ? x : (x as Rule)?.text);
     const id = typeof x === "object" && x && RULE_ID.test(String((x as Rule).id)) ? String((x as Rule).id) : "";
-    const by = typeof x === "object" && x && String((x as Rule).by ?? "").toLowerCase() === "ceo" ? { by: "ceo" as const } : {};
+    const raw = typeof x === "object" && x ? line((x as Rule).by, 40) : "";
+    const by = raw ? { by: raw.toLowerCase() === "ceo" ? "ceo" : raw } : {};
     if (text && id) rules.push({ id, text, ...by });
   }
-  return { goal: line(r.goal, MAX_GOAL), rules };
+  return { goal: oneLine(r.goal), rules };
+}
+
+export function changeOver(c: Change | null): string {
+  if (!c || !("text" in c) || typeof c.text !== "string") return "";
+  if (c.kind === "goal") return overBy(c.text, MAX_GOAL) ? `the goal is ${overBy(c.text, MAX_GOAL)}` : "";
+  if (c.kind === "add_rule" || c.kind === "edit_rule") return overBy(c.text, MAX_RULE) ? `the rule is ${overBy(c.text, MAX_RULE)}` : "";
+  return "";
 }
 
 /** The bot's plan after the change, or the reason it cannot be applied. */
 function applyChange(before: Plan, c: Change | null): Plan | string {
   if (!c) return "this dashboard does not know how to apply that change";
-  if (c.kind === "goal") return { goal: c.text.slice(0, MAX_GOAL), rules: before.rules };
+  if (c.kind === "okr") return before; // nothing in the work plan: the engine writes okr-week.md
+  if (changeOver(c)) return changeOver(c); // never cut; decide() marks it refused
+  if (c.kind === "goal") return { goal: oneLine(c.text), rules: before.rules };
   if (c.kind === "add_rule") {
     if (before.rules.length >= MAX_RULES) return `this bot already has ${MAX_RULES} rules; drop one first`;
     const next = Math.max(0, ...before.rules.filter((r) => r.id.startsWith("r")).map((r) => Number(r.id.slice(1)))) + 1;
-    return { goal: before.goal, rules: [...before.rules, { id: `r${next}`, text: c.text.slice(0, MAX_RULE) }] };
+    return { goal: before.goal, rules: [...before.rules, { id: `r${next}`, text: oneLine(c.text) }] };
   }
   const rule = before.rules.find((r) => r.id === c.rule_id);
   if (!rule) return `rule ${c.rule_id} is no longer in this bot's work plan`;
-  if (c.text && line(c.text, MAX_RULE).toLowerCase() !== rule.text.toLowerCase()) return `rule ${c.rule_id} was reworded since (now: "${rule.text}")`;
+  if (c.kind === "edit_rule") {
+    if (oneLine(c.before) !== rule.text) return "changed since: approve it by hand";
+    return { goal: before.goal, rules: before.rules.map((r) => (r === rule ? { ...r, text: oneLine(c.text) } : r)) };
+  }
+  if (c.text && oneLine(c.text).toLowerCase() !== rule.text.toLowerCase()) return `rule ${c.rule_id} was reworded since (now: "${rule.text}")`;
   return { goal: before.goal, rules: before.rules.filter((r) => r !== rule) };
 }
 
@@ -192,7 +232,11 @@ export async function decide(id: string, approve: boolean, note: string, files: 
     if (!p) return { ok: false, error: "no such proposal" };
     if (p.status !== "open") return { ok: false, error: `already ${p.status}` };
     const ts = localIso(now);
-    if (approve) {
+    if (approve && p.change?.kind === "okr") {
+      // nothing to apply here: the engine writes okr-week.md from the approved proposal
+      const why = okrProblem(p.change);
+      if (why) return { ok: false, error: why };
+    } else if (approve) {
       let plan: { bots?: Record<string, unknown> } & Record<string, unknown>;
       try {
         plan = JSON.parse(await readFile(/*turbopackIgnore: true*/ files.plan, "utf8"));
@@ -201,6 +245,14 @@ export async function decide(id: string, approve: boolean, note: string, files: 
       }
       const bots = plan.bots && typeof plan.bots === "object" ? plan.bots : (plan.bots = {});
       const before = planOf(bots[p.bot]);
+      const over = changeOver(p.change);
+      if (over) {
+        const rec: Record<string, unknown> = { ...(raws[at] as Record<string, unknown>), status: "refused", refused_reason: `too long: ${over}`, decided_at: ts, decided_by: "owner" };
+        raws[at] = rec;
+        doc.proposals = raws;
+        await writeAtomic(files.proposals, JSON.stringify(doc, null, 1) + "\n");
+        return { ok: false, error: `Not applied: ${over}. The CEO sees it as refused.` };
+      }
       const after = applyChange(before, p.change);
       if (typeof after === "string") return { ok: false, error: after };
       bots[p.bot] = after;
@@ -208,7 +260,7 @@ export async function decide(id: string, approve: boolean, note: string, files: 
       await writeAtomic(files.plan, JSON.stringify(plan, null, 1) + "\n");
       await appendFile(/*turbopackIgnore: true*/ files.applied, JSON.stringify({ id, bot: p.bot, before, after, ts }) + "\n");
     }
-    const rec: Record<string, unknown> = { ...(raws[at] as Record<string, unknown>), status: approve ? "approved" : "declined", decided_at: ts };
+    const rec: Record<string, unknown> = { ...(raws[at] as Record<string, unknown>), status: approve ? "approved" : "declined", decided_at: ts, decided_by: "owner" };
     const n = line(note, 300);
     if (n) rec.owner_note = n;
     raws[at] = rec;

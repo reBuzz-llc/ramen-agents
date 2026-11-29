@@ -37,7 +37,6 @@ type Props = {
   /** The text to copy, or a function that builds it at click time (it may fetch; prefer text already loaded,
    * because iOS Safari only lets a tap copy synchronously). */
   text: string | (() => string | Promise<string>);
-  /** What is copied, for the tooltip and screen readers: "question", "page address". */
   what: string;
   /** Hidden until the surrounding `group` is hovered or focused (always shown on touch screens). */
   reveal?: boolean;

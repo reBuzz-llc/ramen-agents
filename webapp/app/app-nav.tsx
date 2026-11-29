@@ -2,29 +2,34 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { EXTRA_NAV } from "@/lib/ext-nav";
 import { TAB_PATH } from "@/lib/work-plan-rows";
 import { Icon } from "./ui";
 import { useWorkPlanAttention } from "./work-plan-shortcut";
 
-// The app's nav (owner, 2026-10-31: "a proper nav bar ... remove the check icon ... check Apple's guide"). Apple's tab
-// bar guidance: the top-level places, always in view, the current one highlighted, five at most, each with a label.
-// Wide screens get it as a floating bar at the top (as iPadOS and macOS place it), phones as a tab bar along the bottom
-// with an icon over each label. Settings and notifications stay behind the profile, where Apple puts the account.
-type Item = { href: string; label: string; icon: "house" | "checklist" | "clock" | "person-2" | "chart"; full?: boolean };
-const ITEMS: Item[] = [
+type Item = { href: string; label: string; icon: "house" | "checklist" | "clock" | "person-2" | "chart" | "flag" | "note"; full?: boolean; wide?: boolean; lg?: boolean; prefix?: boolean };
+const MAIN: Item[] = [
   { href: "/", label: "Home", icon: "house", full: true }, // a full load, as the wordmark: always gets home
   { href: TAB_PATH.plan, label: "Work plan", icon: "checklist" },
   { href: TAB_PATH.past, label: "Past jobs", icon: "clock" },
-  // the local board's Leads, Tasks and Packages; the leads' results stay on the Work plan's Leads page
-  { href: "/boards", label: "Boards", icon: "person-2" },
+  { href: TAB_PATH.leads, label: "Leads", icon: "person-2" },
   { href: TAB_PATH.checks, label: "Checks", icon: "chart" },
 ];
+// this install's own pages (lib/ext-nav.ts): one that replaces a main tab takes its spot, the rest follow
+const own = (n: (typeof EXTRA_NAV)[number]): Item => ({ href: n.href, label: n.label, icon: n.icon, wide: n.wide, lg: n.lg, prefix: n.prefix });
+const ITEMS: Item[] = [
+  ...MAIN.map((it) => {
+    const n = EXTRA_NAV.find((x) => x.replaces === it.href);
+    return n ? own(n) : it;
+  }),
+  ...EXTRA_NAV.filter((n) => !n.replaces).map(own),
+];
 
-function useNav() {
+function useNav(wide: boolean) {
   const path = (usePathname() ?? "/").replace(/\/$/, "") || "/";
   const att = useWorkPlanAttention();
-  return ITEMS.map((it) => {
-    const current = path === it.href || (it.href === "/boards" && path.startsWith("/boards/"));
+  return ITEMS.filter((it) => wide || !it.wide).map((it) => {
+    const current = path === it.href || (!!it.prefix && path.startsWith(`${it.href}/`));
     // the Work plan's red dot: a job finished or stuck, or 3+ steps ticked since the owner last looked
     const dot = it.href === TAB_PATH.plan && att.dot;
     return { ...it, current, dot, label: it.label, aria: dot ? `${it.label}: needs a look (${att.why})` : it.label };
@@ -42,14 +47,14 @@ function NavLink({ it, className, children }: { it: ReturnType<typeof useNav>[nu
 
 /** The floating bar in the header, from md up. */
 export function TopNav() {
-  const items = useNav();
+  const items = useNav(true);
   return (
     <nav aria-label="Main" className="glass hidden h-11 shrink-0 items-center gap-0.5 rounded-full p-1 md:flex">
       {items.map((it) => (
         <NavLink
           key={it.href}
           it={it}
-          className={`pressable relative flex h-9 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors ${it.current ? "bg-[var(--seg-thumb)] text-ink shadow-[0_1px_3px_rgb(0_0_0/0.14)]" : "text-muted hover:text-ink"}`}
+          className={`pressable relative ${it.lg ? "hidden lg:flex" : "flex"} h-9 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors ${it.current ? "bg-[var(--seg-thumb)] text-ink shadow-[0_1px_3px_rgb(0_0_0/0.14)]" : "text-muted hover:text-ink"}`}
         >
           {it.label}
           {it.dot ? <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-sys-red" aria-hidden /> : null}
@@ -62,7 +67,7 @@ export function TopNav() {
 /** The tab bar along the bottom, below md: an icon over each label, the current one in the tint colour, on an opaque
  *  bar so the page under it never shows through the labels. */
 export function TabBar() {
-  const items = useNav();
+  const items = useNav(false);
   return (
     <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg md:hidden">
       <div className="mx-auto grid h-[3.25rem] max-w-lg grid-cols-5">

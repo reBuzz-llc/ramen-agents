@@ -1,6 +1,5 @@
 // Small display helpers shared by the dashboard components. Pure functions, safe on server and client.
 
-/** "12s ago", "5m ago", "3h ago", "2d ago"; "–" before the clock is known. */
 export function ago(iso: string | null | undefined, now: number): string {
   if (!iso || !now) return "–";
   const secs = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));

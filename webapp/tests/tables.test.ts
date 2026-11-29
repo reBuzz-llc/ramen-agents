@@ -28,7 +28,7 @@ async function files(dir: string): Promise<string[]> {
   return out;
 }
 
-test("every table under app/ is a SortableTable (owner, 2026-11-12: now and in the future); a plain one says data-nosort", async () => {
+test("every table under app/ is a SortableTable; a plain one says data-nosort", async () => {
   const root = path.join(import.meta.dirname, "..", "app");
   const bare: string[] = [];
   for (const f of await files(root)) {

@@ -1,9 +1,3 @@
-// The Forge: a member asks for a resource or a feature it lacks with the
-// engine's `wish` action, one line in common-data/shared-state/forge.jsonl; the owner decides in the Decisions box (Build /
-// Later / No with a note), which appends a decision line; Build also appends a line to forge-queue.md for the maintainers;
-// The maintainers mark "done" by hand when it lands. The file is append-only and read by folding the lines by id, newest last.
-// Each write here is one line in one O_APPEND write (under 4 KB), atomic against the Python writers without a lock (agreed
-// with the maintainers; their fcntl lock file forge.jsonl.lock is left alone). Self-contained for the node tests.
 import { appendFile, readFile } from "node:fs/promises";
 
 export type WishStatus = "open" | "build" | "later" | "no" | "done";
@@ -59,7 +53,6 @@ export function forgeBoard(wishes: Wish[], now = new Date()): ForgeBoard {
   };
 }
 
-/** "3 h", "2 d": how long a wish has waited. */
 export function age(ts: string, now = new Date()): string {
   const ms = now.getTime() - new Date(ts).getTime();
   if (!Number.isFinite(ms) || ms < 0) return "";
@@ -69,7 +62,6 @@ export function age(ts: string, now = new Date()): string {
 
 const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
 
-/** The owner's decision as the file's line, and Build's line for forge-queue.md, or the reason it is refused. */
 export function decisionLines(w: Wish | undefined, status: string, noteRaw: string, now = new Date(), memberName = ""):
   { line: string; queue: string | null } | string {
   if (!w) return "no such wish";

@@ -1,34 +1,19 @@
-// The owner's hand on each bot, from the world's text box (2026-10-31): pause for a while, stop
-// (send it home), start again. Every action is asked first in the box and logged to
-// common-data/shared-state/owner-controls.jsonl {who, bot, action, reason, ts, result}.
-//   pause:  workspace/PAUSE holds the local time it ends, bare ("2026-10-31T09:30"): the engine (889a604) pauses until
-//           then and simply stops pausing after (the file stays); "by" and the reason go to the log only.
-//   resume: removes PAUSE.
-//   stop:   workspace/STOP, then scripts/disable-bot.sh <slug> so launchd stops relaunching it.
-//   start:  removes STOP, then scripts/enable-bot.sh <slug> and scripts/restart-bot.sh <slug>; then checks that a run
-//           loop is alive. With no launch agents, or no loop after the restart, it says "did not start: <reason>" and
-//           puts STOP back (10-30: Start on a retired bot reported ok with nothing running).
-//   bringback: a retired bot (RETIRED.md): recreates its two launch agents from another bot's (the label and folder
-//           swapped, as RETIRED.md says), sets RETIRED.md aside, then starts it as above.
-// The scripts' own output is the result line. Node imports only, so the test runs it on a fixture workspace with a
-// fake scripts folder.
 import { execFile } from "node:child_process";
 import { appendFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { LAUNCHD } from "./ext-launchd.ts";
 
 const run = promisify(execFile);
 
-// The same two types as lib/world.ts (the box's confirm text lives there, with no Node imports, for the browser).
-export type Action = "pause" | "resume" | "stop" | "start" | "bringback";
+// The same two types as lib/world-panel.ts (the box's confirm text lives there, with no Node imports, for the browser).
+export type Action = "pause" | "resume" | "stop" | "start" | "bringback" | "wake";
 export type PauseFor = "30m" | "2h" | "tomorrow";
 type Result = { ok: boolean; text: string };
 
-function localIso(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
 
 /** When a pause ends: in 30 minutes, in 2 hours, or tomorrow at 07:00. */
 export function pauseUntil(choice: PauseFor, now: number): string {
@@ -85,15 +70,15 @@ const TEMPLATE_BOTS = ["lead-gen", "research-analyst", "package-designer", "lead
 async function recreateAgents(ctx: Ctx): Promise<string> {
   const dir = ctx.agents ?? path.join(process.env.HOME ?? "", "Library", "LaunchAgents");
   const have = new Set(await readdir(/*turbopackIgnore: true*/ dir).catch(() => [] as string[]));
-  const src = TEMPLATE_BOTS.find((b) => b !== ctx.slug && have.has(`com.ramen-agents.bot.${b}.plist`) && have.has(`com.ramen-agents.data.${b}.plist`));
+  const src = TEMPLATE_BOTS.find((b) => b !== ctx.slug && have.has(`${LAUNCHD}.bot.${b}.plist`) && have.has(`${LAUNCHD}.data.${b}.plist`));
   if (!src) throw new Error("no other bot's launch agents to copy from");
   const made: string[] = [];
   for (const kind of ["bot", "data"]) {
-    const target = path.join(dir, `com.ramen-agents.${kind}.${ctx.slug}.plist`);
+    const target = path.join(dir, `${LAUNCHD}.${kind}.${ctx.slug}.plist`);
     if (have.has(path.basename(target))) continue;
-    const text = (await readFile(path.join(dir, `com.ramen-agents.${kind}.${src}.plist`), "utf8"))
-      .split(`com.ramen-agents.bot.${src}`).join(`com.ramen-agents.bot.${ctx.slug}`)
-      .split(`com.ramen-agents.data.${src}`).join(`com.ramen-agents.data.${ctx.slug}`)
+    const text = (await readFile(path.join(dir, `${LAUNCHD}.${kind}.${src}.plist`), "utf8"))
+      .split(`${LAUNCHD}.bot.${src}`).join(`${LAUNCHD}.bot.${ctx.slug}`)
+      .split(`${LAUNCHD}.data.${src}`).join(`${LAUNCHD}.data.${ctx.slug}`)
       .split(`/bots/${src}/`).join(`/bots/${ctx.slug}/`);
     if (text.includes(`/bots/${src}/`) || !text.includes(`/bots/${ctx.slug}/`)) throw new Error(`the copy of ${src}'s ${kind} plist still names ${src}`);
     await writeFile(target, text);
@@ -102,9 +87,6 @@ async function recreateAgents(ctx: Ctx): Promise<string> {
   return made.length ? `recreated ${made.join(", ")} from ${src}'s` : "launch agents already there";
 }
 
-/** The STOP file's first line for the owner's Stop (2026-11-06: an empty reason left a 0-byte
- *  STOP that read as a stray file, and the bot was restarted twice): "Owner: <reason>", or "Owner: stopped from the
- *  dashboard HH:MM" without one. owner-controls.jsonl records the same text. */
 export function ownerStopLine(reason: string, now: number): string {
   return `Owner: ${reason || `stopped from the dashboard ${localIso(now).slice(11, 16)}`}`;
 }
@@ -120,7 +102,7 @@ async function start(ctx: Ctx): Promise<Result> {
     return { ok: false, text: `did not start: ${why}. STOP put back.${more ? ` ${more}` : ""}` };
   };
   if (!e.ok) return fail("enable-bot.sh failed", e.text);
-  if (/no plists found/.test(e.text)) return fail(`it has no launch agents (no com.ramen-agents.bot.${ctx.slug} plist)`);
+  if (/no plists found/.test(e.text)) return fail(`it has no launch agents (no ${LAUNCHD}.bot.${ctx.slug} plist)`);
   // restart-bot.sh waits up to 120 s for a loop to exit, then 15 s more: give it the time
   const r = await script(ctx.scripts, "restart-bot.sh", ctx.slug, 160_000);
   if (!r.ok) return fail("restart-bot.sh failed", r.text);
@@ -145,6 +127,16 @@ export async function control(ctx: Ctx, action: Action, opts: { choice?: PauseFo
     await writeFile(path.join(ctx.ws, "STOP"), `${reason}\n`);
     const d = await script(ctx.scripts, "disable-bot.sh", ctx.slug, 30_000);
     res = { ok: d.ok, text: `STOP written. ${d.text}`.trim() };
+  } else if (action === "wake") {
+    const rest = await readFile(path.join(ctx.ws, "rest-until.json"), "utf8").then((t) => JSON.parse(t) as { until?: string }, () => null);
+    const until = rest?.until ? new Date(rest.until).getTime() : NaN;
+    if (await exists(path.join(ctx.ws, "STOP"))) res = { ok: false, text: "It is stopped: use Start." };
+    else if (!(Number.isFinite(until) && until > now)) res = { ok: false, text: "It is not resting." };
+    else {
+      // lift-rest.sh restarts it through restart-bot.sh, which waits up to 200 s for the loop to finish its call
+      const r = await script(ctx.scripts, "lift-rest.sh", ctx.slug, 240_000);
+      res = { ok: r.ok, text: r.ok ? `Woken: ${r.text}` : `did not wake: ${r.text}` };
+    }
   } else if (action === "start") {
     if (await exists(path.join(ctx.ws, "..", "RETIRED.md"))) res = { ok: false, text: "It is retired: use Bring back." };
     else if (!(await exists(path.join(ctx.ws, "STOP")))) res = { ok: false, text: "It is not stopped." };

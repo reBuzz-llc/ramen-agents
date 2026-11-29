@@ -1,11 +1,3 @@
-// The floating screens' pictures: the engine keeps one screenshot per bot, <ws>/screenshots/current.png,
-// replaced at every page it draws and deleted for a text-only page. On each web poll, when a bot's current.png was
-// written within 60 s after its latest valid page, it is copied into a small ring,
-// common-data/shared-state/web-shots/<slug>-<YYYYMMDDTHHMMSS>.png (git-ignored), named after that page's visit; the
-// ring keeps the newest 12 files. Pages the bots read as text get their picture from scripts/web-shots.py,
-// which renders them and names the file <slug>-<YYYYMMDDTHHMMSS>-<8 hex of sha1(url)>.png. A page shows a picture
-// when the ring holds one for its address (by that hash) or for its very visit (by the name).
-// Node imports only, so the test runs with Node's own runner.
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readdir, stat, unlink } from "node:fs/promises";
 import path from "node:path";
@@ -13,7 +5,6 @@ import path from "node:path";
 export const RING_KEEP = 12;
 const AFTER_MS = 60_000;
 
-/** The ring's file name for a bot's page visit at local time `ts` ("2026-10-31T11:05:09"). */
 export const shotName = (slug: string, ts: string) => `${slug}-${ts.replace(/[-:]/g, "")}.png`;
 /** A file name the shot route may serve: a ring name and nothing else (no path, no other file). */
 export const isShotName = (name: string) => /^[a-z0-9-]+-\d{8}T\d{6}(-[0-9a-f]{8})?\.png$/.test(name);

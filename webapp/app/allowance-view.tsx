@@ -1,15 +1,12 @@
 "use client";
-// The Allowance list (the owner's standing goal "drain every free token"): each provider in the
-// family's chain with today's calls and tokens against its cap, a thin meter, what is left today, and its last good and
-// failed answer; monthly tiers show today's paced share (what is left this month / days left). Then the keyed providers
-// that are not in the chain, with their last use. Names only, never a key. The world's ticker links here (#allowance)
-// while a provider is dead or above 90%.
 import type { Allowance, ChainRow } from "@/lib/allowance";
+import { MARK_WORDS, type LimitSource } from "@/lib/provider-tables";
 import { usePoll } from "./hooks";
 import { pausedTick, tickOf } from "@/lib/tick";
 import TickLine from "./tick-line";
 import { Panel } from "./ui";
 import SortableTable from "./sortable-table";
+import { LAUNCHD } from "@/lib/ext-launchd";
 
 const big = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n.toLocaleString());
 const hm = (iso: string | null) => (iso ? iso.slice(5, 16).replace("T", " ") : "never");
@@ -32,6 +29,16 @@ function Meter({ used, status }: { used: number | null; status: ChainRow["status
       </span>
       <span className="w-9 text-right text-xs tabular-nums text-muted">{pct}%</span>
     </span>
+  );
+}
+
+function Mark({ source }: { source: LimitSource | null | undefined }) {
+  if (!source) return null;
+  const w = MARK_WORDS[source];
+  return (
+    <abbr className="ml-1 text-[11px] whitespace-nowrap text-muted no-underline" title={w.full}>
+      {w.word}
+    </abbr>
   );
 }
 
@@ -59,7 +66,7 @@ export default function AllowanceView() {
       <Panel
         title="Allowance"
         aside={a ? `today, ${a.day}` : null}
-        hint="Every free tier in the family's chain, to use up before it resets. Calls against the day's cap, tokens against the tier where it is token-bound (a monthly tier: today's paced share, what is left this month over the days left)."
+        hint="Every free tier in the Team's chain, to use up before it resets. Calls against the day's cap, tokens against the tier where it is token-bound (a monthly tier: today's paced share, what is left this month over the days left). The small word beside a cap says where the number comes from: stated by the provider, measured by us, or our own stop (the provider may allow more)."
       >
         {!a ? (
           <p className="text-sm text-muted">{poll.error ?? "Reading the allowance…"}</p>
@@ -89,14 +96,17 @@ export default function AllowanceView() {
                     <td className="py-2 pr-3 text-right tabular-nums">
                       {r.calls.toLocaleString()}
                       {r.callsCap ? <span className="text-muted"> of {r.callsCap.toLocaleString()}</span> : null}
-                      {/* who drained it: the bots and the Validator's own jobs share these keys */}
+                      {r.callsCap ? <Mark source={r.marks?.calls} /> : null}
                       {r.calls ? (
                         <span className="block text-[11px] whitespace-nowrap text-muted">
                           {r.split ? `bots ${r.split.bots.toLocaleString()} · Validator jobs ${r.split.validator.toLocaleString()}` : "no split yet"}
                         </span>
                       ) : null}
                     </td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{tokensCell(r)}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums">
+                      {tokensCell(r)}
+                      {r.tokenLimit?.limit ? <Mark source={r.marks?.tokens} /> : null}
+                    </td>
                     <td className="py-2 pr-3">
                       <Meter used={r.used} status={r.status} />
                     </td>
@@ -145,10 +155,9 @@ export default function AllowanceView() {
           <p className="mt-2 text-xs text-muted">&ldquo;—&rdquo;: no use recorded today, or no allowance on file (Tavily: the CEO&rsquo;s special searches, no daily number).</p>
         </Panel>
       ) : null}
-      {/* every other free limit the family can hit; "not measurable" with the reason, never a guess */}
       <Panel
         title="Other free tiers"
-        hint={`Hosting, the databases, file storage and training. Checked hourly by scripts/free-tiers.py${a?.otherAt ? `, last ${a.otherAt.slice(11, 16)}` : " (not run yet)"}; the dashboard holds no key. The ticker warns from 80%.`}
+        hint={`Hosting, the databases and file storage. Checked hourly by scripts/free-tiers.py${a?.otherAt ? `, last ${a.otherAt.slice(11, 16)}` : " (not run yet)"}; the dashboard holds no key. The ticker warns from 80%.`}
       >
         {a?.other?.length ? (
           <div className="-mx-4 overflow-x-auto px-4">
@@ -190,7 +199,7 @@ export default function AllowanceView() {
             </SortableTable>
           </div>
         ) : (
-          <p className="text-sm text-muted">Not checked yet: the hourly job (launchd com.ramen-agents.free-tiers) writes common-data/shared-state/free-tiers.json.</p>
+          <p className="text-sm text-muted">Not checked yet: the hourly job (launchd {LAUNCHD}.free-tiers) writes common-data/shared-state/free-tiers.json.</p>
         )}
       </Panel>
     </div>

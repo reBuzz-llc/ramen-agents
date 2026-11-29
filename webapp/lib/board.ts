@@ -1,16 +1,11 @@
-// The home page's live family board (2026-10-30, owner: "first change the home page to a live board
-// where I can see all family working on what"). Read-only, per running bot:
-//   - its state word, from the newest heartbeat row (explorer.sqlite3), the tail of logs/explorer.jsonl (resting,
-//     day_block_rest, quiet, quiet_over, action), day-blocks.json, the owner's PAUSE file and The CEO's HOLD;
-//   - what it is on now (plan.json's task and step, else the episode's question, else its last thought);
-//   - its last accepted action in words, today's own output, refused share and actions per hour;
-//   - its last accepted outputs of its own kind, for the family feed.
-// The pure parts are exported for the tests; boardBot() does the reading. Node imports only (the test runner needs
-// ".ts" on a relative import, the app's type check forbids it), so the sqlite read is repeated here.
 import { execFile } from "node:child_process";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
+// @ts-expect-error TS5097 -- as above
+import { historyEntry } from "./work-plan-rows.ts";
 
 const run = promisify(execFile);
 
@@ -24,21 +19,17 @@ export type Hb = {
   current_question: string | null;
   next_planned: string | null;
   current_url?: string | null;
-  stall_minutes?: number | null; // the engine's own stall threshold for this bot (cb57a61); older databases lack it
+  stall_minutes?: number | null;
 };
 type Ev = { ts: string; at: number; kind: string; reason: string; minutes: number | null };
 type Hold = { mode: string; until: number; why: string } | null;
 type RestFile = { until: string; why: string; reason: string };
 
 const NO_HEARTBEAT_MIN = 10; // at least; a slow bot gets two of its cycles (see stateOf)
-const STALL_MIN = 15; // the stall threshold when the heartbeat row carries none (an engine before cb57a61)
+const STALL_MIN = 15;
 const KINDS = new Set(["resting", "day_block_rest", "quiet", "quiet_over", "action", "episode", "stop", "resume"]);
 
-export function localIso(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
+export { localIso };
 const hhmm = (ms: number) => localIso(ms).slice(11, 16);
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 const one = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
@@ -65,7 +56,6 @@ export function parseEvents(text: string): Ev[] {
   return out;
 }
 
-/** "the work list is empty, today's tasks (1) and messages (20) are done" -> "work list empty". */
 function restWhy(reason: string): string {
   if (/work list is empty/i.test(reason)) return "work list empty";
   return clip(reason, 80);
@@ -88,8 +78,6 @@ export function stateOf(i: { hb: Hb | null; events: Ev[]; now: number; dayBlocks
   }
   if (i.hold && i.hold.mode === "pause" && i.hold.until * 1000 > now)
     return { word: "blocked on The CEO's hold", tone: "warn", why: `until ${hhmm(i.hold.until * 1000)}${i.hold.why ? `: ${clip(i.hold.why, 80)}` : ""}` };
-  // A rest in progress: the engine keeps workspace/rest-until.json exactly while it runs, through a restart (engine
-  // 158c746: the log then says rest_resumed, not resting), and removes it when a message wakes the bot early.
   const fileEnd = i.rest ? new Date(i.rest.until).getTime() : NaN;
   if (i.rest && Number.isFinite(fileEnd) && fileEnd > now) {
     const why = i.rest.why === "day_block_rest" ? `${i.dayBlocks || 3} things blocked today` : restWhy(i.rest.reason);
@@ -110,22 +98,14 @@ export function stateOf(i: { hb: Hb | null; events: Ev[]; now: number; dayBlocks
   const signs = [hb ? new Date(hb.ts).getTime() : NaN, events.length ? events[events.length - 1].at : NaN].filter(Number.isFinite);
   if (!signs.length) return { word: "no heartbeat", tone: "bad", why: "none written yet" };
   const silent = (now - Math.max(...signs)) / 60e3;
-  // A bot beats once a cycle: silent for two cycles is "no heartbeat", never under 10 minutes. The engine's stall_minutes
-  // is max(15, 3 x cycle), so for a slow bot it gives the cycle (Scout, 600 s a cycle, read "no heartbeat"
-  // between two normal beats 10.5 minutes apart).
   const noBeat = Math.max(NO_HEARTBEAT_MIN, ((hb?.stall_minutes ?? 0) * 2) / 3);
   if (silent > noBeat) return { word: `no heartbeat ${minWords(silent)}`, tone: "bad", why: `last sign ${hhmm(Math.max(...signs))}` };
   if (hb?.status === "quiet") return { word: "quiet", tone: "muted", why: one(hb.next_planned) };
   if (hb?.status === "paused") return { word: "paused", tone: "muted", why: "" };
-  // one or two failed calls are normal noise the chain retries (14:04-14:07 on 10-31, five screens went red on
-  // one empty reply each); the red state takes three in a row, or the provider outage rule (board-read)
   if (hb?.status === "model_failure" && hb.model_failures >= MODEL_FAILURES_RED)
     return { word: "blocked on the model provider", tone: "warn", why: `${hb.model_failures} failed calls in a row` };
   if (hb?.status === "model_failure") return { word: "working", tone: "good", why: retrying(hb.model_failures) };
   if (hb?.status.startsWith("idle")) return { word: "waiting for a task", tone: "muted", why: "in chat" };
-  // A rest or quiet spell is not a stall: count from when the bot went back to work (its first episode, action or
-  // resume after the last one), since the heartbeat keeps the progress time from before the rest until its next tick
-  // (The CEO read "stalled, 18 min" from 09:44:27, its episode after a 09:29 day_block_rest, to 09:44:42).
   const pause = lastOf("resting", "day_block_rest", "quiet");
   const back = pause ? events.find((x) => x.at > pause.at && (x.kind === "action" || x.kind === "episode" || x.kind === "resume")) : undefined;
   const hbProgress = hb?.last_progress_at ? new Date(hb.last_progress_at).getTime() : NaN;
@@ -148,6 +128,17 @@ export function nowOn(plan: unknown, question: string | null, thought: string | 
   return clip(one(question) || one(thought), 200);
 }
 
+export type PlanNow = { step: number; steps: number; status: string; ended?: { at: string; status: string } };
+export function planNow(plan: unknown, history: string): PlanNow | null {
+  const p = plan && typeof plan === "object" ? (plan as Record<string, unknown>) : null;
+  const steps = p && Array.isArray(p.steps) ? p.steps.map((x) => (x ?? {}) as Record<string, unknown>).filter((x) => one(x.text)) : [];
+  const last = history.split("\n").map((l) => l.trim()).filter(Boolean).at(-1);
+  const e = last ? historyEntry(last) : null;
+  const ended = e?.ended ? { at: e.ended, status: e.status } : undefined;
+  if (!p && !ended) return null;
+  return { step: steps.filter((x) => x.done === true).length, steps: steps.length, status: p ? String(p.status ?? "active").slice(0, 20) : "", ...(ended ? { ended } : {}) };
+}
+
 /** Which of the three nowOn() used. */
 function onKindOf(plan: unknown, question: string | null, thought: string | null): BotCard["onKind"] {
   const p = plan && typeof plan === "object" ? (plan as Record<string, unknown>) : null;
@@ -165,7 +156,6 @@ const host = (u: unknown) => {
 };
 const q = (v: unknown, n = 60) => `'${clip(one(v), n)}'`;
 
-/** An action in words: "opened examplebrows.com", "listed lead 'Juniper'". */
 export function actionWords(type: string, payloadJson: string | null): string {
   let p: Record<string, unknown> = {};
   try {
@@ -188,12 +178,14 @@ export function actionWords(type: string, payloadJson: string | null): string {
       return `designed package ${q(p.name)}`;
     case "publish_package":
       return `published package ${q(p.name)}`;
+    case "site":
+      return `worked on site ${q(p.name)}`;
     case "task":
       return `set task ${q(p.title)}`;
     case "update_task":
       return `updated task ${q(p.title)}`;
     case "message":
-      return `messaged ${one(p.to) || "the family"}`;
+      return `messaged ${one(p.to) || "the Team"}`;
     case "say":
       return `answered ${one(p.to) || "in chat"}`;
     case "ask":
@@ -217,7 +209,6 @@ export function actionWords(type: string, payloadJson: string | null): string {
   }
 }
 
-/** "40 s ago", "3 min ago", "2 h ago". */
 export function ago(iso: string, now: number): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
   if (s < 60) return `${s} s ago`;
@@ -233,8 +224,6 @@ export type Last = { ts: string; words: string; ago: string; screen: Screen } | 
 
 const DOC_TYPES = new Set(["lead", "update_lead", "note", "package", "publish_package", "task", "update_task", "message", "say"]);
 
-/** The monitor's content from an action: its type, payload and result ("opened https://x.com: 'Title' (...)"), and the
- *  page the heartbeat says is open (a read carries no URL of its own). */
 /** Page titles arrive HTML-escaped, sometimes several times over ("&amp;amp;amp;"): undo it until nothing changes. */
 function unescape(s: string): string {
   let prev = "";
@@ -274,12 +263,16 @@ export type FeedItem = { slug: string; name: string; ts: string; words: string }
 export type BotCard = {
   slug: string;
   name: string;
+  short?: string;
+  /** Its job in plain words for the public world, from the roster's `public_role` (round 22). */
+  publicRole?: string;
   handle: string;
   state: State;
   on: string;
   onKind: "plan" | "question" | "thought" | ""; // where `on` came from
+  plan?: PlanNow | null;
   last: Last;
-  output: { label: string; today: number } | null;
+  output: { label: string; today: number; also?: string } | null;
   refusedShare: number | null; // today; null with no actions today
   actionsToday: number;
   hours: number[]; // actions per hour today, 0..23
@@ -287,25 +280,79 @@ export type BotCard = {
   interests: string[]; // its strongest interests (up to 3)
   model: { label: string; ts: string } | null; // the provider/model its last call used, from its newest trace
   feed: FeedItem[];
-  // the screen's activity feed (newest first, ACTIVITY_LINES at most) and its newest refusal, in words with
-  // the reason, for a stuck member's first line
   activity: ActivityLine[];
   refusal: { ts: string; words: string; reason: string } | null;
-  // the newest action whatever its verdict (the world animates what really happened) and how many refusals
-  // in a row end its log
   act: Act | null;
   refusedRun: number;
   cycleSec: number | null; // seconds between its steps (pranks between steps)
   failing: number; // failed model calls in a row now (0 unless its heartbeat says model_failure)
   sent: FamilyMessage[]; // its last 5 allowed messages; board-read merges them into Board.messages
-  // the world's screen (the owner's four lines): the row or item it is on (its newest write of the
-  // last hour, e.g. "Maple Lounge · Draft email"; "" = the screen shows its page or search), its last model call's age,
-  // the last 30 minutes' allowed/all actions, and its daily goal when common-data/daily-goals.json names one
   item: string;
   modelAgo: string;
   window: { allowed: number; total: number };
   goal: number | null;
+  wev?: WorldEv[];
+  latency?: number | null;
+  notes?: number;
 };
+
+export type WorldEv = { ts: string; kind: string; action?: string; ok?: boolean; site?: boolean; sub?: string; redo?: boolean; sources?: number; check?: { passed: number; failed: number }; judge?: boolean; cleared?: boolean; period?: string; hostKind?: string; seconds?: number };
+const WORLD_KINDS = new Set(["action", "judge", "list_done", "plan_end", "rate_limited", "chain_empty", "rest_start", "row_set_aside"]);
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+export function worldEvents(text: string, limit = 12): WorldEv[] {
+  const out: WorldEv[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.includes('"kind"')) continue;
+    let e: Record<string, unknown>;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const kind = String(e.kind ?? "");
+    if (!WORLD_KINDS.has(kind)) continue;
+    const ev: WorldEv = { ts: String(e.ts ?? ""), kind };
+    if (kind === "action") {
+      ev.action = String(e.action ?? "");
+      ev.ok = e.ok === true;
+      if (typeof e.site === "boolean") ev.site = e.site;
+      if (typeof e.sub === "string") ev.sub = e.sub;
+      if (typeof e.redo === "boolean") ev.redo = e.redo;
+      if (num(e.sources) !== undefined) ev.sources = num(e.sources);
+      const c = e.check as { passed?: unknown; failed?: unknown } | undefined;
+      if (c && typeof c === "object") ev.check = { passed: num(c.passed) ?? 0, failed: num(c.failed) ?? 0 };
+      if (ev.site === undefined && ev.sub === undefined && ev.redo === undefined && ev.sources === undefined && !ev.check) continue;
+    } else if (kind === "judge") ev.judge = (e.ok as boolean) === true;
+    else if (kind === "plan_end") {
+      if (e.cleared !== true) continue;
+      ev.cleared = true;
+    } else if (kind === "rate_limited") {
+      ev.period = String(e.period ?? "");
+      if (typeof e.model_host_kind === "string") ev.hostKind = e.model_host_kind;
+    } else if (kind === "rest_start") ev.seconds = num(e.seconds);
+    out.push(ev);
+  }
+  return out.slice(-limit);
+}
+
+/** The median latency (seconds) of the last `n` actions in explorer.jsonl text, or null without any. */
+export function latencyOf(text: string, n = 20): number | null {
+  const xs: number[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.includes('"latency"')) continue;
+    try {
+      const e = JSON.parse(line) as { kind?: unknown; latency?: unknown };
+      if (e.kind === "action" && typeof e.latency === "number" && Number.isFinite(e.latency)) xs.push(e.latency);
+    } catch {
+      /* torn */
+    }
+  }
+  const last = xs.slice(-n).sort((a, b) => a - b);
+  if (!last.length) return null;
+  const m = Math.floor(last.length / 2);
+  return last.length % 2 ? last[m] : (last[m - 1] + last[m]) / 2;
+}
 export const MODEL_FAILURES_RED = 3;
 export const retrying = (n: number) => `${Math.max(1, n)} failed call${n > 1 ? "s" : ""}, retrying`;
 /** The provider outage rule (the health banner's: the main provider failing since first_fail): a bot with any failed
@@ -317,10 +364,16 @@ export function withOutage<C extends { state: State; failing: number }>(card: C,
 
 export type Act = { id: number; ts: string; type: string; verdict: "allowed" | "refused" | "failed"; to: string; thought: string };
 
-/** The screen's activity feed (the owner: the screen about the work, not the guards): a member's
- *  newest allowed actions, newest first, each in plain words with its time; "web" and "search" lines get the orange
- *  square. Never an email address or a phone number (masked), never a draft's text. */
-export type ActivityLine = { ts: string; hhmm: string; words: string; kind: "web" | "search" | "other" };
+export type ActivityLine = { ts: string; hhmm: string; words: string; kind: "web" | "search" | "other"; leadKey?: string };
+/** The lead a line names, as a key (FNV-1a of the lower-cased, trimmed name, base 36); "" for no name. */
+export function leadKeyOf(name: string): string {
+  const n = name.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!n) return "";
+  let h = 2166136261;
+  for (let i = 0; i < n.length; i++) h = Math.imul(h ^ n.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+const LEAD_KINDS = new Set(["lead", "update_lead", "site"]);
 export const ACTIVITY_LINES = 20;
 
 const EMAILISH = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -328,7 +381,6 @@ const PHONEISH = /\+?\d[\d\s().-]{7,}\d/g;
 /** Words for a screen: emails and phone numbers out. */
 export const unpersonal = (s: string) => s.replace(EMAILISH, "…").replace(PHONEISH, "…");
 
-/** "menu page" from https://pine.example/menu (the last part of the path, its words), "home page" for the root. */
 function pageKind(url: unknown): string {
   try {
     const u = new URL(String(url));
@@ -340,9 +392,21 @@ function pageKind(url: unknown): string {
   }
 }
 
-/** One action as a feed line: "opened pine-diner.example · menu page", "searched 'Pine Diner North End'",
- *  "updated Maple Lounge · Phone", "messaged The CEO", "note: the brunch crowd", else actionWords. */
-export function activityLine(type: string, payloadJson: string | null, ts: string): ActivityLine {
+export function siteWords(result: string, name: string): string {
+  const site = name ? q(name, 30) : "a site";
+  const v = /\(version (\d+)/.exec(result)?.[1];
+  if (/^(page written|sample drafted)/.test(result)) return `page${v ? ` v${v}` : ""} delivered: ${site}`;
+  const refused = /^the (?:page|sample) was not sent[^:]*:\s*(.*)$/.exec(result);
+  if (refused) return `page refused: ${clip(refused[1].split(/;| -- /)[0].trim(), 48)}`;
+  if (/waiting for a page writer|unavailable\)/.test(result)) return "waiting for a page writer";
+  if (/^today's turn on the focus site is done/.test(result)) return "focus turn done for today";
+  if (/^no turn on the focus site yet/.test(result)) return "waiting for its next focus turn";
+  if (/^reason|^design_reason|reason must be/.test(result)) return "its reason line was not accepted";
+  if (/^no improvement today/.test(result)) return `no change today: ${site}`;
+  return `worked on ${site}`;
+}
+
+export function activityLine(type: string, payloadJson: string | null, ts: string, result: string | null = null): ActivityLine {
   let p: Record<string, unknown> = {};
   try {
     p = JSON.parse(payloadJson ?? "{}") ?? {};
@@ -366,19 +430,20 @@ export function activityLine(type: string, payloadJson: string | null, ts: strin
   } else if (type === "lead") {
     words = `listed ${q(p.name)}`;
   } else if (type === "message") {
-    words = `messaged ${one(p.to) || "the family"}`;
+    words = `messaged ${one(p.to) || "the Team"}`;
   } else if (type === "note") {
     words = `note: ${clip(one(p.title ?? p.text), 60)}`;
+  } else if (type === "site") {
+    words = siteWords(one(result), one(p.name));
   } else {
     words = actionWords(type, payloadJson);
   }
-  return { ts, hhmm, words: unpersonal(words), kind };
+  // the payload is cut at 300 characters, so a torn one still gives its name when the field came first
+  const name = LEAD_KINDS.has(type) ? one(p.name) || (/"name":\s*"([^"]*)"/.exec(payloadJson ?? "")?.[1] ?? "") : "";
+  const leadKey = name ? leadKeyOf(name) : "";
+  return { ts, hhmm, words: unpersonal(words), kind, ...(leadKey ? { leadKey } : {}) };
 }
 
-/** The provider and model of the bot's last call, and when (the log's "using <label>" line marks only a
- *  switch, so it read "last call 10:47" for a bot that drafted all afternoon): the newest decision trace,
- *  <ws>/traces/<YYYY-MM-DD>/<HHMMSS>-<cycle>-<action>.json, which records the model that answered. Null when there is
- *  none (the line is left out). */
 export async function lastModel(ws: string): Promise<{ label: string; ts: string } | null> {
   const root = path.join(ws, "traces");
   const days = (await readdir(/*turbopackIgnore: true*/ root).catch(() => [] as string[])).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse();
@@ -398,19 +463,21 @@ export async function lastModel(ws: string): Promise<{ label: string; ts: string
 }
 
 /** Today's per-hour rows -> 24 counts, the total, refused and own-output sums. */
-export function hourly(rows: { h: string | number; n: number; r: number; o: number }[]): { hours: number[]; total: number; refused: number; own: number } {
+export function hourly(rows: { h: string | number; n: number; r: number; o: number; tk?: number }[]): { hours: number[]; total: number; refused: number; own: number; tasks: number } {
   const hours = Array.from({ length: 24 }, () => 0);
   let total = 0;
   let refused = 0;
   let own = 0;
+  let tasks = 0;
   for (const r of rows) {
     const h = Number(r.h);
     if (h >= 0 && h < 24) hours[h] += Number(r.n) || 0;
     total += Number(r.n) || 0;
     refused += Number(r.r) || 0;
     own += Number(r.o) || 0;
+    tasks += Number(r.tk) || 0;
   }
-  return { hours, total, refused, own };
+  return { hours, total, refused, own, tasks };
 }
 
 /** The last `bytes` of a file (whole lines only), "" when it cannot be read. */
@@ -445,8 +512,8 @@ function cardSql(today: string, own: string, stall = true): string {
   return `SELECT
   (SELECT json_object('ts', ts, 'status', status, 'last_progress_at', last_progress_at, 'model_failures', model_failures,
           'current_question', current_question, 'next_planned', next_planned, 'current_url', current_url${stall ? ", 'stall_minutes', stall_minutes" : ""}) FROM heartbeat ORDER BY id DESC LIMIT 1) AS hb,
-  (SELECT json_group_array(json_object('h', h, 'n', n, 'r', r, 'o', o)) FROM (
-     SELECT substr(ts, 12, 2) AS h, COUNT(*) AS n, SUM(NOT (${ALLOWED})) AS r, SUM((${ALLOWED}) AND (${own})) AS o
+  (SELECT json_group_array(json_object('h', h, 'n', n, 'r', r, 'o', o, 'tk', tk)) FROM (
+     SELECT substr(ts, 12, 2) AS h, COUNT(*) AS n, SUM(NOT (${ALLOWED})) AS r, SUM((${ALLOWED}) AND (${own})) AS o, SUM((${ALLOWED}) AND action_type = 'task') AS tk
        FROM actions WHERE ts >= ${sq(today)} GROUP BY 1)) AS hours,
   (SELECT json_object('ts', ts, 't', action_type, 'p', payload, 'r', substr(result, 1, 400)) FROM actions WHERE ${ALLOWED} ORDER BY id DESC LIMIT 1) AS last,
   (SELECT json_object('t', action_type, 'p', payload, 'r', substr(result, 1, 400)) FROM actions WHERE ${ALLOWED} AND action_type IN ('open', 'follow') ORDER BY id DESC LIMIT 1) AS page,
@@ -459,8 +526,8 @@ function cardSql(today: string, own: string, stall = true): string {
   (SELECT json_group_array(topic) FROM (SELECT topic FROM interests ORDER BY weight DESC LIMIT 3)) AS interests,
   (SELECT json_group_array(json_object('ts', ts, 't', action_type, 'p', payload)) FROM (
      SELECT ts, action_type, payload FROM actions WHERE ${ALLOWED} AND (${own}) ORDER BY id DESC LIMIT 30)) AS feed,
-  (SELECT json_group_array(json_object('ts', ts, 't', action_type, 'p', payload)) FROM (
-     SELECT ts, action_type, payload FROM actions WHERE ${ALLOWED} ORDER BY id DESC LIMIT ${ACTIVITY_LINES})) AS activity,
+  (SELECT json_group_array(json_object('ts', ts, 't', action_type, 'p', payload, 'r', CASE WHEN action_type = 'site' THEN substr(result, 1, 300) END)) FROM (
+     SELECT ts, action_type, payload, result FROM actions WHERE ${ALLOWED} ORDER BY id DESC LIMIT ${ACTIVITY_LINES})) AS activity,
   (SELECT json_object('ts', ts, 't', action_type, 'p', substr(payload, 1, 600), 'v', substr(verdict, 1, 300)) FROM actions WHERE verdict LIKE 'rejected%' ORDER BY id DESC LIMIT 1) AS refusal`;
 }
 
@@ -472,9 +539,6 @@ const json = <T>(v: unknown, dflt: T): T => {
   }
 };
 
-// The family's messages (the planes in the air): bot-to-bot, to everyone, replies to the Owner, and the
-// owner's chat lines. text60: the text on one line, cut to 60 characters; text120 the same cut to 120 (the
-// card shown on a hovered or tapped butterfly or bee).
 export type FamilyMessage = { id: string; ts: string; from: string; to: string; text60: string; text120: string };
 
 /** A bot's message rows -> messages from it. A payload cut at 400 characters still gives its "to" and the text's start. */
@@ -514,16 +578,12 @@ function actOf(a: { id: number; ts: string; t: string; p: string | null; v: stri
   return { id: Number(a.id), ts: a.ts, type: a.t, verdict: /^allowed/i.test(v) ? "allowed" : /^rejected/i.test(v) ? "refused" : "failed", to, thought: one(a.th) };
 }
 
-/** A read or back names no page: it is on the page the bot last opened or followed, so it takes that page's domain and
- *  title (as /api/web does for its list). */
 function onPage(sc: Screen, page: { t: string; p: string | null; r: string | null } | null): Screen {
   if (sc.kind !== "web" || sc.domain || !page) return sc;
   const was = screenOf(page.t, page.p, page.r, null);
   return { ...sc, domain: was.domain, title: sc.title || was.title };
 }
 
-// What a member is on, by the write that names it. The Lead Gen and anyone not listed show their page or
-// search; the Analyst its open question.
 const SUBJECT: Record<string, string[]> = {
   "outreach-writer": ["update_lead"],
   "lead-enricher": ["update_lead"],
@@ -548,7 +608,6 @@ const CELLS: Record<string, string> = {
   evidence: "Evidence",
 };
 
-/** The item a write names: "<lead> · <cells it filled>", a provider's or package's name, "to <peer>: <text>", a task. */
 export function subjectOf(type: string, payload: string | null): string {
   let p: Record<string, unknown> = {};
   try {
@@ -568,7 +627,7 @@ export function subjectOf(type: string, payload: string | null): string {
 
 /** Everything on one bot's card. `own` is its own-output SQL (null: no kind of its own; the feed then skips it). */
 export async function boardBot(
-  bot: { slug: string; name: string; handle: string; cycleSec?: number },
+  bot: { slug: string; name: string; handle: string; cycleSec?: number; short?: string; publicRole?: string },
   ws: string,
   db: string | null,
   own: { label: string; where: string } | null,
@@ -590,8 +649,7 @@ export async function boardBot(
   const subj = json<{ t: string; p: string | null } | null>(x.subj, null);
   const win = json<[number, number]>(x.win, [0, 0]);
   const goal = Number((goals as Record<string, unknown>)[bot.slug]);
-  const [rows, jsonl, plan, blocks, paused, hold, rest, model] = await Promise.all([
-    // an engine before cb57a61 has no stall_minutes column: ask again without it
+  const [rows, jsonl, plan, blocks, paused, hold, rest, model, notes, history] = await Promise.all([
     db ? sqlite(db, cardSql(today, own?.where ?? "0")).catch(() => sqlite(db, cardSql(today, own?.where ?? "0", false))).catch(() => []) : Promise.resolve([]),
     tail(path.join(ws, "logs", "explorer.jsonl")),
     readFile(/*turbopackIgnore: true*/ path.join(ws, "plan.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => null),
@@ -621,6 +679,8 @@ export async function boardBot(
       () => null,
     ),
     lastModel(ws).catch(() => null),
+    readdir(/*turbopackIgnore: true*/ path.join(ws, "inbox")).then((fs) => fs.filter((f) => /-owner(-\d+)?\.json$/.test(f)).length, () => 0),
+    tail(path.join(ws, "plan-history.jsonl"), 8192),
   ]);
   const r = rows[0] ?? {};
   const hb = json<Hb | null>(r.hb, null);
@@ -630,12 +690,15 @@ export async function boardBot(
   return {
     slug: bot.slug,
     name: bot.name,
+    ...(bot.short ? { short: bot.short } : {}),
+    ...(bot.publicRole ? { publicRole: bot.publicRole } : {}),
     handle: bot.handle,
     state: stateOf({ hb, events: parseEvents(jsonl), now, dayBlocks: blocks, paused: paused.on, pauseUntil: paused.until, hold, restarting, rest }),
     on: nowOn(plan, hb?.current_question ?? null, typeof r.thought === "string" ? r.thought : null),
     onKind: onKindOf(plan, hb?.current_question ?? null, typeof r.thought === "string" ? r.thought : null),
+    plan: planNow(plan, history),
     last: last ? { ts: last.ts, words: actionWords(last.t, last.p), ago: ago(last.ts, now), screen: onPage(screenOf(last.t, last.p, last.r, hb?.current_url ?? null), json(r.page, null)) } : null,
-    output: own ? { label: own.label, today: h.own } : null,
+    output: bot.slug === "the-ceo" ? { label: "action", today: h.total - h.refused, ...(h.tasks ? { also: `${h.tasks} task${h.tasks === 1 ? "" : "s"}` } : {}) } : own ? { label: own.label, today: h.own } : null,
     refusedShare: h.total ? h.refused / h.total : null,
     actionsToday: h.total,
     hours: h.hours,
@@ -643,7 +706,7 @@ export async function boardBot(
     interests: json<string[]>(r.interests, []).map((x) => clip(one(x), 60)),
     model,
     feed: feed.map((f) => ({ slug: bot.slug, name: bot.name, ts: f.ts, words: actionWords(f.t, f.p) })),
-    activity: json<{ ts: string; t: string; p: string }[]>(r.activity, []).map((a) => activityLine(a.t, a.p, a.ts)),
+    activity: json<{ ts: string; t: string; p: string; r?: string | null }[]>(r.activity, []).map((a) => activityLine(a.t, a.p, a.ts, a.r ?? null)),
     refusal: refusalOf(json(r.refusal, null)),
     act: actOf(json(r.act, null)),
     refusedRun: Number(r.run) || 0,
@@ -654,6 +717,9 @@ export async function boardBot(
     modelAgo: model ? ago(model.ts, now) : "",
     window: { allowed: Number(win[0]) || 0, total: Number(win[1]) || 0 },
     goal: Number.isFinite(goal) && goal > 0 ? goal : null,
+    wev: worldEvents(jsonl),
+    latency: latencyOf(jsonl),
+    notes,
   };
 }
 
@@ -671,14 +737,12 @@ export function mergeFeed(cards: { feed: FeedItem[] }[], n = 30): FeedItem[] {
     .slice(0, n);
 }
 
-// ---- Over the shoulder: a large view of one bot, opened from its desk ----
 
 const SHOT_FRESH_MS = 10 * 60_000;
 export type TracePage = { url: string; domain: string; title: string; text: string };
 export type FeedRow = { ts: string; type: string; words: string; verdict: "allowed" | "refused" | "failed"; reason: string; thought: string };
 export type Shoulder = { shot: { at: string } | null; page: TracePage | null; feed: FeedRow[]; thought: string };
 
-/** The page in a trace's prompt ("## Current page" / URL: / Title: / Text:), as the bot read it; null when none is open. */
 export function tracePage(prompt: string, maxText = 6000): TracePage | null {
   const i = prompt.indexOf("## Current page");
   if (i < 0) return null;
@@ -744,10 +808,6 @@ export async function shoulder(ws: string, db: string | null, now: number): Prom
   };
 }
 
-// ---- The family's web activity: the WEB terminal in the world shows what the bots really browsed ----
-// From each running bot's actions table: open, follow, read and back are pages, search a search. A row is marked
-// refused (verdict "rejected…"), captcha (Cloudflare, a 403 or a captcha in the verdict or result), empty (an empty
-// page or 0 chars) or ok, in that order.
 const WEB_TYPES = "('open','follow','read','back','search')";
 type WebMark = "ok" | "refused" | "captcha" | "empty";
 export type WebEvent = { slug: string; name: string; ts: string; ago: string; kind: "web" | "search"; domain: string; title: string; query: string; mark: WebMark; reason: string };
@@ -756,7 +816,6 @@ export type WebPage = { slug: string; name: string; ts: string; ago: string; dom
 export type WebData = { at: string; events: WebEvent[]; today: WebToday; perBot: Record<string, { lastTs: string; domain: string }>; recent_pages: WebPage[] };
 type Deny = { domains: string[]; paths: string[] };
 
-/** common-data/denylist.txt: "domain:<host>" blocks the host and its subdomains, "path:<segment>" any path holding it. */
 export function parseDenylist(text: string): Deny {
   const out: Deny = { domains: [], paths: [] };
   for (const raw of text.split("\n")) {
@@ -769,9 +828,6 @@ export function parseDenylist(text: string): Deny {
 
 const SEARCH_HOSTS = /(^|\.)(google|bing|duckduckgo|yahoo|yandex|baidu|startpage|ecosia|brave|searx[a-z]*|search)\./;
 
-/** A page the owner would approve on the floating screens: an allowed open or follow of an http(s) page with
- *  a title and at least 500 characters read, nothing refused, blocked or empty about it, not on the denylist, and not a
- *  search engine or a sign-in page. The page's address, or null when it is out. */
 export function validPage(row: { t: string; p: string | null; v: string; r: string | null }, deny: Deny): string | null {
   if (row.t !== "open" && row.t !== "follow") return null;
   if (!/^allowed/i.test(row.v ?? "") || webMark(row.v ?? "", row.r) !== "ok") return null;
@@ -795,8 +851,6 @@ export function validPage(row: { t: string; p: string | null; v: string; r: stri
 }
 type WebRow = { ts: string; t: string; p: string | null; v: string; r: string | null };
 
-/** One query per bot: its last 20 web actions, today's counts (pages opened = open and follow allowed; searches allowed;
- *  refused), and its latest allowed web action. `today` is local midnight as the bots write ts ("2026-10-31T00:00:00"). */
 function webSql(today: string): string {
   return `SELECT
   (SELECT json_group_array(json_object('ts', ts, 't', action_type, 'p', payload, 'v', substr(verdict, 1, 300), 'r', substr(result, 1, 400))) FROM (
@@ -815,10 +869,13 @@ export function webMark(verdict: string, result: string | null): WebMark {
   return "ok";
 }
 
-// Why a row was refused, in plain words: the engine's standing phrases shortened; anything else is the
-// verdict's own text cut to about 110 characters at a sentence end.
 const REASONS: [RegExp, string | ((m: RegExpExecArray) => string)][] = [
   [/you have read this site enough today/i, "site read enough today; blocked until tomorrow"],
+  [/Done already today: you searched/i, "same search as earlier today"],
+  [/Done already this episode: you searched/i, "same search twice in one episode"],
+  [/Done already: the note .* exists/i, "a note that already exists"],
+  [/Done already: you posted that in the room/i, "the same room post again"],
+  [/Done already today: you changed your goal/i, "goal already changed today; one change a day"],
   [/you searched that today; the answer did not change/i, "same search as earlier today"],
   [/already searched .* this episode/i, "same search twice in one episode"],
   [/refused or done already today/i, "refused or done earlier today; blocked until tomorrow"],
@@ -832,8 +889,6 @@ const REASONS: [RegExp, string | ((m: RegExpExecArray) => string)][] = [
 ];
 const NOTE_MAX = 110;
 
-/** The verdict text after "rejected:" in plain words, about 110 characters at most, cut at a sentence end when one is
- *  near enough (else at a word, with "…"). */
 export function refusalWords(verdict: string): string {
   const text = one(verdict.replace(/^(rejected|failed):\s*/i, ""));
   for (const [re, out] of REASONS) {
@@ -847,7 +902,6 @@ export function refusalWords(verdict: string): string {
   return text.slice(0, head.lastIndexOf(" ") > 40 ? head.lastIndexOf(" ") : NOTE_MAX).replace(/[\s,;:.-]+$/, "") + "…";
 }
 
-/** A row's note: the refusal in plain words, "captcha or access wall" or "empty page"; empty for an ok row. */
 export function webReason(mark: WebMark, verdict: string): string {
   if (mark === "refused") return refusalWords(verdict) || "refused";
   if (mark === "captcha") return "captcha or access wall";
