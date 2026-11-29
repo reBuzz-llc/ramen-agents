@@ -95,3 +95,26 @@ def test_on_linux_each_script_says_it_is_macos_only_and_stops(tmp_path, linux_un
                        stdin=subprocess.DEVNULL, timeout=30)
     assert (r.returncode, r.stdout, r.stderr) == (1, line + "\n", "") and not calls.exists()
     assert sorted(p.name for p in (home / "bots").iterdir()) == ["scripts"]      # nothing made beside the scripts
+
+
+def _node(tmp_path: Path, uname: Path, version: str) -> tuple[Path, Path, dict]:
+    """A Mac with Python 3.12 and the given Node.js: the run reaches step 2's Node line."""
+    home, calls, env = _home(tmp_path, uname)
+    stub = tmp_path / "stub"
+    _tool(stub, "python3.12", 'case "$*" in *platform*) echo 3.12.0 ;; esac\nexit 0\n')
+    major = version.lstrip("v").split(".")[0]
+    _tool(stub, "node", f'[ "$1" = --version ] && {{ echo {version}; exit 0; }}\n[ {major} -ge 22 ]\n')
+    return home, calls, {**env, "RAMEN_ENGINE": str(tmp_path / "no-engine")}
+
+
+def test_a_node_older_than_peek_needs_is_named_and_with_no_terminal_nothing_is_installed(tmp_path, macos_uname):
+    home, calls, env = _node(tmp_path, macos_uname, "v20.11.0")
+    r = subprocess.run(["sh", "scripts/install.sh"], cwd=home / "bots", env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
+    assert r.returncode == 1 and not calls.exists()
+    assert "Node.js v20.11.0 is older than Peek needs (22 or newer)" in r.stdout and "brew install node" in r.stdout
+
+
+def test_node_22_is_enough(tmp_path, macos_uname):
+    home, calls, env = _node(tmp_path, macos_uname, "v22.17.0")
+    r = subprocess.run(["sh", "scripts/install.sh"], cwd=home / "bots", env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
+    assert "ok       Node.js v22.17.0" in r.stdout and "older than Peek needs" not in r.stdout and not calls.exists()
