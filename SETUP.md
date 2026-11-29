@@ -35,8 +35,9 @@ own domain and, if you like, your direction for the agents in one sentence. The 
 `common-data/local/family.toml`, which git ignores, so updating never touches them. Every card reads them.
 
 Then it offers to add a free model key (`sh scripts/add-key.sh zai` says where the key is made, reads it without
-showing it and tests it), asks which optional members to start, starts the family and opens the dashboard at
-http://127.0.0.1:3000.
+showing it and tests it), asks which optional members to start, starts the family, sets up Peek, the team's board, at http://127.0.0.1:3100
+(it asks you to type yes; without a terminal it names the command, `sh scripts/peek.sh setup`) and opens the dashboard
+at http://127.0.0.1:3000.
 
 Run it again to change an answer (the current one is the default), or use the dashboard's first-run page
 (http://127.0.0.1:3000/setup). For an AI coding agent or a second Mac: write the file and run
@@ -45,7 +46,7 @@ Run it again to change an answer (the current one is the default), or use the da
 ## 4. Watch the first day
 
 On the dashboard each member sits at its desk with a screen showing what it is doing. Within the hour Lead Gen lists
-its first leads on the Leads board (`/boards/leads`). Fewer than 1 in 5 of its actions refused is healthy (the Work
+its first leads on the Leads board, in Peek (http://127.0.0.1:3100/leads). Fewer than 1 in 5 of its actions refused is healthy (the Work
 plan page shows the share). Stop a member with its Stop button; the others are told and plan around it.
 
 `sh scripts/check-setup.sh` (or `python3 scripts/setup-check.py`) says what is still missing, one line each, and where
@@ -62,7 +63,8 @@ to get it.
   page), drop text files in `the-ceo/raw/`. To change a setting, put it in `<member>/config.local.toml` or
   `common-data/configs/local.toml` (both git-ignored; the value there wins). See [docs/your-family.md](docs/your-family.md).
 - **Reach it from your phone or another computer:** [docs/remote-access.md](docs/remote-access.md).
-- **A hosted team portal instead of the local board:** [docs/advanced.md](docs/advanced.md).
+- **Peek, the team's board:** [docs/peek.md](docs/peek.md). A hosted portal for a team in several places instead:
+  [docs/advanced.md](docs/advanced.md).
 
 ## Updating
 
@@ -89,4 +91,6 @@ cd ~/Projects/bot && git remote add origin <your private engine repository> && g
 `sh scripts/push-all.sh` then pushes both, and `sh scripts/update.sh` still takes improvements from `starter`.
 
 Not in git, so back them up yourself: `common-data/keys/`, `common-data/local/` (your answers and overlays),
-`common-data/local-board.sqlite3` (the boards), each member's `workspace/` (its memory) and `the-ceo/raw/`.
+Peek's data in `~/Projects/portal/.data/` (the boards; `sh scripts/update.sh` also keeps the newest three copies in
+`common-data/peek/backups/`), `common-data/local-board.sqlite3` if you still use the dashboard's board, each member's
+`workspace/` (its memory) and `the-ceo/raw/`.

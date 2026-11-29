@@ -1,10 +1,12 @@
 # The Leads board
 
 One board holds every lead: one row per business. The bots fill it, and the people on your team work it. It lives on
-this Mac, in `common-data/local-board.sqlite3`, and the dashboard shows it at http://127.0.0.1:3000/boards/leads:
-sort and filter by any column, edit a cell in place, add a row, import a CSV (columns matched by name; an import never
-overwrites a filled cell) and export the board as CSV. Nothing needs creating: the board is there after
-`sh scripts/install.sh`. To run it on a hosted team portal instead, see [advanced.md](advanced.md).
+this Mac in Peek, the team's board, at http://127.0.0.1:3100/leads ([peek.md](peek.md); `sh scripts/setup.sh` sets it
+up). An install that has not moved to Peek yet keeps it in `common-data/local-board.sqlite3`, shown by the dashboard at
+http://127.0.0.1:3000/boards/leads; `sh scripts/peek.sh setup` moves it on your typed yes. On the dashboard's board you
+can sort and filter by any column, edit a cell in place, add a row, import a CSV (columns matched by name; an import
+never overwrites a filled cell) and export the board as CSV. The columns below are the same on both. To run it on a
+hosted team portal instead, see [advanced.md](advanced.md).
 
 ## Who writes what
 

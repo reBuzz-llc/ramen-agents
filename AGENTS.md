@@ -61,8 +61,10 @@ only what they tell you: never invent a company detail, a person or a figure.
   Which providers take a key, and how each stands (usable, unusable with its reason, set aside, not judged yet), is
   `common-data/providers.json`; `sh scripts/add-key.sh --list` prints every name. Never suggest one marked unusable or set
   aside, or one not judged yet.
-- **The boards** (Leads, Tasks, Packages) are `common-data/local-board.sqlite3`, served by the dashboard at `/boards`.
-  Change rows through those pages or the board API, never with SQL.
+- **The boards** (Leads, Tasks, Packages) are Peek, on this Mac at http://127.0.0.1:3100 (`sh scripts/peek.sh setup`
+  sets it up on the person's typed yes; docs/peek.md). An install that has not moved yet still uses the dashboard's
+  board, `common-data/local-board.sqlite3` at http://127.0.0.1:3000/boards. Change rows through the pages or the board
+  API, never with SQL.
 - **Start, stop, restart:** the dashboard's Stop and Start, or `sh scripts/restart-bot.sh <slug>`. A member with a
   STOP file was stopped by the person: never start it without their word, and never `launchctl kickstart -k` a member.
 - **Updating:** `sh scripts/update.sh --check` shows what would change and changes nothing; `sh scripts/update.sh`

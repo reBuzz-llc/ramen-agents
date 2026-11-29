@@ -5,8 +5,8 @@ things on the internet, so each one says what it takes.
 
 ## A hosted team portal instead of the local board
 
-By default the Leads, Tasks and Packages boards live on this Mac (`common-data/local-board.sqlite3`, served by the
-dashboard). If your team works from several places and you want a web app where people take leads and tasks and
+By default the Leads, Tasks and Packages boards live on this Mac in Peek, at http://127.0.0.1:3100 ([peek.md](peek.md)),
+which only this Mac can open. If your team works from several places and you want a web app where people take leads and tasks and
 record what they sent, the `portal` branch of the starter is that app. It speaks the same board API, so the agents
 and the Validator work with either one.
 
@@ -28,11 +28,12 @@ are accounts of yours, made by you; no agent signs up for anything.
 
    From then on the agents, the Validator and the dashboard read and write the boards in the portal. The dashboard's
    Boards pages say so and link there. `python3 scripts/setup-check.py --probe` tests each key.
-4. Move what is already on the local board: export each board as CSV from its page and import it in the portal.
+4. Move what is already on your board: export each board as CSV from its page and import it in the portal.
 5. A hosted portal's safety net (a nightly standby copy to a second free database, and the dashboard's warnings
    before a quota runs out): [portal-database.md](portal-database.md). Peek on this computer needs neither.
 
-To go back, remove `portal_url` from `local.toml` and restart the dashboard; the local board is where you left it.
+To go back, set `portal_url` in `local.toml` to what it was before (Peek on this Mac is `http://127.0.0.1:3100`; no
+line at all is the dashboard's board) and restart the dashboard. Each board is where you left it.
 
 ## Tailscale Funnel (publishing to the internet)
 

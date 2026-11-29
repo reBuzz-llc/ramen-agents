@@ -23,13 +23,16 @@ again), and the others are told and plan around it. `sh scripts/restart-bot.sh <
 
 ## The boards
 
-The family's output lives in one file on this Mac, `common-data/local-board.sqlite3`, served by the dashboard:
+The family's output lives on this Mac in Peek, the team's board, at http://127.0.0.1:3100 ([peek.md](peek.md)):
+Leads, Tasks (the queue), Packages, Samples and Follow up. `sh scripts/setup.sh` sets it up. An install that has not
+moved to Peek yet keeps the boards in `common-data/local-board.sqlite3`, served by the dashboard at
+http://127.0.0.1:3000/boards; `sh scripts/peek.sh setup` moves them on your typed yes.
 
-- **Leads** (`/boards/leads`): one row per business. Lead Gen lists them; your team owns Status, Result and the other
+- **Leads** (Peek `/leads`, the dashboard's `/boards/leads`): one row per business. Lead Gen lists them; your team owns Status, Result and the other
   people's columns, and no bot writes over a cell a person filled. Import an existing list with "Import CSV" on that
   page. Every column and who writes it: [leads-board.md](leads-board.md).
-- **Tasks** (`/boards/tasks`): The CEO's tasks for your team.
-- **Packages** (`/boards/packages`): the offers The CEO publishes, which Lead Gen and the drafts use by exact name.
+- **Tasks** (Peek `/queue`, the dashboard's `/boards/tasks`): The CEO's tasks for your team.
+- **Packages** (Peek `/packages`, the dashboard's `/boards/packages`): the offers The CEO publishes, which Lead Gen and the drafts use by exact name.
 
 The pages sort, filter and edit in place; every change is kept in the row's history. Nothing on them leaves the Mac.
 
