@@ -1,0 +1,48 @@
+{
+ "_note": "What is called what in a ramen-agents family. The dashboard shows it under Settings > Glossary. Add a line of your own when something new gets a name.",
+ "updated": "2026-11-29",
+ "sections": [
+  {
+   "title": "The family",
+   "items": [
+    {"term": "the family", "what": "Your AI members together: The CEO, Lead Gen and the Package Designer start by default; the Research Analyst and Scout are optional. docs/your-family.md says what each does."},
+    {"term": "The CEO", "what": "Decides what the family works on, writes tasks for your team on the Tasks board and publishes service packages to the Packages board. Its proposals wait for your Approve under Decisions waiting for you."},
+    {"term": "Lead Gen", "what": "Reads businesses' own websites and public listings in your market, spots a gap one of your packages fixes, and lists the business on the Leads board."},
+    {"term": "Package Designer", "what": "Researches what comparable companies offer and charge, and hands The CEO concrete packages."},
+    {"term": "Research Analyst", "what": "Optional. Answers one research question at a time from public pages, with sources."},
+    {"term": "Scout", "what": "Optional. Finds free, card-free tools and data sources, and watches the terms of the providers the family uses."},
+    {"term": "Validator", "what": "Always on. Checks every write against your rules before it lands, and flags what is off afterwards. docs/validator-rules.md lists the rules."},
+    {"term": "your team", "what": "The people who work with the family: they own Status, Result and the other people's columns on the Leads board, and no member writes over a cell a person filled."}
+   ]
+  },
+  {
+   "title": "Places",
+   "items": [
+    {"term": "the dashboard", "what": "This app, at http://127.0.0.1:3000: the members, their goals, what waits for your decision, the Work plan and Settings."},
+    {"term": "Peek", "what": "The team's board on this Mac, at http://127.0.0.1:3100: Leads, Tasks, Packages, Samples and Follow up, with each row's history. sh scripts/peek.sh setup sets it up; docs/peek.md says more."},
+    {"term": "the dashboard's board", "what": "The board an install used before Peek: common-data/local-board.sqlite3, shown at /boards. sh scripts/peek.sh setup moves its rows to Peek on your typed yes; sh scripts/peek.sh back returns to it."},
+    {"term": "the Leads board", "what": "One row per business. docs/leads-board.md lists every column and who writes it."},
+    {"term": "Decisions waiting for you", "what": "The dashboard's list of what needs your word, The CEO's roster proposals among them: Approve or Decline, with an optional note."},
+    {"term": "the Work plan", "what": "Each member's plan card: its goals, and what it can and cannot do."}
+   ]
+  },
+  {
+   "title": "Files and settings",
+   "items": [
+    {"term": "family.toml", "what": "Your answers to sh scripts/setup.sh (company, what you sell, who buys it, your market), in common-data/local/. Git ignores it, so an update never meets it."},
+    {"term": "an overlay", "what": "common-data/configs/local.toml (a setting for every member) or <member>/config.local.toml (one member): only the keys you change, in the same tables as the tracked config."},
+    {"term": "a model key", "what": "A free key from a model provider, added with sh scripts/add-key.sh <provider>; one is enough to start. It lives in common-data/keys/ and is never printed."},
+    {"term": "the provider chain", "what": "The model providers the members ask, in order (provider_chain in common-data/configs/web-bots.toml; change it in local.toml)."},
+    {"term": "a STOP file", "what": "What the dashboard's Stop button writes in a member's folder: the member stays stopped, even after a reboot, until you press Start."}
+   ]
+  },
+  {
+   "title": "Keeping it running",
+   "items": [
+    {"term": "an update", "what": "sh scripts/update.sh: brings the newest starter and engine, keeps your keys, answers and edits, and can roll back (--rollback)."},
+    {"term": "the setup check", "what": "sh scripts/check-setup.sh: says what is still missing."},
+    {"term": "a restart", "what": "sh scripts/restart-bot.sh <slug>, or the dashboard's Stop and Start. It refuses a member you stopped."}
+   ]
+  }
+ ]
+}

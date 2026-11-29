@@ -36,3 +36,10 @@ test("the search: every word in the term, meaning or section title, across secti
   assert.deepEqual(filterGlossary(s, "rhythms tick").flatMap((x: { items: { term: string }[] }) => x.items.map((i) => i.term)), ["the tick"]);
   assert.deepEqual(filterGlossary(s, "nothing-like-this"), []);
 });
+
+test("the starter ships a glossary: it parses, every section has terms, and it names the members that ship", async () => {
+  const shipped = parseGlossary(JSON.parse(await readFile(path.join(import.meta.dirname, "..", "..", "common-data", "glossary.json"), "utf8")));
+  assert.ok(shipped.sections.length >= 3 && shipped.sections.every((s) => s.items.length > 0));
+  const terms = shipped.sections.flatMap((s) => s.items.map((i) => i.term));
+  for (const m of ["The CEO", "Lead Gen", "Package Designer", "Research Analyst", "Scout", "Validator", "Peek"]) assert.ok(terms.includes(m), m);
+});
