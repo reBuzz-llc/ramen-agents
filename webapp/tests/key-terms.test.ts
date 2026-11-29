@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 // @ts-expect-error TS5097
 import { needsTermsScript, TERMS_FIRST } from "../lib/key-terms.ts";
 
@@ -10,6 +10,10 @@ test("a Gemini key goes through the script that asks; other keys do not", () => 
   assert.equal(needsTermsScript("gemini"), true);
   for (const name of ["groq", "zai", "openrouter", "tavily"]) assert.equal(needsTermsScript(name), false);
   assert.match(TERMS_FIRST, /sh scripts\/add-key\.sh gemini/);
+  assert.ok(TERMS_FIRST.trim().length > 40, "the refusal always says what to do");
+  // the dashboard reaches it through lib/ext-key-terms.ts (written by the maintainers' sync): it must be this file's
+  const ext = new URL("../lib/ext-key-terms.ts", import.meta.url);
+  if (existsSync(ext)) assert.match(readFileSync(ext, "utf8"), /export \{ needsTermsScript, TERMS_FIRST \} from "\.\/key-terms";/);
 });
 
 test("every path that saves a key refuses Gemini before it saves", () => {
