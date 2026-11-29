@@ -56,7 +56,7 @@ The profile button at the top right opens Settings (`/settings`):
 - **Remote access:** Tailscale state, the tailnet address, what it forwards to, and who may open it.
 - **Notifications:** what the bell watches for.
 - **Reports:** the team's numbers and key results, the Validator's refusal report and its near-duplicate packages.
-- **About:** versions, the Apple design kit's freshness with a Check now button, and the bot code's latest commit.
+- **About:** versions and the bot code's latest commit.
 
 ## Apple theme
 

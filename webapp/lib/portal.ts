@@ -5,8 +5,7 @@
 // portal's checkout with `node --env-file=.env.local scripts/api-key.mjs dashboard board:read`. The board is kept in
 // common-data/shared-state/portal-leads-cache-dashboard.json so each read pulls only what changed (lib/lead-rows.ts).
 // That file is the dashboard's own: portal-leads-cache.json is the engine's and the Validator's shared copy (another
-// shape, its own lock), which the dashboard never reads or writes; one file for both made each side throw the other's
-// copy away and pull the whole board again.
+// shape, its own lock), which the dashboard never reads or writes.
 // docs/setup-queue.md step 9, docs/portal-database.md.
 import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";

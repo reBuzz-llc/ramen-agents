@@ -1,6 +1,5 @@
 // The dashboard keeps its leads cache in its own file: portal-leads-cache.json is the engine's and the Validator's
-// shared copy (another shape, its own lock), and one file for both made each side throw the other's away and pull the
-// whole board again. lib/portal.ts imports app modules, so it is read as text here.
+// shared copy, with another shape and its own lock. lib/portal.ts imports app modules, so it is read as text here.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
