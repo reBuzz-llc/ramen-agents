@@ -97,6 +97,11 @@ export default function RosterProposalActions({ id, action, draft }: { id: strin
         </button>
       </div>
       {busy === "approve" && (action === "start" || action === "stop") ? <p className="text-xs text-muted">Working: a start or stop can take two minutes.</p> : null}
+      {action === "create" || action === "retire" ? (
+        <p className="text-xs text-muted">
+          Approve records your yes; {action === "create" ? "the new member" : "the retirement"} is not applied automatically yet. The record says the steps by hand.
+        </p>
+      ) : null}
       {error ? <p className="text-xs text-bad">{error}</p> : null}
     </div>
   );
