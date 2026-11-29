@@ -1,7 +1,7 @@
 // Where the boards live, Node imports only (the tests load it with Node's own runner): common.toml's `[leads] portal_url`.
 // It points at this dashboard by default ("http://127.0.0.1:3000"): the local board in common-data/local-board.sqlite3
 // (lib/local-board.ts), read here straight from the file. Any other address is the hosted portal, read over
-// its API with the dashboard's key (lib/portal.ts): Peek on this Mac (port 3100, scripts/peek.sh), or a hosted portal. docs/boards.md.
+// its API with the dashboard's key (lib/portal.ts): Peek on this Mac (port 3100, scripts/peek.sh), or a hosted portal. docs/peek.md (Peek) and docs/portal-database.md (a hosted one).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
