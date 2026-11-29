@@ -133,9 +133,22 @@ sh scripts/install-launchd.sh >/dev/null && echo "  ok       the always-on servi
 # a member's check reads the board, so give the dashboard time to come up first
 i=0; until curl -s -o /dev/null -m 2 http://127.0.0.1:3000/ || [ "$i" -ge 45 ]; do i=$((i+1)); sleep 1; done
 # a new family's board is Peek on this Mac; a board that already holds rows moves only on your yes (sh scripts/peek.sh setup)
+# Peek's setup asks for a typed yes, so it runs here only at a terminal, its lines on screen (and in the log).
 if ! grep -q '^portal_url' common-data/configs/local.toml 2>/dev/null && [ "$(python3 scripts/peek_setup.py local-rows)" = 0 ]; then
-  if sh scripts/peek.sh setup >common-data/logs/peek-setup.log 2>&1; then echo "  ok       the board: Peek (http://127.0.0.1:3100)"
-  else echo "  note     the board is the dashboard's for now (http://127.0.0.1:3000/boards); Peek: common-data/logs/peek-setup.log, then sh scripts/peek.sh setup"; fi
+  if [ ! -t 0 ]; then
+    echo "  note     the board: Peek is not set up yet; it asks you to type yes, so in Terminal run:  sh scripts/peek.sh setup"
+    echo "           until then the board is the dashboard's (http://127.0.0.1:3000/boards)"
+  else
+    echo "  ...      the board: Peek (sh scripts/peek.sh setup; its lines also go to common-data/logs/peek-setup.log)"
+    rm -f common-data/logs/peek-setup.status
+    { sh scripts/peek.sh setup 2>&1; echo $? > common-data/logs/peek-setup.status; } | tee common-data/logs/peek-setup.log
+    if [ "$(cat common-data/logs/peek-setup.status 2>/dev/null)" = 0 ]; then echo "  ok       the board: Peek (http://127.0.0.1:3100)"
+    else
+      echo "  note     Peek is not set up (the lines above say why); until then the board is the dashboard's (http://127.0.0.1:3000/boards)."
+      echo "           Fix that, then run:  sh scripts/peek.sh setup"
+    fi
+    rm -f common-data/logs/peek-setup.status
+  fi
 fi
 STARTED=0
 for m in $MEMBERS; do
