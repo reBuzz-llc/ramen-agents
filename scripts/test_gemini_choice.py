@@ -18,7 +18,7 @@ WEB = '[model]\nprovider_chain = ["zai", "gemini"]\npersonal_closed = ["gemini"]
 
 
 @pytest.fixture
-def root(tmp_path):
+def root(tmp_path, macos_uname):      # macos_uname: tmp_path / "os-answer" (conftest.py)
     (tmp_path / "common-data" / "configs").mkdir(parents=True)
     (tmp_path / "common-data" / "configs" / "web-bots.toml").write_text(WEB)
     return tmp_path
@@ -78,7 +78,7 @@ def _add_key(root: Path, stdin: str) -> subprocess.CompletedProcess:
     (root / "common-data").mkdir(exist_ok=True)
     shutil.copy(HERE.parent / "common-data" / "providers.json", root / "common-data" / "providers.json")  # 947: the list add-key.sh reads
     return subprocess.run(["sh", "scripts/add-key.sh", "gemini"], cwd=root, input=stdin, text=True, capture_output=True,
-                          env={**os.environ, "HOME": str(root)})
+                          env={**os.environ, "HOME": str(root), "PATH": f"{root / 'os-answer'}{os.pathsep}{os.environ['PATH']}"})
 
 
 def test_with_no_answer_no_key_is_saved_and_the_terms_were_shown(root):
@@ -102,6 +102,7 @@ def _at_a_terminal(root: Path, answers: list[str]) -> str:
     if pid == 0:
         os.chdir(root)
         os.environ["HOME"] = str(root)
+        os.environ["PATH"] = f"{root / 'os-answer'}{os.pathsep}{os.environ['PATH']}"
         os.execvp("sh", ["sh", "scripts/add-key.sh", "gemini"])
     out, end, left = "", time.time() + 20, list(answers)
     while time.time() < end:

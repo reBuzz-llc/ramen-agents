@@ -11,6 +11,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -20,7 +22,7 @@ def _tool(folder: Path, name: str, body: str) -> None:
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
 
-def _home(tmp_path: Path) -> tuple[Path, Path, dict]:
+def _home(tmp_path: Path, uname: Path) -> tuple[Path, Path, dict]:
     home, stub = tmp_path / "home", tmp_path / "stub"
     (home / "bots" / "scripts").mkdir(parents=True)
     stub.mkdir()
@@ -30,7 +32,7 @@ def _home(tmp_path: Path) -> tuple[Path, Path, dict]:
     _tool(stub, "xcode-select", "echo /Library/Developer\n")
     for name in ("python3", "python3.11", "python3.12", "python3.13", "node"):
         _tool(stub, name, "exit 1\n")
-    env = {**os.environ, "HOME": str(home), "PATH": f"{stub}:/usr/bin:/bin"}
+    env = {**os.environ, "HOME": str(home), "PATH": f"{uname}:{stub}:/usr/bin:/bin"}   # uname: conftest.py
     return home, tmp_path / "calls", env
 
 
@@ -62,19 +64,33 @@ def _at_terminal(cwd: Path, env: dict, answer: str) -> str:
     return out
 
 
-def test_with_no_terminal_it_names_the_command_and_installs_nothing(tmp_path):
-    home, calls, env = _home(tmp_path)
+def test_with_no_terminal_it_names_the_command_and_installs_nothing(tmp_path, macos_uname):
+    home, calls, env = _home(tmp_path, macos_uname)
     r = subprocess.run(["sh", "scripts/install.sh"], cwd=home / "bots", env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     assert r.returncode == 1 and "brew install python@3.12" in r.stdout and not calls.exists()
 
 
-def test_no_at_the_terminal_installs_nothing(tmp_path):
-    home, calls, env = _home(tmp_path)
+def test_no_at_the_terminal_installs_nothing(tmp_path, macos_uname):
+    home, calls, env = _home(tmp_path, macos_uname)
     out = _at_terminal(home / "bots", env, "n")
     assert "[Y/n]" in out and "when you are ready" in out and not calls.exists()
 
 
-def test_yes_at_the_terminal_runs_brew(tmp_path):
-    home, calls, env = _home(tmp_path)
+def test_yes_at_the_terminal_runs_brew(tmp_path, macos_uname):
+    home, calls, env = _home(tmp_path, macos_uname)
     out = _at_terminal(home / "bots", env, "y")
     assert calls.read_text().strip() == "brew install python@3.12" and "brew install python@3.12 failed" in out      # a failed install stops here
+
+
+@pytest.mark.parametrize("script, line", [
+    ("install.sh", "ramen-agents installs on macOS only for now (this is Linux). Linux and Windows (WSL) come later."),
+    ("setup.sh", "ramen-agents runs on macOS only for now (this is Linux)."),
+    ("add-key.sh", "ramen-agents runs on macOS only for now (this is Linux)."),
+])
+def test_on_linux_each_script_says_it_is_macos_only_and_stops(tmp_path, linux_uname, script, line):
+    home, calls, env = _home(tmp_path, linux_uname)
+    shutil.copy(HERE / script, home / "bots" / "scripts" / script)
+    r = subprocess.run(["sh", f"scripts/{script}", "zai"], cwd=home / "bots", env=env, capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL, timeout=30)
+    assert (r.returncode, r.stdout, r.stderr) == (1, line + "\n", "") and not calls.exists()
+    assert sorted(p.name for p in (home / "bots").iterdir()) == ["scripts"]      # nothing made beside the scripts

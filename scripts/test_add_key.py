@@ -22,7 +22,7 @@ KEY = "-".join(["made", "up", "z" * 26])  # built here, so no file holds a key-s
 
 
 @pytest.fixture()
-def root(tmp_path: Path) -> Path:
+def root(tmp_path: Path, macos_uname: Path) -> Path:      # macos_uname: tmp_path / "os-answer" (conftest.py)
     (tmp_path / "scripts").mkdir()
     for f in ("add-key.sh", "setup-check.py", "gemini_choice.py"):
         shutil.copy(HERE / f, tmp_path / "scripts" / f)
@@ -34,7 +34,8 @@ def root(tmp_path: Path) -> Path:
 
 def add_key(root: Path, name: str, stdin: str = KEY + "\n") -> subprocess.CompletedProcess:
     return subprocess.run(["sh", "scripts/add-key.sh", name], cwd=root, input=stdin, text=True, capture_output=True,
-                          env={**os.environ, "HOME": str(root), "RAMEN_ENGINE": str(root / "no-engine")}, timeout=60)
+                          env={**os.environ, "HOME": str(root), "RAMEN_ENGINE": str(root / "no-engine"),
+                               "PATH": f"{root / 'os-answer'}{os.pathsep}{os.environ['PATH']}"}, timeout=60)
 
 
 def entry(name: str) -> dict:
