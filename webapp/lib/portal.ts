@@ -11,7 +11,7 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { BOTS_DIR } from "./bots";
-import { readPortalCached, type PortalCache } from "./lead-rows";
+import { readPeekCached as readPortalCached, type PeekCache as PortalCache } from "./lead-rows";
 import { allRows } from "./local-board";
 import { leadsSource } from "./portal-config";
 export { leadsSource, portalLocal, portalUrl, type PortalLocal } from "./portal-config";
