@@ -89,7 +89,7 @@ const PALETTES: Record<DayPhase["phase"], Palette> = {
   night: { sky: "#1d2547", glow: "#3b4a8a", rock: "#3a4466", rockDark: "#2c3452", snow: "#aab4cf", hill: "#2c4a3a", hillDark: "#223b2e", water: "#1c2d52", waterLight: "#3b5486", grass: "#3f6a4a", grassDark: "#34593e", stone: "#7c7f8c", stoneDark: "#666975" },
 };
 
-// ---- The upper band (owner 2026-11-02: "a mountain range"): the mountain range
+// ---- The upper band: the mountain range
 // over a lake as seen from its shore, drawn from a reference photo (kept out of the repo) and
 // redrawn in the world's pixel style. Left to right: the broad left massif as the broad snow mass,
 // the twin-peaked summit left of centre and tallest, the third peak, two more peaks, the last peak on the
@@ -416,7 +416,7 @@ export function drawShh(c: Ctx) {
   text(c, "shh", W / 2, LAKE_TOP + 14, { size: 6 });
 }
 
-/** A member's big screen on two posts (and the owner's 11-06 look): its name on a tab above, inside
+/** A member's big screen on two posts: its name on a tab above, inside
  *  its state as a badge, what it is doing and today's counts. Hovered, a long line scrolls; working, a light sweeps the
  *  top edge. */
 /** The face inside the screens and on their name tabs: JetBrains Mono once the page has loaded it. */
@@ -441,7 +441,7 @@ export function drawBigScreen(
     r(c, px + SCREEN.w - 8, py + SCREEN.h, 2, 8, "#4a4f57");
     return;
   }
-  // The owner, 2026-11-06: the name on a tab above the frame; inside, what the member
+  // the name on a tab above the frame; inside, what the member
   // is doing, today's counts over a thin meter, and a badge only when it is not working (working is the default). Every
   // word inside the frame and on the tab in JetBrains Mono at 14 CSS px with normal line spacing: the size in room pixels
   // comes from the canvas's scale, rounded to whole backing pixels, and capped where a phone's screen cannot hold 14 px.
@@ -627,7 +627,7 @@ export function drawFloating(
 }
 
 /** A bed mat in the sleeping corner; a retired bot's is grey, with a little "R" tag. */
-/** A short line under a sleeper's mat ("owner 12:32: <reason>"), cut to `w` room px with an ellipsis. */
+/** A short line under a sleeper's mat, cut to `w` room px with an ellipsis. */
 export function drawMatNote(c: Ctx, s: string, cx: number, y: number, w: number) {
   c.font = "3.5px ui-monospace, SFMono-Regular, Menlo, monospace";
   const t = fit(c, s, w);
@@ -1177,8 +1177,7 @@ export function drawBin(c: Ctx, x: number, y: number, count: number) {
   r(c, x, y + 7, 7, 1, "#374151");
 }
 
-/** A bee carrying a line from the owner or a reply to the owner (owner, 15:36: "the bee doesn't look like a
- *  bee"): about 12 px, side view: an oval yellow body with three black stripes, a dark round head with a white eye,
+/** A bee carrying a line from the owner or a reply to the owner: about 12 px, side view: an oval yellow body with three black stripes, a dark round head with a white eye,
  *  two light-blue outlined wings over its back flapping between two frames at 8 Hz. It flips with its way and leans at
  *  most 15 degrees (insectPose), never spinning; a soft glow at night; the orange dot when it lands next. `t` null
  *  (reduced motion): wings still. */
@@ -1236,7 +1235,7 @@ export function drawBee(c: Ctx, p: { x: number; y: number }, o: { face: 1 | -1; 
   c.restore();
 }
 
-/** A butterfly carrying a message (owner, 10-31 15:20: "instead of paper planes make it butterflies"; redrawn
+/** A butterfly carrying a message (redrawn
  *): 13 px across, mirror-symmetric, two lobes a side with a notch, wings in the sender's shirt colour
  *  with a 1 px dark outline and light spots, a dark body, antennae with tips; it flaps open, half, up at about 5 Hz,
  *  flies in small hops and glides (wings held open), and flips and leans like the bee; a soft glow at night. The oldest

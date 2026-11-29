@@ -1,4 +1,3 @@
-// Run: npm test. The owner's private chat with one agent (2026-10-31): the chat file read with a torn last
 // line, the owner's post (one jsonl line and an inbox file in the bots' message shape), and the text rules.
 import { test } from "node:test";
 import assert from "node:assert/strict";

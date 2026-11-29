@@ -1,5 +1,4 @@
 #!/bin/sh
-# The public office's shared secret: common-data/keys/world-share.key, mode 600, 64 hex characters. The team portal signs
 # the office link with the same value (its WORLD_SHARE_SECRET). Never overwrites an existing key unless --rotate is given
 # (then every open link stops working, and the portal needs the new value).
 set -eu

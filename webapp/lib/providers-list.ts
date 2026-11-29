@@ -55,7 +55,7 @@ export function groupOf(p: ProviderEntry): Group {
   return p.free ? "free" : "paid";
 }
 
-/** What the mark says, in one line: "Unusable (owner, 2026-11-18): Pay-as-you-go from the first call." */
+/** What the mark says, in one line: "Unusable: Pay-as-you-go from the first call." */
 export function markLine(p: ProviderEntry): string {
   if (p.mark === null) return "Listed, not judged yet.";
   const who = p.mark === "rejected" ? "Set aside by the maintainers" : p.mark === "unusable" ? "Unusable" : "Usable";

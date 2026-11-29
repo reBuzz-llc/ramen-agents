@@ -23,7 +23,7 @@ import { describe, readBoard as readProposals } from "./ceo-proposals";
 // retired: the owner retired it (RETIRED.md in its folder, no launch agents): drawn on its own mat, "Bring back".
 /** `reason`: the first line of the STOP file, when a script wrote one (restart-bot.sh for a migration, e.g. "migration:
  *  tasks move, maintainer, back in ~20 min"); the owner's own Stop writes an empty file. */
-// by: whose STOP it is (the owner's from the dashboard starts "Owner: "; anything else is a script's), at: the
+// by: whose STOP it is, at: the
 // STOP file's time (HH:MM), reason: its first line without the "Owner: "
 export type Stopped = { slug: string; name: string; since: string; retired?: boolean; reason?: string; by?: "owner" | "script"; at?: string };
 
@@ -131,7 +131,6 @@ async function read(): Promise<Board> {
     await Promise.all(
       bots.map(async (bot) => {
         const ws = await workspaceDir(bot);
-        // retired by the owner (10-30: Start on a retired bot removed its STOP, and with no launch agents nothing ran)
         const retiredText = await readFile(/*turbopackIgnore: true*/ path.join(path.dirname(bot.configPath), "RETIRED.md"), "utf8").catch(() => null);
         if (retiredText !== null) {
           const date = /(\d{4}-\d{2}-\d{2})/.exec(retiredText)?.[1] ?? "";

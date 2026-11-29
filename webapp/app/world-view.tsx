@@ -372,8 +372,8 @@ export default function World({ data, below }: { data: Board; below?: React.Reac
   const members = useMemo(() => data.cards.slice(0, MAX_DESKS), [data.cards]);
   const order = useMemo(() => [...members.map((c) => ({ kind: "member" as const, slug: c.slug })), ...data.stopped.map((s) => ({ kind: "sleeper" as const, slug: s.slug }))], [members, data.stopped]);
 
-  // A new poll: into the room's simulation (debounced there); what really happened since the last one, animated (queue
-  // 40: one animation per bot per poll, from its newest action, its chat and its Validator flags); a minute of storm for
+  // A new poll: into the room's simulation (debounced there); what really happened since the last one, animated
+  // (one animation per bot per poll, from its newest action, its chat and its Validator flags); a minute of storm for
   // a failing provider.
   useEffect(() => {
     const now = performance.now();
@@ -717,7 +717,7 @@ export default function World({ data, below }: { data: Board; below?: React.Reac
         return { ...p0, angle: Number.isFinite(angle) ? angle : 0 };
       };
       const night = day.phase === "night";
-      // free flight (owner, 14:50): each on its own wandering path, a tile apart from the others
+      // free flight: each on its own wandering path, a tile apart from the others
       const flying = air.current.flights.filter((f) => f.phase === "loop");
       const spread = separate(flying.map((f) => wanderAt(f.wander, t, still)));
       for (const f of air.current.flights) {
@@ -926,7 +926,7 @@ export default function World({ data, below }: { data: Board; below?: React.Reac
   const chatSlug = READ_ONLY ? null : ([memberSlug, sleeperSlug].find((s): s is string => !!s && hasChat(s)) ?? null);
   const tabs: PanelTab[] = memberSlug ? (READ_ONLY ? ["info", "feed"] : ["info", "screen", "feed", ...(chatSlug ? (["chat"] as const) : [])]) : chatSlug ? ["info", "chat"] : [];
   const tab = tabs.includes(panel.tab) ? panel.tab : "info";
-  // the family's web list: its own view, from the WEB terminal only (owner, 10-31: the same list on every agent was noise)
+  // the family's web list: its own view, from the WEB terminal only
   const showWeb = win?.kind === "web";
   const tabbed = (
     <MemberTabs tabs={tabs} tab={tab} onTab={(t) => setPanel((p) => ({ ...p, tab: t }))} chatDot={!!chatSlug && unread.has(chatSlug)}>
@@ -1473,7 +1473,7 @@ function NowBlock({ now }: { now: { word: string; doing: string; counts: string;
   );
 }
 
-/** The members' screens as HTML over the canvas (owner: "still not readable": canvas text came out at
+/** The members' screens as HTML over the canvas (canvas text came out at
  *  about 7 px and blurred). Each box sits on its slot's room coordinates times the canvas's CSS scale, with the name
  *  tab on top (a state other than working as an orange badge), the four lines and the refused share over a meter, in
  *  JetBrains Mono at 14 px (13 px in the compact form, never smaller). A box under 120 px wide is compact: the tab and

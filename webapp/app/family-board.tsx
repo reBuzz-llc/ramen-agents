@@ -24,8 +24,8 @@ const TONE: Record<Tone, { text: string; dot: string }> = {
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** The live family: the office world (owner, 10-30) or, as "List", one card per running bot with the stopped ones in a
- *  grey row; then the team line. No list of latest outputs (owner, 10-30): the world's speech bubbles carry them.
+/** The live family: the office world or, as "List", one card per running bot with the stopped ones in a
+ *  grey row; then the team line. No list of latest outputs: the world's speech bubbles carry them.
  *  Polls /api/board every 12 s while the tab is visible; the choice of view is remembered in this browser. */
 export default function FamilyBoard({ initial, below }: { initial: Board | null; below?: React.ReactNode }) {
   const poll = usePoll<Board>("board", 12000);

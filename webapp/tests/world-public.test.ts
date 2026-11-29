@@ -79,7 +79,6 @@ test("a signed link: round trip, expiry, tampering, too long", () => {
   assert.equal(verifyToken("s3cret-s3cret-s3cret-s3cret-s3cret!", `${p}.${sig}.x`, now), null);
   assert.equal(verifyToken("s3cret-s3cret-s3cret-s3cret-s3cret!", signToken("s3cret-s3cret-s3cret-s3cret-s3cret!", "A", now + 86400), now), null); // a day: too long
   assert.equal(verifyToken("s3cret-s3cret-s3cret-s3cret-s3cret!", "", now), null);
-  // the vector the portal's lib/world-share.ts test checks too: both sides sign alike
   assert.equal(signToken("k", "Alex", 1800000000), "MTgwMDAwMDAwMC5BbGV4.YP9qU0VS1HwExzj97-LT6NDzpadm3yqe9p8jLuMWOP0");
 });
 

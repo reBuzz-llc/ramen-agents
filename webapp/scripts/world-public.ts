@@ -3,7 +3,6 @@
 //   GET /state  the masked state it polls (from the dashboard's /api/world-public, kept at most 15 s)
 //   anything    404
 // Both need a link signed by the team portal (?t=, then the x-world-token header or the cookie it sets): HMAC-SHA256 with the
-// secret in common-data/keys/world-share.key, two hours at most; a bad or expired one gets 403. 60 requests a minute per
 // address. One log line per request in common-data/logs/world-public.log (never the token). The owner exposes it with
 // `tailscale funnel --bg 3200` (docs/world-public.md); the dashboard itself stays on 127.0.0.1:3000, unexposed.
 //   node --experimental-strip-types scripts/world-public.ts

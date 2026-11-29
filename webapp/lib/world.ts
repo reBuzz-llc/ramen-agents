@@ -32,8 +32,7 @@ export const restUntil = (state: { word: string }) => /until (\d{2}:\d{2})/.exec
 export type Pt = { x: number; y: number }; // tiles
 export const MAX_DESKS = 10; // a place on the terrace for every family member
 
-// The scene (owner, 10-31: "I do not need the desk and UI that is only taking up space. I want bigger screens ... maybe
-// nature with mountains"): a mountain range over a lake at the back (rows
+// The scene: a mountain range over a lake at the back (rows
 // 0-5), a stone path along the shore (rows 5-6.5), and a terrace with two rows of five big screens, each on two posts
 // over a low stone wall with its member standing (or sitting on the wall) in front of it. One big tree at the right edge
 // shades the members the owner stopped; the post box (mailbox), the notice board (bulletin board) and the WEB
@@ -101,8 +100,7 @@ export const TREE_TRUNK = { x0: 22.4, y0: 6.0, x1: 23.6, y1: 7.4 };
 export const SIGNBOARD = { x: 18 * TILE + 4, y: 3.5 * TILE };
 export const PIER = { x: 318, y: 58, w: 16, h: 24 };
 
-// What stands on the ground (owner, 10-31: "characters are passing through objects like screens, looks
-// buggy"). Each object as it is drawn, in room px, and its footprint: the walker positions (tiles, the figure's top-left;
+// What stands on the ground. Each object as it is drawn, in room px, and its footprint: the walker positions (tiles, the figure's top-left;
 // its feet are one tile lower, its body about 12 px wide around x + 8 px) at which the figure would overlap the object
 // with its feet inside the object's height. Those are blocked for walking, so a figure is never drawn through an
 // object: whatever it overlaps, it stands wholly in front of (feet below the object's bottom: drawn after it) or wholly
@@ -155,7 +153,7 @@ export const figureKey = (pos: Pt) => (pos.y + 1) * TILE;
 export const screenKey = (place: { screen: Pt }) => place.screen.y * TILE + SCREEN.h;
 export const wallKey = (place: { spot: Pt }) => (place.spot.y + 1) * TILE - 6;
 
-// Walks are shortest paths on a quarter-tile grid (owner, 10-31: "characters are not taking the shortest path").
+// Walks are shortest paths on a quarter-tile grid.
 // Blocked: the lake, every obstacle's footprint (above) and the mats. A walker may enter its own mat only straight down
 // its column from above. Among the shortest paths the one with the fewest turns wins, so walks keep to the paths: the
 // shore path, the gaps between screens, the stone walk between the rows and the front edge.
@@ -526,10 +524,10 @@ export function screenFor(c: ScreenCard, o: { compact?: boolean; noise?: boolean
   return { ...out, foot: footer, four, mark };
 }
 
-/** Today's output as a plain count: "148 drafts today", "1 action today" (no "/goal" since the owner lifted the limits). */
+/** Today's output as a plain count: "148 drafts today", "1 action today". */
 const madeToday = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"} today`;
 
-/** The member's screen (the owner: "about the work, not the guards"): the header line (today's
+/** The member's screen: the header line (today's
  *  output against the goal, as line 1 was), then a feed of what it is doing, newest first: a first line "resting until
  *  HH:MM · why" (any state other than working) or "stuck: <the last refusal's reason>" (three refusals in a row), then
  *  its newest allowed actions with their times; page and search lines carry the orange square. The refused share, the
@@ -640,7 +638,7 @@ export type Panel = { open: boolean; tab: PanelTab };
 type PanelEvent = "member" | "screen" | "terminal" | "next" | "close" | "expand";
 
 /** A click picks the tab only when the panel is closed: a member opens it on Info, its screen on Screen. With the
- *  panel open, a click on another member or screen changes only the agent and keeps the tab (owner, 10-31: clicking one
+ *  panel open, a click on another member or screen changes only the agent and keeps the tab (clicking one
  *  character after another must not keep flipping tabs). The WEB terminal opens the panel on the family's web list, a
  *  view of its own with no agent, and leaves the member tab alone: the next member click comes back on it. Close
  *  collapses the panel to a thin strip; the strip expands it again. */
@@ -1077,7 +1075,7 @@ export function pageCard(p: { slug: string; name: string; domain: string; title:
   return { domain, title: p.title, color: lookOf(p.slug).shirt, caption: `${p.name} · ${domain} · ${p.ago}` };
 }
 
-// ---- What really happened, animated (owner, 10-31: "agents look very passive, just standing and waving") ----
+// ---- What really happened, animated ----
 // Every animation comes from a bot's real newest action (the card's act) or a board event; nothing plays that did not
 // happen. One animation per bot per poll: a backlog never queues more than one.
 export type ActAnim = "binoculars" | "tablet" | "laptop" | "pin" | "flag" | "clipboard" | "propose" | "plane" | "puff";
@@ -1163,10 +1161,9 @@ export function labelRects(feet: { x: number; y: number }, bubbleW: number) {
  *  rows. */
 export const webNote = (e: Pick<WebEvent, "mark" | "reason">): string | null => (e.mark !== "ok" && e.reason ? e.reason : null);
 
-// ---- In the air (owner, 10-31: "keep 3 planes flying across the world and only land one when the 4th takes
-// off, so there is always a plane; and show me which plane lands or takes off next") ----
+// ---- In the air ----
 // Each of the family's newest messages is a paper plane. At most three are in the air, wandering the whole world on
-// slow smooth paths (owner, 10-31 14:50: "free flight"); the oldest carries a tiny orange dot at its nose, it lands
+// slow smooth paths; the oldest carries a tiny orange dot at its nose, it lands
 // next. A new message takes off from its sender, touches its receiver's screen (or the notice board, or comes down from
 // the sky for the owner's lines) and lifts into free flight as the newest; if that makes four, the oldest leaves at
 // that moment and glides down to its own receiver, where it vanishes. On the first poll the three newest of the last
@@ -1236,7 +1233,7 @@ export function airStep(air: Air, now: number) {
 /** A plane's caption: "<from> → <to> · HH:MM". */
 export const captionOf = (m: AirMsg) => `${m.from} → ${m.to} · ${m.ts.slice(11, 16)}`;
 
-/** A plane's free flight (owner, 10-31 14:50): from waypoint `a` to `b` in `dur` ms with an eased start and stop, the
+/** A plane's free flight: from waypoint `a` to `b` in `dur` ms with an eased start and stop, the
  *  next waypoint 6-10 s on at about a tile every 2 s, turning gently (at most ~60 degrees from its heading), inside the
  *  scene and at least a tile from the other planes' waypoints. Seeded by the message id: a replay flies the same. */
 export type Wander = { seed: number; n: number; a: Pt; b: Pt; start: number; dur: number; h0: number }; // h0: the last leg's heading
@@ -1329,7 +1326,7 @@ export function separate(ps: { x: number; y: number }[], gap = AIR_GAP): { x: nu
   return out;
 }
 
-/** A short label with handles ("owA → chA", "→ all" for everyone, "→ owner"), for the List view's "In the air". */
+/** A short label with handles, for the List view's "In the air". */
 export function airLabel(m: AirMsg, handleOf: (name: string) => string): string {
   const who = (name: string) => (/^owner$/i.test(name) ? "owner" : /^(everyone|all)$/i.test(name) ? "all" : handleOf(name));
   return `${who(m.from)} → ${who(m.to)}`;
@@ -1344,7 +1341,7 @@ export function takeoffLeg(k: number): { leg: "out" | "touch" | "up"; k: number 
   return { leg: "up", k: Math.min(1, (k - touch) / (1 - touch)) };
 }
 
-// ---- Personalities (owner, 10-31: "individual personality") ----
+// ---- Personalities ----
 // One look per member that reads from across the room: a prop it carries in every pose (standing, sitting, walking,
 // asleep on its mat and in the List view's portrait), and a signature move played on its real actions (the earlier
 // animations, with its own prop). The CEO paces with a clipboard and checks its watch; Lead Gen sweeps the horizon with
@@ -1427,9 +1424,9 @@ export const personaRects = (slug: string, pose: string, o: { held?: boolean } =
 /** The CEO paces at its screen while it works: a small sway left and right (draw-only, room px). */
 export const paceOffset = (slug: string, t: number, working: boolean) => (slug === "the-ceo" && working ? Math.round(Math.sin(t / 1600) * 3) : 0);
 
-// ---- Pranks as filler (owner, 10-31: the world is watched as a video) ----
-// Eligibility is per member, not per family (owner, 19:20: "I do not see any mischief"; six bots acting every
-// 1-3 minutes never left the family-wide 90 s of silence the old rule asked for): a member that is resting or idle, or
+// ---- Pranks as filler ----
+// Eligibility is per member, not per family (six bots acting every 1-3 minutes never left the family-wide 90 s of
+// silence the old rule asked for): a member that is resting or idle, or
 // working but between steps (its last action 30 s or more ago, its next step at least 25 s away, so a 90 s cycle
 // qualifies), and was in no gag in the last 5 minutes, may play. Two of them within 7 tiles (one for the solo gags)
 // play a short gag, 4-6 s, one at a time, at most one every 2 minutes in the room (never a stalled, blocked or quiet member; the
@@ -1566,7 +1563,7 @@ export function gagFigure(g: Gag | null, slug: string, now: number): { dx: numbe
 /** The boat's way out and back during a boat trip (px left of its mooring), 0 otherwise. */
 export const boatOut = (g: Gag | null, now: number) => (g?.kind === "boat" && now < g.until ? Math.round(Math.sin(Math.PI * Math.min(1, (now - g.start) / (g.until - g.start))) * 70) : 0);
 
-// ---- Made for video (owner, 10-31: the world will be watched and sold) ----
+// ---- Made for video ----
 // All off by default and remembered per browser: a director's picture-in-picture inset, a ticker of live numbers along
 // the bottom, a 10x time-lapse of day and night in director mode (visual only), and "Record 60 s" (the canvas, inset and
 // ticker included, to a WebM download; nothing is uploaded).
@@ -1662,7 +1659,7 @@ export function saveVideo(v: VideoOpts) {
   }
 }
 
-/** A butterfly's wing colour (owner, 10-31 15:20: "instead of paper planes make it butterflies"): the
+/** A butterfly's wing colour: the
  *  sender's shirt, orange for the owner's lines, grey for a sender not on the terrace. */
 export function wingColor(from: string, cards: { slug: string; name: string }[]): string {
   if (/^owner$/i.test(from)) return "#ff6600";
@@ -1670,10 +1667,10 @@ export function wingColor(from: string, cards: { slug: string; name: string }[])
   return c ? lookOf(c.slug).shirt : "#8a8a8a";
 }
 
-/** What carries a message (owner, 15:22: "or even a bee, or both"): a bee for a line from the owner or a
+/** What carries a message: a bee for a line from the owner or a
  *  reply to the owner, a butterfly for a message between members or to everyone. */
 export const flyerOf = (m: { from: string; to: string }): "bee" | "butterfly" => (/^owner$/i.test(m.from) || /^owner$/i.test(m.to) ? "bee" : "butterfly");
-/** A bee's flight on its path (owner, 15:36: "it looks like it's spinning"): no zigzag, a small 1 px bob. */
+/** A bee's flight on its path: no zigzag, a small 1 px bob. */
 export const beeBob = (seed: number, t: number) => Math.sin(t / 160 + (seed % 97)) * 1;
 // ---- The butterfly (12-13 px, mirror-symmetric, two lobes a side with a notch, an
 // outline so a navy shirt colour still reads over water and sky, antennae with tips, a 3-frame flap, hops and glides) ----
@@ -1765,7 +1762,7 @@ export function insectAt<T extends { x: number; y: number }>(shown: T[], x: numb
   return shown.filter((b) => Math.abs(b.x - x) <= INSECT_HIT && Math.abs(b.y - y) <= INSECT_HIT).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? null;
 }
 
-// ---- Busy between steps (owner, 10-31 15:33: "while working they seem to be not doing anything") ----
+// ---- Busy between steps ----
 // A working member at its place never stands still between its real actions: it keeps at what its last action was,
 // with its own prop. After a search it scans the horizon (binoculars, or Scout's compass); after a page it reads its
 // tablet and flicks it every 2 s; after a write it types at its screen in bursts; after a message it looks toward the

@@ -4,7 +4,6 @@
 //   and the next word's initial ("Cobot P."), a lead's contact and a teammate to their first name;
 // - what of the Board leaves the Mac: no decisions, proposals, chat lines or replies;
 // - the signed link: t = base64url("<exp>.<person>") + "." + base64url(HMAC-SHA256(secret, "<exp>.<person>")), exp in
-//   Unix seconds, at most two hours ahead (the portal's lib/world-share.ts signs the same way);
 // - a per-address rate limit.
 import { createHmac, timingSafeEqual } from "node:crypto";
 

@@ -928,7 +928,7 @@ test("screen feed: the header, a resting or stuck first line, then the activity 
     { hhmm: "15:28", words: "updated Maple Lounge · Phone", kind: "other" },
   ];
   const f = screenFeed({ ...base, activity } as never);
-  assert.equal(f.head, "11 updates today"); // a plain count: the owner lifted the limits (11-11)
+  assert.equal(f.head, "11 updates today");
   assert.deepEqual(f.lines.map((l: { text: string; mark: string }) => [l.text, l.mark]), [
     ["15:31 opened pine-diner.example · menu page", "web"],
     ["15:30 searched 'Pine Diner North End'", "search"],
