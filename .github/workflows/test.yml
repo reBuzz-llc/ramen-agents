@@ -1,4 +1,4 @@
-# The fleet's checks on every push and pull request: the Validator's tests, and the dashboard's type-check and lint.
+# The fleet's checks on every push and pull request: the Validator's tests, and the dashboard's type-check, lint and tests.
 name: fleet checks
 on:
   push:
@@ -35,4 +35,6 @@ jobs:
       - run: npm ci
         working-directory: webapp
       - run: npx next typegen && npx tsc --noEmit -p . && npx eslint app lib
+        working-directory: webapp
+      - run: npm test
         working-directory: webapp
