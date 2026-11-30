@@ -28,7 +28,7 @@ const items = () => [
   { id: "tpl-dec-open", kind: "template", title: "New template from Jordan: y", template: { channel: "whatsapp", group: "cafes", template: "Hi", status: "open", failed_rules: [{ rule: "OW04", detail: "contact details" }] }, status: "decided", choice: "Decline", decided_at: AT },
   { id: "tpl-app-open", kind: "template", title: "New template from Casey: z", template: { channel: "email", group: "shops", template: "Hi", status: "open" }, status: "decided", choice: "Approve", decided_at: AT },
   { id: "tpl-replaced", kind: "template", title: "New template from Jordan: w", template: { channel: "email", group: "cafes", template: "Hi", status: "replaced" }, status: "decided", choice: "Approve", decided_at: AT },
-  { id: "focus-sent", kind: "site-focus", title: "A member: nothing to improve", sample: { id: "0b3c1a2e-1111-2222-3333-444455556666", business: "A" }, status: "decided", choice: "", note: "the menu", decided_at: AT },
+  { id: "focus-sent", kind: "site-focus", title: "A member: nothing to improve", sample: { id: "00000000-1111-2222-3333-444455556666", business: "A" }, status: "decided", choice: "", note: "the menu", decided_at: AT },
   { id: "focus-closed", kind: "site-focus", title: "A member: nothing to improve", status: "done", decided_at: AT },
   { id: "help", kind: "site-help", title: "A member needs help on A", status: "done", decided_at: AT },
   { id: "todo", since: "2026-11-23", text: "Set the Mac to never sleep", options: [], status: "done", decided_at: AT },

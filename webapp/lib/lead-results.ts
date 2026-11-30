@@ -4,6 +4,7 @@ import { BOTS_DIR, readConfig } from "./bots";
 import { nameKey, offeredSources } from "./candidates";
 import { fromPeek, summarise, type DraftCounts, type LeadRow, type Pipeline, type ResultGroup } from "./lead-rows";
 import { leadsSource, peekLeads } from "./ext-leads";
+import { SEND_TEAM } from "./ext-send-team";
 import { staleWhile, type CacheNote } from "./stale-cache";
 
 const STAGES = ["Not contacted", "Emailed", "Replied", "Meeting", "Client", "Not interested", "Bounced"] as const;
@@ -16,7 +17,7 @@ export type LeadResults = { ready: boolean; reason: string; total: number; stage
   whatsappFalse: number;
   // Businesses Lead Gen noted with an email but never listed (engine writes shared-state/lead-gen-noted.json each cycle).
   noted: NotedLeads | null;
-  sending: { sent: number; repliesWeek: number };
+  sending: { sent: number; repliesWeek: number; team?: string[] };
   freshness?: CacheNote };
 export type NotedLeads = { waiting: number; oldest: string; titles: string[] };
 
@@ -77,7 +78,7 @@ async function readResults(): Promise<LeadResults> {
     whatsappVerified: sum.whatsappVerified,
     whatsappFalse: await falseNumbers(),
     noted: await notedLeads(),
-    sending: { sent: sum.sent, repliesWeek: sum.repliesWeek },
+    sending: { sent: sum.sent, repliesWeek: sum.repliesWeek, ...(SEND_TEAM ? { team: await SEND_TEAM() } : {}) },
   };
 }
 

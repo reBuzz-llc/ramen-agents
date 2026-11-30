@@ -34,6 +34,7 @@ import { compact } from "./summary-parts";
 import { buttonClass, Icon, Spinner } from "./ui";
 import SortableTable from "./sortable-table";
 import { PLACES_COVER } from "@/lib/ext-about";
+import { HowWeSend } from "./ext-how-we-send";
 
 
 /** "123/160" under a goal or rule while it is typed; red, with how many to cut, once it is over. */
@@ -186,6 +187,7 @@ function LeadsTab() {
   return (
     <div>
       <AsOf notes={[d.results?.freshness]} />
+      {d.results ? <HowWeSend results={d.results} /> : null}
       {d.results ? <ResultsPanel results={d.results} /> : null}
       {d.candidates ? <CandidatesPanel funnel={d.candidates} /> : null}
       {d.tests?.length ? <TestRunsPanel runs={d.tests} /> : null}
