@@ -6,6 +6,9 @@ on:
     branches: [engine]
   pull_request:
     branches: [engine]
+  schedule:
+    - cron: "17 6 * * 1"  # Mondays: the one-line quickstart against the published branch, as a newcomer gets it
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -26,4 +29,28 @@ jobs:
         run: |
           bot new "My Explorer" --fake --dir ./demo-fleet
           bot --config ./demo-fleet/my-explorer/config.toml demo | tee demo.txt
+          grep -q "summarize -> allowed" demo.txt
+
+  # The README's one line, on a runner's own python3 (no setup-python), Linux and macOS. After a push and
+  # on the schedule it runs the exact line, which clones the published engine branch; on a pull request it runs the
+  # script from the checkout, since the line would clone the branch as it was before the change.
+  # tests/test_demo_one_line.py keeps the line below, the script's header and the docs on the same text.
+  one-line-quickstart:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: The published line, verbatim
+        if: github.event_name != 'pull_request'
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone -b engine https://github.com/reBuzz-llc/ramen-agents ramen-engine && sh ramen-engine/scripts/demo.sh
+          sh ramen-engine/scripts/demo.sh | grep -q "summarize -> allowed"
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+      - name: The script from this pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          sh scripts/demo.sh | tee demo.txt
           grep -q "summarize -> allowed" demo.txt

@@ -233,7 +233,7 @@ def new_bot(name: str, parent: Path, persona: str, port: int, code_root: Path = 
         raise FileExistsError(f"{folder} already exists and is not empty")
     (folder / "workspace").mkdir(parents=True, exist_ok=True)
     write_bot_config(folder, name, persona, port, code_root, fake=fake)
-    persona_src = PERSONAS_DIR / f"{persona}.md"
+    persona_src = code_root / "personas" / f"{persona}.md"  # PERSONAS_DIR for the repo; the demo kit has its own
     text = persona_src.read_text(encoding="utf-8")
     (folder / "persona.md").write_text((FAKE_PERSONA_HEADER + text) if fake else text, encoding="utf-8")
     if "policy.denylist_file" not in _inherited(shared_config_for(parent, persona)):

@@ -27,7 +27,10 @@ bot = "explorer.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-explorer = ["dashboard.html"]
+# demo_kit holds two links into the repo (workspace/, personas/), so a wheel (`uvx --from git+... bot demo`) carries
+# the fake web, the denylist and the explorer persona that `bot demo` with no --config builds its throwaway bot from
+explorer = ["dashboard.html", "demo_kit/workspace/fake_web/*.html", "demo_kit/workspace/denylist.txt",
+            "demo_kit/personas/explorer.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

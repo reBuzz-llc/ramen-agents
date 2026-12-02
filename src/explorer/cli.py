@@ -542,6 +542,31 @@ def cmd_demo(cfg: Config, args: argparse.Namespace) -> int:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
+DEMO_KIT = Path(__file__).resolve().parent / "demo_kit"  # the fake web, denylist and explorer persona
+
+
+def demo_without_config(args: argparse.Namespace) -> int:
+    """`bot demo` with no --config: a throwaway fake bot made in a temp folder
+    from the demo kit, run once, and the folder removed. It never reads ./config.toml or $EXPLORER_CONFIG and never
+    touches a real bot's config or workspace, so it runs the same from any folder, any number of times."""
+    import shutil
+    import tempfile
+
+    from .fleet import new_bot
+
+    scratch = Path(tempfile.mkdtemp(prefix="ramen-demo-"))
+    try:
+        folder = new_bot("My Explorer", scratch, "explorer", 8787, code_root=DEMO_KIT, fake=True)
+        try:
+            cfg = load_config(folder / "config.toml")
+        except (ValueError, OSError) as exc:
+            print(f"config error: {exc}", file=sys.stderr)
+            return 2
+        return int(cmd_demo(cfg, args))
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def _demo_in(cfg: Config, args: argparse.Namespace, scratch: Path) -> int:
     import sqlite3
 
@@ -759,7 +784,8 @@ def build_parser() -> argparse.ArgumentParser:
     new.add_argument("--port", type=int, default=8787, help="dashboard port for this bot")
     new.add_argument("--fake", action="store_true", help="a bot for trying it out: built-in model, bundled fake web, no key")
     new.set_defaults(func=cmd_new)
-    demo = sub.add_parser("demo", help="run a few steps in fake mode and print them (no key, no network)")
+    demo = sub.add_parser("demo", help="run a few steps in fake mode and print them (no key, no network); with no "
+                          "--config, on a throwaway bot in a temp folder that is removed afterwards")
     demo.add_argument("--steps", type=int, default=16, help="how many steps (default 16: one research session, its journal entry, and a refusal)")
     demo.set_defaults(func=cmd_demo)
     sub.add_parser("install", help="install (or reinstall) this bot's launch agent; use --config").set_defaults(func=cmd_install)
@@ -771,6 +797,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.cmd == "demo" and not args.config:  # the one-line quickstart, no config anywhere
+        return demo_without_config(args)
     try:
         cfg = load_config(args.config)
     except (ValueError, OSError) as exc:
