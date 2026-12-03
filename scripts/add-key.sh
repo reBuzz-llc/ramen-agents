@@ -7,7 +7,7 @@
 #   sh scripts/add-key.sh --list        # every name it takes
 #
 # The list is common-data/providers.json, the one the dashboard's Settings -> Providers page reads too. One model key is
-# enough to start (Z.ai, Groq or OpenRouter). A provider the owner found unusable, or the team set aside, shows its
+# enough to start (Z.ai, Groq or OpenRouter). A provider the team found unusable, or set aside, shows its
 # reason first and asks before it takes a key; one that is not free says so and asks. Gemini goes only through this script:
 # it shows Google's terms and asks first.
 set -eu

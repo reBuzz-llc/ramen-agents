@@ -52,20 +52,26 @@ def test_a_usable_free_key_is_saved_private_and_never_shown(root):
 
 
 @pytest.mark.parametrize("name,said", [
-    ("openai", "OpenAI is marked unusable (by the owner, 2026-11-18): Asks for a card."),
-    ("cohere", "Cohere was set aside by the team (2026-11-06): Asked for a card."),
+    ("openai", "{who} is marked unusable (by the team, {mark_date}): {mark_note}"),
+    ("gonka-broker", "{who} was set aside by the team ({mark_date}): {mark_note}"),
 ])
 def test_a_marked_provider_shows_its_reason_and_without_a_yes_saves_nothing(root, name, said):
+    said = said.format(**entry(name))  # the list's own words, so a refreshed list does not need this test rewritten
     res = add_key(root, name)
     assert res.returncode == 0 and said in res.stdout and "No key saved." in res.stdout
     assert not (root / "common-data" / "keys" / f"{name}.key").exists()
 
 
 def test_a_provider_that_is_not_free_says_so_and_without_a_yes_saves_nothing(root):
-    assert entry("speka")["free"] is False and entry("speka")["mark"] == "usable"
-    res = add_key(root, "speka")
+    """A usable provider that is not free, added to the copy of the list (the shipped list may hold none)."""
+    listed = root / "common-data" / "providers.json"
+    data = json.loads(listed.read_text())
+    paid = {**entry("groq"), "name": "paidone", "who": "PaidOne", "key_file": "paidone.key", "add_key": "sh scripts/add-key.sh paidone",
+            "status": "opt-in", "free": False, "mark": "usable", "mark_note": "", "where": "https://paidone.example"}
+    listed.write_text(json.dumps({**data, "providers": data["providers"] + [paid]}))
+    res = add_key(root, "paidone")
     assert "needs a card or payment" in res.stdout and "No key saved." in res.stdout
-    assert not (root / "common-data" / "keys" / "speka.key").exists()
+    assert not (root / "common-data" / "keys" / "paidone.key").exists()
 
 
 @pytest.mark.parametrize("name", ["nope", "notion", "cloudflare-workers-ai", "../keys", "Zai"])

@@ -51,8 +51,7 @@ def test_each_mark_says_who_judged_it_when_and_why():
             assert p["card"].strip() or p["status"] == "removed", f"{p['name']}: an unjudged entry carries what its page says"
             continue
         assert DATE.match(p["mark_date"]), p
-        assert p["mark_by"] == {"unusable": "owner", "rejected": "team"}.get(mark, p["mark_by"]), p
-        assert p["mark_by"] in ("owner", "team"), p
+        assert p["mark_by"] == "team", p  # every mark was judged by the ramen-agents team: a starting point
         if mark in ("unusable", "rejected"):
             assert p["mark_note"].strip(), f"{p['name']}: a provider marked {mark} ships with its reason"
 

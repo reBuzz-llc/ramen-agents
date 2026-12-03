@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "about": "Every provider and keyed service ramen-agents knows: the one list the Providers page, add-key.sh and setup-check.py read. status: chain = in the default model chain; opt-in = used only if you add it; removed = no longer used. free and card say what the provider's own page says. mark: usable; unusable = tested by the owner and found wanting; rejected = set aside by the team on paper; null = listed, not judged yet. mark_by, mark_date and mark_note say who, when and why. test: how a key is tested, always a free read (a models list or the account), never a completion; kind none = saved, not tested.",
+ "about": "Every provider and keyed service ramen-agents knows: the one list the Providers page, add-key.sh and setup-check.py read. status: chain = in the default model chain; opt-in = used only if you add it; removed = no longer used. free and card say what the provider's own page says. mark: usable; unusable = tested and found wanting; rejected = set aside on paper; null = listed, not judged yet. The marks were judged by the ramen-agents team (mark_date says when, mark_note why): a starting point, not live truth. Your own key tests on this Mac replace them. test: how a key is tested, always a free read (a models list or the account), never a completion; kind none = saved, not tested.",
  "providers": [
   {
    "name": "zai",
@@ -99,35 +99,15 @@
    "free": true,
    "card": "A free plan, which you activate in its console (2026-11-24). Not in the default chain.",
    "added": "2026-11-14",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "usable",
    "mark_by": "team",
    "mark_date": "2026-11-06",
-   "mark_note": "",
+   "mark_note": "New free accounts get no API access (Free mode answers 402); only older accounts still work. Checked 12-03.",
    "test": {
     "kind": "models",
     "url": "https://api.mistral.ai/v1/models",
     "auth": "bearer"
-   }
-  },
-  {
-   "name": "speka",
-   "who": "Speka",
-   "use": "model",
-   "key_file": "speka.key",
-   "add_key": "sh scripts/add-key.sh speka",
-   "where": "https://speka.me",
-   "status": "opt-in",
-   "free": false,
-   "card": "A $1 lifetime credit, then pay per token. Out of the default chain since 2026-11-21.",
-   "added": "2026-11-14",
-   "changed": "2026-11-24",
-   "mark": "usable",
-   "mark_by": "owner",
-   "mark_date": "2026-11-24",
-   "mark_note": "Limited credit, then pay per token.",
-   "test": {
-    "kind": "none"
    }
   },
   {
@@ -163,36 +143,14 @@
    "free": true,
    "card": "\"30,000 a day (free pool)\" and \"No credit card required\" (its page, read 2026-11-24). Not in the default chain.",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "usable",
+   "changed": "2026-12-03",
+   "mark": "unusable",
    "mark_by": "team",
-   "mark_date": "2026-11-06",
-   "mark_note": "A small free allowance.",
+   "mark_date": "2026-12-01",
+   "mark_note": "Too small to use.",
    "test": {
     "kind": "models",
     "url": "https://api.free.ai/v1/models",
-    "auth": "bearer"
-   }
-  },
-  {
-   "name": "sambanova",
-   "who": "SambaNova Cloud",
-   "use": "model",
-   "key_file": "sambanova.key",
-   "add_key": "sh scripts/add-key.sh sambanova",
-   "where": "https://cloud.sambanova.ai",
-   "status": "opt-in",
-   "free": false,
-   "card": "Its models list answers, but a completion needs a payment method.",
-   "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
-   "mark_by": "team",
-   "mark_date": "2026-11-24",
-   "mark_note": "Needs a payment method: a test call answered 402 PAYMENT_METHOD_REQUIRED on 2026-11-24.",
-   "test": {
-    "kind": "models",
-    "url": "https://api.sambanova.ai/v1/models",
     "auth": "bearer"
    }
   },
@@ -311,9 +269,9 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-12",
    "mark_note": "A web-scraping platform, not an AI model API: its key calls no model.",
    "test": {
@@ -333,9 +291,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-23",
    "mark_note": "Advertises a free tier, but the account asked for a payment method.",
    "test": {
@@ -355,9 +313,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-18",
    "mark_note": "Pay-as-you-go from the first call.",
    "test": {
@@ -377,9 +335,9 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-12",
    "mark_note": "A listing site, not an API.",
    "test": {
@@ -399,9 +357,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-20",
    "mark_note": "Needs a card.",
    "test": {
@@ -419,9 +377,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-12",
    "mark_note": "Pay as you go: not free, and it needs a card.",
    "test": {
@@ -441,9 +399,9 @@
    "free": false,
    "card": "Pay per token. Out of the default chain since 2026-11-21.",
    "added": "2026-11-14",
-   "changed": "2026-11-18",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-18",
    "mark_note": "Needs credit bought before use.",
    "test": {
@@ -461,9 +419,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-18",
    "mark_note": "Asks for a card.",
    "test": {
@@ -483,9 +441,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-23",
    "mark_note": "Asks you to buy credit.",
    "test": {
@@ -505,9 +463,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-20",
    "mark_note": "Needs a card.",
    "test": {
@@ -525,9 +483,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-18",
    "mark_note": "Not free: it bills per second.",
    "test": {
@@ -547,9 +505,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-12",
    "mark_note": "Needs a card.",
    "test": {
@@ -567,9 +525,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-18",
    "mark_note": "Trial credit, then paid.",
    "test": {
@@ -589,9 +547,9 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-20",
    "mark_note": "Needs a card.",
    "test": {
@@ -609,9 +567,9 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
+   "changed": "2026-12-03",
    "mark": "unusable",
-   "mark_by": "owner",
+   "mark_by": "team",
    "mark_date": "2026-11-20",
    "mark_note": "Not a key provider.",
    "test": {
@@ -629,11 +587,11 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "unusable",
-   "mark_by": "owner",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
    "mark_date": "2026-11-23",
-   "mark_note": "Not an AI API: a data and scraping platform.",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
    "test": {
     "kind": "none"
    }
@@ -649,8 +607,8 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
+   "changed": "2026-12-03",
+   "mark": "unusable",
    "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Tiny quotas or one-off credit.",
@@ -669,8 +627,8 @@
    "free": false,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
+   "changed": "2026-12-03",
+   "mark": "unusable",
    "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Asked for a card.",
@@ -691,8 +649,8 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
+   "changed": "2026-12-03",
+   "mark": "unusable",
    "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Tiny quotas or one-off credit.",
@@ -711,8 +669,8 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
+   "changed": "2026-12-03",
+   "mark": "unusable",
    "mark_by": "team",
    "mark_date": "2026-11-06",
    "mark_note": "Tiny quotas or one-off credit.",
@@ -731,11 +689,11 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
+   "changed": "2026-12-03",
+   "mark": "unusable",
    "mark_by": "team",
    "mark_date": "2026-11-06",
-   "mark_note": "Set aside as roleplay-only models; its site now describes a general API, so this judgement is worth a fresh look.",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
    "test": {
     "kind": "none"
    }
@@ -751,11 +709,11 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
+   "changed": "2026-12-03",
+   "mark": "unusable",
    "mark_by": "team",
    "mark_date": "2026-11-12",
-   "mark_note": "Retired on 30 July 2026: its inference API, catalog and playground are gone.",
+   "mark_note": "Retired on 30 July 2026 (docs.github.com/en/rest/models): its inference API, catalog and playground are gone; Copilot itself issues no API key.",
    "test": {
     "kind": "none"
    }
@@ -803,26 +761,6 @@
    }
   },
   {
-   "name": "bedrock",
-   "who": "Amazon Bedrock",
-   "use": "model",
-   "key_file": "bedrock.key",
-   "add_key": "sh scripts/add-key.sh bedrock",
-   "where": "https://aws.amazon.com/bedrock/",
-   "status": "opt-in",
-   "free": false,
-   "card": "No Bedrock free tier on its pricing page; a new AWS Free Tier account gets \"$100 in credits immediately\" (aws.amazon.com/free). Whether a card is needed: the page does not say. Read 2026-11-24.",
-   "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
-   "mark_by": "team",
-   "mark_date": "2026-11-24",
-   "mark_note": "No free tier: it is paid per use.",
-   "test": {
-    "kind": "none"
-   }
-  },
-  {
    "name": "bytez",
    "who": "Bytez",
    "use": "model",
@@ -842,68 +780,6 @@
     "kind": "models",
     "url": "https://api.bytez.com/models/v2/list/models",
     "auth": "header:Authorization"
-   }
-  },
-  {
-   "name": "grok",
-   "who": "xAI (Grok)",
-   "use": "model",
-   "key_file": "grok.key",
-   "add_key": "sh scripts/add-key.sh grok",
-   "where": "https://docs.x.ai",
-   "status": "opt-in",
-   "free": false,
-   "card": "No free tier stated; \"Your API requests will be automatically rejected once your prepaid credits are depleted\" (its billing docs). Read 2026-11-24.",
-   "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "rejected",
-   "mark_by": "team",
-   "mark_date": "2026-11-24",
-   "mark_note": "No free tier: its API runs on prepaid credit.",
-   "test": {
-    "kind": "none"
-   }
-  },
-  {
-   "name": "jina",
-   "who": "Jina AI",
-   "use": "tool",
-   "key_file": "jina.key",
-   "add_key": "sh scripts/add-key.sh jina",
-   "where": "https://jina.ai",
-   "status": "opt-in",
-   "free": true,
-   "card": "\"Every new API key comes with 10M free tokens!\" Whether a card is needed: the page does not say. Read 2026-11-24.",
-   "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "usable",
-   "mark_by": "team",
-   "mark_date": "2026-11-24",
-   "mark_note": "Its embeddings answered free; its terms say inputs are not used to train. No member calls it yet.",
-   "test": {
-    "kind": "none"
-   }
-  },
-  {
-   "name": "meganova",
-   "who": "MegaNova AI",
-   "use": "model",
-   "key_file": "meganova.key",
-   "add_key": "sh scripts/add-key.sh meganova",
-   "where": "https://www.meganova.ai",
-   "status": "opt-in",
-   "free": true,
-   "card": "\"Free registration — no credit card required\", \"550 messages/day (eligible models only)\". Read 2026-11-24.",
-   "added": "2026-11-24",
-   "changed": "2026-11-24",
-   "mark": "usable",
-   "mark_by": "team",
-   "mark_date": "2026-11-24",
-   "mark_note": "A free model answered with no card on file.",
-   "test": {
-    "kind": "models",
-    "url": "https://api.meganova.ai/v1/models",
-    "auth": "bearer"
    }
   },
   {
@@ -969,26 +845,6 @@
    }
   },
   {
-   "name": "parallel",
-   "who": "Parallel",
-   "use": "search",
-   "key_file": "parallel.key",
-   "add_key": "sh scripts/add-key.sh parallel",
-   "where": "https://parallel.ai",
-   "status": "opt-in",
-   "free": false,
-   "card": "$5 of free credit a month with a card on file (its page), then it bills per use. Out of the default search path since 2026-11-21.",
-   "added": "2026-11-14",
-   "changed": "2026-11-24",
-   "mark": "rejected",
-   "mark_by": "team",
-   "mark_date": "2026-11-24",
-   "mark_note": "Its free credit needs a card on file.",
-   "test": {
-    "kind": "none"
-   }
-  },
-  {
    "name": "notion",
    "who": "Notion",
    "use": "board",
@@ -1003,6 +859,466 @@
    "mark": null,
    "mark_by": "",
    "mark_date": "",
+   "mark_note": "",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "kaggle",
+   "who": "kaggle",
+   "use": "tool",
+   "key_file": "kaggle.key",
+   "add_key": "sh scripts/add-key.sh kaggle",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-12",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "claude-free",
+   "who": "Claude Free",
+   "use": "model",
+   "key_file": "claude-free.key",
+   "add_key": "sh scripts/add-key.sh claude-free",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-20",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "exa",
+   "who": "Exa",
+   "use": "model",
+   "key_file": "exa.key",
+   "add_key": "sh scripts/add-key.sh exa",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-20",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "agishub-mcp-server",
+   "who": "AgisHub MCP Server",
+   "use": "tool",
+   "key_file": "agishub-mcp-server.key",
+   "add_key": "sh scripts/add-key.sh agishub-mcp-server",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "kilo-code",
+   "who": "Kilo Code",
+   "use": "model",
+   "key_file": "kilo-code.key",
+   "add_key": "sh scripts/add-key.sh kilo-code",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "puter",
+   "who": "Puter",
+   "use": "model",
+   "key_file": "puter.key",
+   "add_key": "sh scripts/add-key.sh puter",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "mixedbread",
+   "who": "Mixedbread",
+   "use": "model",
+   "key_file": "mixedbread.key",
+   "add_key": "sh scripts/add-key.sh mixedbread",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "nvidia-nim",
+   "who": "NVIDIA NIM",
+   "use": "model",
+   "key_file": "nvidia-nim.key",
+   "add_key": "sh scripts/add-key.sh nvidia-nim",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "zsky-ai",
+   "who": "ZSky.ai",
+   "use": "tool",
+   "key_file": "zsky-ai.key",
+   "add_key": "sh scripts/add-key.sh zsky-ai",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "freeimggen",
+   "who": "FreeImgGen",
+   "use": "tool",
+   "key_file": "freeimggen.key",
+   "add_key": "sh scripts/add-key.sh freeimggen",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "github-copilot",
+   "who": "GitHub Copilot",
+   "use": "model",
+   "key_file": "github-copilot.key",
+   "add_key": "sh scripts/add-key.sh github-copilot",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "nvidia-api-catalog",
+   "who": "NVIDIA API Catalog",
+   "use": "model",
+   "key_file": "nvidia-api-catalog.key",
+   "add_key": "sh scripts/add-key.sh nvidia-api-catalog",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "parallel-search-api",
+   "who": "Parallel Search API",
+   "use": "tool",
+   "key_file": "parallel-search-api.key",
+   "add_key": "sh scripts/add-key.sh parallel-search-api",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "parallel-search",
+   "who": "Parallel Search",
+   "use": "tool",
+   "key_file": "parallel-search.key",
+   "add_key": "sh scripts/add-key.sh parallel-search",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "admix",
+   "who": "Admix",
+   "use": "tool",
+   "key_file": "admix.key",
+   "add_key": "sh scripts/add-key.sh admix",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "hugging-face-inference-api",
+   "who": "Hugging Face Inference API",
+   "use": "model",
+   "key_file": "hugging-face-inference-api.key",
+   "add_key": "sh scripts/add-key.sh hugging-face-inference-api",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "abstract-api-company-enrichment",
+   "who": "Abstract API Company Enrichment",
+   "use": "tool",
+   "key_file": "abstract-api-company-enrichment.key",
+   "add_key": "sh scripts/add-key.sh abstract-api-company-enrichment",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "abstract-api",
+   "who": "Abstract API",
+   "use": "tool",
+   "key_file": "abstract-api.key",
+   "add_key": "sh scripts/add-key.sh abstract-api",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "nvidia-build-nim-api",
+   "who": "NVIDIA Build (NIM API)",
+   "use": "model",
+   "key_file": "nvidia-build-nim-api.key",
+   "add_key": "sh scripts/add-key.sh nvidia-build-nim-api",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "checkmail1",
+   "who": "CheckMail1",
+   "use": "tool",
+   "key_file": "checkmail1.key",
+   "add_key": "sh scripts/add-key.sh checkmail1",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-25",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "llamaparse",
+   "who": "LlamaParse",
+   "use": "tool",
+   "key_file": "llamaparse.key",
+   "add_key": "sh scripts/add-key.sh llamaparse",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-11-26",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "cometapi",
+   "who": "CometAPI",
+   "use": "model",
+   "key_file": "cometapi.key",
+   "add_key": "sh scripts/add-key.sh cometapi",
+   "where": "",
+   "status": "opt-in",
+   "free": false,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "rejected",
+   "mark_by": "team",
+   "mark_date": "2026-12-02",
+   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "test": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "tokenharbor",
+   "who": "Token Harbor",
+   "use": "model",
+   "key_file": "tokenharbor.key",
+   "add_key": "sh scripts/add-key.sh tokenharbor",
+   "where": "https://tokenharbor.ai/",
+   "status": "opt-in",
+   "free": true,
+   "card": "",
+   "added": "2026-12-03",
+   "changed": "2026-12-03",
+   "mark": "usable",
+   "mark_by": "team",
+   "mark_date": "2026-12-03",
    "mark_note": "",
    "test": {
     "kind": "none"

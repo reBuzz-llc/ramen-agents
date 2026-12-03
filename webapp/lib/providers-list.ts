@@ -32,7 +32,7 @@ export const GROUPS: { key: Group; title: string; line: string }[] = [
   { key: "free", title: "Other free keys", line: "Optional: each adds something, and none is needed." },
   { key: "paid", title: "Only if you pay", line: "Not free. Add one only if you choose to pay; setup never asks for it." },
   { key: "listed", title: "Listed, not judged yet", line: "What each provider's own page says, and when we read it. Nobody has tested these yet." },
-  { key: "unusable", title: "Unusable", line: "Tested by the owner and found wanting. The reason and the date are on each row." },
+  { key: "unusable", title: "Unusable", line: "Tested by the ramen-agents team and found wanting: a starting point; your own key tests replace it. The reason and the date are on each row." },
   { key: "set-aside", title: "Set aside on paper", line: "Judged on paper, not tested: the reason and the date are on each row." },
   { key: "removed", title: "No longer used", line: "Kept here so an old key file makes sense." },
 ];
@@ -49,7 +49,7 @@ export function groupOf(p: ProviderEntry): Group {
 export function markLine(p: ProviderEntry): string {
   if (p.mark === null) return "Listed, not judged yet.";
   const who = p.mark === "rejected" ? "Set aside on paper" : p.mark === "unusable" ? "Unusable" : "Usable";
-  const by = p.mark === "rejected" || !p.mark_by ? "" : p.mark_by === "owner" ? "owner" : "team";
+  const by = p.mark === "rejected" || !p.mark_by ? "" : p.mark_by === "owner" ? "owner" : "ramen-agents team";
   const meta = [by, p.mark_date].filter(Boolean).join(", ");
   return `${who}${meta ? ` (${meta})` : ""}${p.mark_note ? `: ${p.mark_note}` : "."}`;
 }
