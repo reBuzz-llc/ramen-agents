@@ -79,6 +79,19 @@ check. It prints everything it moved.
 On a checkout from before `update.sh` existed, run it once from the starter:
 `cd ~/bots && git fetch starter && git show starter/fleet:scripts/update.sh | sh`.
 
+## Removing it
+
+```sh
+cd ~/bots && sh scripts/uninstall.sh --dry-run    # the list only
+cd ~/bots && sh scripts/uninstall.sh              # asks for "yes", then once more before the keys
+```
+
+It stops this Mac's `com.ramen-agents.*` launch agents and removes them, then `~/bots`, `~/Projects/bot`,
+`~/Projects/portal` (each only if it is a clone of ramen-agents), SearXNG under `~/.local` and the link
+`~/.config/explorer`. Peek's boards in `~/Projects/portal/.data/` go with it: copy them first to keep them. It never
+uses sudo and leaves Homebrew, Python, Node.js, the Xcode tools and the agents' browser
+(`~/Library/Caches/ms-playwright`) where they are.
+
 ## Your own git remotes
 
 Once the family is yours, give each folder its own private repository:
