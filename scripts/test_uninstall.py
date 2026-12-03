@@ -28,9 +28,9 @@ def _clone(folder: Path, url: str) -> None:
     subprocess.run(["git", "-C", str(folder), "remote", "add", "starter", url], check=True)
 
 
-def _install(tmp_path: Path, uname: Path, engine_url: str = OURS) -> tuple[Path, Path, dict]:
+def _install(tmp_path: Path, uname: Path, engine_url: str = OURS, home_name: str = "home") -> tuple[Path, Path, dict]:
     """A HOME as install.sh and setup.sh leave it, plus things the install did not make."""
-    home = tmp_path / "home"
+    home = tmp_path / home_name
     bots = home / "bots"
     _clone(bots, OURS)
     (bots / "scripts").mkdir()
@@ -178,3 +178,25 @@ def test_it_refuses_to_run_anywhere_but_home_bots(tmp_path, macos_uname):
 def test_the_script_has_no_sudo_or_brew():
     code = [line for line in (HERE / "uninstall.sh").read_text().splitlines() if not line.lstrip().startswith("#")]
     assert not any("sudo" in line or "brew " in line.replace("Homebrew", "") for line in code)
+
+
+def test_a_home_folder_with_a_space_stays_whole(tmp_path, macos_uname):
+    """Paths are never split on a space: with a home folder named Jo Smith, a split would remove the folder Jo beside it."""
+    home, calls, env = _install(tmp_path, macos_uname, home_name="Jo Smith")
+    canary = tmp_path / "Jo" / "keep.txt"
+    canary.parent.mkdir()
+    canary.write_text("not the install's")
+    r = subprocess.run(["sh", "scripts/uninstall.sh", "--dry-run"], cwd=home / "bots", env=env, capture_output=True, text=True)
+    assert f"folder        {home}/Projects/bot\n" in r.stdout and f"folder        {home}/.local/opt/searxng\n" in r.stdout
+    _at_terminal(home / "bots", env, ["yes", "no"])
+    assert canary.exists()
+    assert not (home / "Projects" / "bot").exists() and not (home / "Projects" / "portal").exists()
+    assert not (home / "Library" / "LaunchAgents" / "com.ramen-agents.bot-dashboard.plist").exists()
+    assert (home / "bots" / "common-data" / "keys" / "zai.key").exists() and (home / "Projects" / "mine").exists()
+
+
+def test_without_its_remote_it_points_to_the_steps_by_hand(tmp_path, macos_uname):
+    home, calls, env = _install(tmp_path, macos_uname)
+    subprocess.run(["git", "-C", str(home / "bots"), "remote", "remove", "starter"], check=True)
+    r = subprocess.run(["sh", "scripts/uninstall.sh", "--dry-run"], cwd=home / "bots", env=env, capture_output=True, text=True)
+    assert r.returncode == 1 and "Removing it" in r.stderr and "by hand" in r.stderr

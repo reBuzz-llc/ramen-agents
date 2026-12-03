@@ -27,21 +27,28 @@ case "$(uname -s)" in Darwin) ;; *) echo "ramen-agents runs on macOS only for no
 # A folder belongs to the install only when one of its git remotes is the ramen-agents repository.
 ours() { [ -d "$1/.git" ] && git -C "$1" remote -v 2>/dev/null | grep -q 'ramen-agents'; }
 
-ours "$ROOT" || { echo "This folder ($ROOT) is not a clone of ramen-agents: nothing to remove from here." >&2; exit 1; }
+ours "$ROOT" || { echo "This folder ($ROOT) is not a clone of ramen-agents (no git remote names it): nothing removed. If you" >&2
+                  echo "took its remote away, remove the install by hand: SETUP.md, under \"Removing it\", lists the steps." >&2; exit 1; }
 [ "$ROOT" = "$(cd "$HOME/bots" 2>/dev/null && pwd -P)" ] \
   || { echo "Run it from ~/bots (this is $ROOT): the install lives there." >&2; exit 1; }
 
+# The lists hold one path per line, so a path with a space in it (a home folder named "Jo Smith") stays one path.
+NL='
+'
+each() {  # $1 = a list, $2 = the command run on each of its paths
+  printf '%s' "$1" | while IFS= read -r item; do [ -n "$item" ] && "$2" "$item"; done
+}
 AGENTS="$HOME/Library/LaunchAgents"
 UID_N=$(id -u)
 plists=""
-for p in "$AGENTS"/com.ramen-agents.*.plist; do [ -f "$p" ] && plists="$plists $p"; done
+for p in "$AGENTS"/com.ramen-agents.*.plist; do [ -f "$p" ] && plists="$plists$p$NL"; done
 folders=""
 kept=""
 for d in "$HOME/Projects/bot" "$HOME/Projects/portal"; do
-  if ours "$d"; then folders="$folders $d"; elif [ -e "$d" ]; then kept="$kept $d"; fi
+  if ours "$d"; then folders="$folders$d$NL"; elif [ -e "$d" ]; then kept="$kept$d$NL"; fi
 done
 for d in "$HOME/.local/opt/searxng" "$HOME/.local/etc/searxng" "$HOME/.local/var/searxng"; do
-  [ -e "$d" ] && folders="$folders $d"
+  [ -e "$d" ] && folders="$folders$d$NL"
 done
 link=""
 [ -L "$HOME/.config/explorer" ] && link="$HOME/.config/explorer"
@@ -53,20 +60,23 @@ echo "ramen-agents uninstall"
 echo
 echo "This removes:"
 if [ -n "$plists" ]; then
-  for p in $plists; do echo "  launch agent  $(basename "$p" .plist)  (stopped, then its file removed)"; done
+  show_agent() { echo "  launch agent  $(basename "$1" .plist)  (stopped, then its file removed)"; }
+  each "$plists" show_agent
 else echo "  launch agents: none"; fi
-for d in $folders; do
-  if [ "$d" = "$HOME/Projects/portal" ] && [ -d "$d/.data" ]; then
-    echo "  folder        $d  (with Peek's boards in .data: copy that folder first if you want to keep them)"
-  else echo "  folder        $d"; fi
-done
+show_folder() {
+  if [ "$1" = "$HOME/Projects/portal" ] && [ -d "$1/.data" ]; then
+    echo "  folder        $1  (with Peek's boards in .data: copy that folder first if you want to keep them)"
+  else echo "  folder        $1"; fi
+}
+each "$folders" show_folder
 [ -n "$link" ] && echo "  link          $link"
 echo "  folder        $ROOT  (all of it except common-data/keys: your answers, members' memory and logs go too)"
 echo
 echo "Then it asks again before removing the keys: $KEYS ($nkeys file(s))."
 echo
 echo "It leaves alone:"
-for d in $kept; do echo "  $d  (not a clone of ramen-agents)"; done
+show_kept() { echo "  $1  (not a clone of ramen-agents)"; }
+each "$kept" show_kept
 echo "  Homebrew, Python, Node.js and the Xcode tools"
 [ -d "$HOME/Library/Caches/ms-playwright" ] && \
   echo "  $HOME/Library/Caches/ms-playwright  (the agents' browser; remove it by hand if nothing else uses it)"
@@ -80,12 +90,14 @@ IFS= read -r a || a=""
 [ "$a" = "yes" ] || { echo "Nothing removed."; exit 0; }
 
 cd "$HOME" || exit 1
-for p in $plists; do
-  label=$(basename "$p" .plist)
+drop_agent() {
+  label=$(basename "$1" .plist)
   launchctl bootout "gui/$UID_N/$label" 2>/dev/null || true
-  rm -f "$p" && echo "  removed  launch agent $label"
-done
-for d in $folders; do rm -rf "$d" && echo "  removed  $d"; done
+  rm -f "$1" && echo "  removed  launch agent $label"
+}
+drop_folder() { rm -rf "$1" && echo "  removed  $1"; }
+each "$plists" drop_agent
+each "$folders" drop_folder
 [ -n "$link" ] && rm -f "$link" && echo "  removed  $link"
 for entry in "$ROOT"/* "$ROOT"/.[!.]* "$ROOT"/..?*; do
   [ -e "$entry" ] || [ -L "$entry" ] || continue

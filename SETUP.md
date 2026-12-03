@@ -92,6 +92,12 @@ It stops this Mac's `com.ramen-agents.*` launch agents and removes them, then `~
 uses sudo and leaves Homebrew, Python, Node.js, the Xcode tools and the agents' browser
 (`~/Library/Caches/ms-playwright`) where they are.
 
+If the script refuses because `~/bots` no longer names ramen-agents in a git remote, remove it by hand: for each member,
+`~/Projects/bot/.venv/bin/bot --config ~/bots/<member>/config.toml uninstall`; then `launchctl bootout gui/$(id -u)/<label>`
+for each `com.ramen-agents.*` file in `~/Library/LaunchAgents` and delete those files; then delete `~/bots`,
+`~/Projects/bot`, `~/Projects/portal`, `~/.local/opt/searxng`, `~/.local/etc/searxng`, `~/.local/var/searxng` and the link
+`~/.config/explorer`.
+
 ## Your own git remotes
 
 Once the family is yours, give each folder its own private repository:
