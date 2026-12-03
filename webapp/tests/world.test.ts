@@ -158,7 +158,7 @@ test("screen: what the big screen shows for a page, a search, a document and res
   // under 1024 px: two lines, no footer
   assert.deepEqual(screenFor(card(open) as never, { compact: true }), { mode: "web", name: "Lead Gen", word: "working", tone: "good", lines: ["sample-brows.example"], foot: "", share: null, four: [], mark: "web" });
   assert.equal(screenFor({ ...card(open), output: null, refusedShare: null } as never).foot, "40 actions");
-  // the counts line (words in full): the last word of the output's label, "refused" spelled out
+  // the counts line (words in full): the final word of the output's label, "refused" spelled out
   assert.equal(screenFor({ ...card(open), output: { label: "lead update", today: 4 }, refusedShare: 0.3 } as never).foot, "4 updates · 30% refused");
   assert.equal(screenFor({ ...card(open), output: { label: "package or task", today: 1 }, refusedShare: 0 } as never).foot, "1 task · 0% refused");
   const ceo = screenFor({ ...card({ kind: "other", domain: "", title: "rest" }, "rested"), on: "Weekly OKR · step 2 of 3: score the leads" } as never);
