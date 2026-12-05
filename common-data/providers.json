@@ -587,11 +587,11 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-23",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -689,11 +689,11 @@
    "free": true,
    "card": "",
    "added": "2026-11-24",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "unusable",
    "mark_by": "team",
    "mark_date": "2026-11-06",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Asks for a card: API access needs a verified payment card.",
    "test": {
     "kind": "none"
    }
@@ -875,11 +875,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-12",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -895,11 +895,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-20",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Free plan is for the chat app, not an API.",
    "test": {
     "kind": "none"
    }
@@ -915,11 +915,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-20",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -935,11 +935,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "No free API tier; every call is paid in USDC.",
    "test": {
     "kind": "none"
    }
@@ -955,11 +955,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -975,11 +975,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -995,11 +995,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "$5 of free credit once, then paid plans.",
    "test": {
     "kind": "none"
    }
@@ -1015,11 +1015,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -1035,11 +1035,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "API access starts on the $99 a month Max plan.",
    "test": {
     "kind": "none"
    }
@@ -1055,11 +1055,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -1075,11 +1075,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Free plan is for the editor: 2,000 completions a month.",
    "test": {
     "kind": "none"
    }
@@ -1095,11 +1095,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -1115,11 +1115,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -1135,11 +1135,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -1155,11 +1155,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "A chat app on a paid subscription, not an API.",
    "test": {
     "kind": "none"
    }
@@ -1175,11 +1175,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Free accounts get no monthly credits; credits must be bought.",
    "test": {
     "kind": "none"
    }
@@ -1195,11 +1195,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Company Enrichment is a paid plan, $37 a month.",
    "test": {
     "kind": "none"
    }
@@ -1215,11 +1215,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Free tier is 100 requests once at sign-up (1,000 for IP lookups).",
    "test": {
     "kind": "none"
    }
@@ -1235,11 +1235,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -1255,11 +1255,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-25",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "100 free credits once at sign-up, then pay as you go.",
    "test": {
     "kind": "none"
    }
@@ -1275,11 +1275,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-11-26",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it.",
    "test": {
     "kind": "none"
    }
@@ -1295,11 +1295,11 @@
    "free": false,
    "card": "",
    "added": "2026-12-03",
-   "changed": "2026-12-03",
+   "changed": "2026-12-05",
    "mark": "rejected",
    "mark_by": "team",
    "mark_date": "2026-12-02",
-   "mark_note": "Judged by the ramen-agents team; the reason is not written up yet.",
+   "mark_note": "Trial credits once at sign-up, then paid per call.",
    "test": {
     "kind": "none"
    }

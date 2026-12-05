@@ -167,7 +167,7 @@ Tested by the ramen-agents team and found wanting, with the date of that test: a
 | Cohere | AI model | Not free. | unusable (team, 2026-11-06): Asked for a card. |
 | PlugSky | AI model | Free. | unusable (team, 2026-11-06): Tiny quotas or one-off credit. |
 | SkillBoss | AI model | Free. | unusable (team, 2026-11-06): Tiny quotas or one-off credit. |
-| Aion Labs | AI model | Free. | unusable (team, 2026-11-06): Judged by the ramen-agents team; the reason is not written up yet. |
+| Aion Labs | AI model | Free. | unusable (team, 2026-11-06): Asks for a card: API access needs a verified payment card. |
 | GitHub Models | AI model | Free. | unusable (team, 2026-11-12): Retired on 30 July 2026 (docs.github.com/en/rest/models): its inference API, catalog and playground are gone; Copilot itself issues no API key. |
 
 ### Set aside on paper
@@ -176,31 +176,31 @@ Judged on paper, not tested, with the date of that judgement.
 
 | Provider | Use | Free tier and card | Mark |
 |---|---|---|---|
-| [Bright Data](https://brightdata.com) | Tool | Free. | rejected (2026-11-23): Judged by the ramen-agents team; the reason is not written up yet. |
+| [Bright Data](https://brightdata.com) | Tool | Free. | rejected (2026-11-23): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
 | Gonka Broker | AI model | Free. | rejected (2026-11-06): Its own pages call it “free or trial”, so the allowance may not last. |
 | ModelScope | AI model | Free. | rejected (2026-11-23): Needs a real-name Alibaba Cloud account binding, and its docs point commercial users to commercial platforms. |
-| kaggle | Tool | Not free. | rejected (2026-11-12): Judged by the ramen-agents team; the reason is not written up yet. |
-| Claude Free | AI model | Not free. | rejected (2026-11-20): Judged by the ramen-agents team; the reason is not written up yet. |
-| Exa | AI model | Not free. | rejected (2026-11-20): Judged by the ramen-agents team; the reason is not written up yet. |
-| AgisHub MCP Server | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Kilo Code | AI model | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Puter | AI model | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Mixedbread | AI model | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| NVIDIA NIM | AI model | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| ZSky.ai | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| FreeImgGen | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| GitHub Copilot | AI model | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| NVIDIA API Catalog | AI model | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Parallel Search API | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Parallel Search | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Admix | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Hugging Face Inference API | AI model | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Abstract API Company Enrichment | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| Abstract API | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| NVIDIA Build (NIM API) | AI model | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| CheckMail1 | Tool | Not free. | rejected (2026-11-25): Judged by the ramen-agents team; the reason is not written up yet. |
-| LlamaParse | Tool | Not free. | rejected (2026-11-26): Judged by the ramen-agents team; the reason is not written up yet. |
-| CometAPI | AI model | Not free. | rejected (2026-12-02): Judged by the ramen-agents team; the reason is not written up yet. |
+| kaggle | Tool | Not free. | rejected (2026-11-12): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| Claude Free | AI model | Not free. | rejected (2026-11-20): Free plan is for the chat app, not an API. |
+| Exa | AI model | Not free. | rejected (2026-11-20): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| AgisHub MCP Server | Tool | Not free. | rejected (2026-11-25): No free API tier; every call is paid in USDC. |
+| Kilo Code | AI model | Not free. | rejected (2026-11-25): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| Puter | AI model | Not free. | rejected (2026-11-25): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| Mixedbread | AI model | Not free. | rejected (2026-11-25): $5 of free credit once, then paid plans. |
+| NVIDIA NIM | AI model | Not free. | rejected (2026-11-25): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| ZSky.ai | Tool | Not free. | rejected (2026-11-25): API access starts on the $99 a month Max plan. |
+| FreeImgGen | Tool | Not free. | rejected (2026-11-25): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| GitHub Copilot | AI model | Not free. | rejected (2026-11-25): Free plan is for the editor: 2,000 completions a month. |
+| NVIDIA API Catalog | AI model | Not free. | rejected (2026-11-25): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| Parallel Search API | Tool | Not free. | rejected (2026-11-25): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| Parallel Search | Tool | Not free. | rejected (2026-11-25): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| Admix | Tool | Not free. | rejected (2026-11-25): A chat app on a paid subscription, not an API. |
+| Hugging Face Inference API | AI model | Not free. | rejected (2026-11-25): Free accounts get no monthly credits; credits must be bought. |
+| Abstract API Company Enrichment | Tool | Not free. | rejected (2026-11-25): Company Enrichment is a paid plan, $37 a month. |
+| Abstract API | Tool | Not free. | rejected (2026-11-25): Free tier is 100 requests once at sign-up (1,000 for IP lookups). |
+| NVIDIA Build (NIM API) | AI model | Not free. | rejected (2026-11-25): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| CheckMail1 | Tool | Not free. | rejected (2026-11-25): 100 free credits once at sign-up, then pay as you go. |
+| LlamaParse | Tool | Not free. | rejected (2026-11-26): Set aside by the ramen-agents team for its own setup. Its page shows a free offer, so it may suit yours: test it. |
+| CometAPI | AI model | Not free. | rejected (2026-12-02): Trial credits once at sign-up, then paid per call. |
 
 ### No longer used
 
