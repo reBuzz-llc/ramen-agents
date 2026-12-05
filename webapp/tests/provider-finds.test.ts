@@ -152,3 +152,24 @@ test("a find's card has no marking part (note, public-list box, kind, Usable / U
   assert.doesNotMatch(card, /MarkForm|Reject|Show this note on /);
   assert.match(view, /Already in use \(/);
 });
+
+test("a change of mark keeps the earlier note (our note), and the public reason's source only while the reason stays", () => {
+  const row = { name: "Acme", slug: "acme", kind: "model" as const, url: "", free: "", note: "Needs a card.", verdict: "rejected" as const,
+    decided_at: "2026-12-03T08:00:00", by: "x", public_note: true, private_note: "the earlier note, in the owner's words",
+    public_note_from: { page: "https://acme.example/pricing", read_on: "2026-12-03" } };
+  const file = { _about: "", version: 1, providers: [row] } as never;
+  const same = withMark(file, { name: "Acme", slug: "acme", verdict: "unusable", note: "Needs a card." }) as { providers: Record<string, unknown>[] };
+  assert.equal(same.providers[0].private_note, "the earlier note, in the owner's words");
+  assert.deepEqual(same.providers[0].public_note_from, row.public_note_from);
+  const changed = withMark(file, { name: "Acme", slug: "acme", verdict: "unusable", note: "Asked for a card at sign-up." }) as { providers: Record<string, unknown>[] };
+  assert.equal(changed.providers[0].private_note, "the earlier note, in the owner's words");
+  assert.equal("public_note_from" in changed.providers[0], false);
+  const plain = withMark({ _about: "", version: 1, providers: [{ ...row, private_note: undefined, public_note_from: undefined }] } as never,
+    { name: "Acme", slug: "acme", verdict: "unusable", note: "n" }) as { providers: Record<string, unknown>[] };
+  assert.equal("private_note" in plain.providers[0], false);
+});
+
+test("the Finds tab shows our note under the public reason, labelled as ours", async () => {
+  const view = await readFile(new URL("../app/settings/providers/finds-view.tsx", import.meta.url), "utf8");
+  assert.match(view, /v\.private_note \? \([\s\S]{0,200}our note:<\/span> \{v\.private_note\}/);
+});

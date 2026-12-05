@@ -3,28 +3,16 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useRef, useState } from "react";
 import { REJECT, saidLine, type Outcome } from "@/lib/decision-outcomes";
 import { sameAsBefore } from "@/lib/decision-again";
+import { useSaveAction } from "./save-action";
 import { buttonClass, Spinner } from "./ui";
 
 type DecisionAction = "choose" | "done" | "later" | "reject" | "note";
 
 export function useDecisionAnswer(onSaved: () => void) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const { save, busy, error } = useSaveAction();
   async function answer(id: string, action: DecisionAction, note: string, choice = "", again = false) {
-    setBusy(choice || action);
-    setError("");
-    try {
-      const res = await fetch("/api/owner-decisions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, action, choice, note: note.trim().slice(0, 300), ...(again ? { again: true } : {}) }) });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (res.ok) {
-        onSaved();
-      }
-      else setError(data.error ?? `could not save (${res.status})`);
-    } catch {
-      setError("could not reach the dashboard");
-    } finally {
-      setBusy(null);
-    }
+    const body = { id, action, choice, note: note.trim().slice(0, 300), ...(again ? { again: true } : {}) };
+    await save(choice || action, "/api/owner-decisions", body, { refresh: false, onOk: onSaved });
   }
   return { answer, busy, error };
 }

@@ -11,6 +11,7 @@ import { SettingsPage } from "../../settings-ui";
 import SortableTable from "../../sortable-table";
 import OpenOnHash from "./open-on-hash";
 import { staleLine, teamNumbersFresh } from "@/lib/team-numbers";
+import { EmptyNote } from "../../ui";
 
 export const metadata = { title: "Reports · Settings" };
 export const dynamic = "force-dynamic";
@@ -150,12 +151,12 @@ export default async function ReportsPage() {
           {cols.hiddenLine ? <p className="mt-2 text-xs text-muted">{cols.hiddenLine}</p> : null}
           </>
         ) : (
-          <p className="mt-2 text-sm text-muted">No model numbers yet: the Validator writes models-quality.json once a day.</p>
+          <EmptyNote className="mt-2">No model numbers yet: the Validator writes models-quality.json once a day.</EmptyNote>
         )}
       </section>
       <section className="rounded-xl bg-panel px-4 py-3" aria-labelledby="refusals">
         <SectionHead id="refusals" title="Refusal report" at={reportTime(report)} />
-        {report.trim() ? <Report blocks={reportBlocks} /> : <p className="mt-1 text-sm text-muted">No refusal report yet.</p>}
+        {report.trim() ? <Report blocks={reportBlocks} /> : <EmptyNote className="mt-1">No refusal report yet.</EmptyNote>}
       </section>
       <section className="rounded-xl bg-panel px-4 py-3" aria-labelledby="near-duplicates">
         {isEmptyReport(dupeBlocks) ? (
@@ -169,7 +170,7 @@ export default async function ReportsPage() {
         ) : (
           <>
             <SectionHead id="near-duplicates" title="Near-duplicate packages" at={reportTime(dupes)} />
-            {dupes.trim() ? <Report blocks={dupeBlocks} /> : <p className="mt-1 text-sm text-muted">No near-duplicate report yet.</p>}
+            {dupes.trim() ? <Report blocks={dupeBlocks} /> : <EmptyNote className="mt-1">No near-duplicate report yet.</EmptyNote>}
           </>
         )}
       </section>

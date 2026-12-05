@@ -1,37 +1,20 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useSaveAction } from "../../save-action";
 import { buttonClass, Spinner } from "../../ui";
 
 export default function SectionEdit({ bot, section, body }: { bot: string; section: string; body: string }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(body.trim());
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { save: post, busy: saving, error, setError } = useSaveAction();
+  const busy = saving !== null;
   if (!open)
     return (
       <button type="button" className={buttonClass("gray", "sm")} onClick={() => setOpen(true)}>
         Edit
       </button>
     );
-  const save = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/personas", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bot, section, before: body, text }) });
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) setError(d.error ?? `could not save (${res.status})`);
-      else {
-        setOpen(false);
-        router.refresh();
-      }
-    } catch {
-      setError("could not reach the dashboard");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const save = () => post("save", "/api/personas", { bot, section, before: body, text }, { onOk: () => setOpen(false) });
   return (
     <div className="mt-2 space-y-2">
       <textarea

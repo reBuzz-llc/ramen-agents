@@ -8,6 +8,7 @@ import { siteFocusView } from "./ext-site-focus";
 import CeoChangeRow from "./ceo-change-row";
 import { ownerItems, type OwnerItem } from "@/lib/owner-items";
 import path from "node:path";
+import { EmptyNote, LINK_MUTED } from "./ui";
 import { BOTS_DIR } from "@/lib/bots";
 import { age, forgeBoard, readForge, type Wish } from "@/lib/forge";
 import ForgeActions from "./forge-actions";
@@ -161,7 +162,7 @@ export default async function OwnerDecisions({ className = "", compact = false }
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted">No wish waiting.</p>
+            <EmptyNote>No wish waiting.</EmptyNote>
           )}
           {forge.later.length ? (
             <details className="mt-1 text-sm">
@@ -233,21 +234,21 @@ export default async function OwnerDecisions({ className = "", compact = false }
         </details>
       ) : null}
       <p className="mt-2 flex flex-wrap justify-end gap-x-3 border-t border-line pt-1.5 text-right text-xs" data-off-box-links>
-        <a href="/work-plan#ceo-changes" className="text-muted underline-offset-2 hover:text-accent hover:underline">
+        <a href="/work-plan#ceo-changes" className={LINK_MUTED}>
           All CEO changes ({changes.length})
         </a>
-        <a href="/work-plan#forge-decided" className="text-muted underline-offset-2 hover:text-accent hover:underline">
+        <a href="/work-plan#forge-decided" className={LINK_MUTED}>
           The Forge&apos;s decided wishes
         </a>
         {BOX_LINKS.map((l) => (
-          <a key={l.href} href={l.href} className="text-muted underline-offset-2 hover:text-accent hover:underline">
+          <a key={l.href} href={l.href} className={LINK_MUTED}>
             {l.label}
           </a>
         ))}
-        <a href="/work-plan#by-rule" className="text-muted underline-offset-2 hover:text-accent hover:underline">
+        <a href="/work-plan#by-rule" className={LINK_MUTED}>
           Applied by rule ({all.filter((d) => d.byRule).length})
         </a>
-        <a href="/settings/glossary" className="text-muted underline-offset-2 hover:text-accent hover:underline">
+        <a href="/settings/glossary" className={LINK_MUTED}>
           Glossary
         </a>
       </p>

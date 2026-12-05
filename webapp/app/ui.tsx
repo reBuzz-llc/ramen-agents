@@ -39,6 +39,47 @@ export function Badge({ tone, children }: { tone: Tone; children: React.ReactNod
   );
 }
 
+export function EmptyNote({ small = false, className = "", children }: { small?: boolean; className?: string; children: React.ReactNode }) {
+  return <p className={`${className ? `${className} ` : ""}${small ? "text-xs" : "text-sm"} text-muted`}>{children}</p>;
+}
+
+/** A meter bar's fill colour by how full it is: grey, orange from half, red from 80 % (grey with no number). */
+export function meterTone(pct: number | null): string {
+  return pct === null ? "bg-sys-gray" : pct >= 80 ? "bg-sys-red" : pct >= 50 ? "bg-sys-orange" : "bg-sys-gray";
+}
+
+export function UsageMeter({ pct, label, className = "", fill = "", fillStyle, inline = false, ...rest }: {
+  pct: number; label?: string; className?: string; fill?: string; fillStyle?: React.CSSProperties; inline?: boolean;
+} & Omit<React.HTMLAttributes<HTMLElement>, "className" | "children">) {
+  const Tag = inline ? "span" : "div";
+  const meter = label ? { role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct, "aria-label": label } : {};
+  return (
+    <Tag className={`overflow-hidden rounded-full ${className}`} {...meter} {...rest}>
+      <Tag className={`${inline ? "block " : ""}h-full rounded-full${fill ? ` ${fill}` : ""}`} style={{ width: `${pct}%`, ...fillStyle }} />
+    </Tag>
+  );
+}
+
+const PILL_TONE = { gray: "bg-fill-3 text-muted", orange: "bg-sys-orange/15 text-sys-orange", red: "bg-sys-red font-bold text-white" } as const;
+
+export function CountPill({ tone = "gray", className = "", children, ...rest }: { tone?: keyof typeof PILL_TONE; className?: string; children: React.ReactNode } & Omit<React.HTMLAttributes<HTMLSpanElement>, "className" | "children">) {
+  return (
+    <span className={`rounded-full px-2 py-0.5 tabular-nums ${PILL_TONE[tone]}${className ? ` ${className}` : ""}`} {...rest}>
+      {children}
+    </span>
+  );
+}
+
+/** A button that asks first: `ask` goes to window.confirm when it is clicked, and `onConfirm` runs only on OK. Every other
+ *  button prop (className, disabled, title, aria-*) passes through; the children are the label. */
+export function ConfirmButton({ ask, onConfirm, children, ...rest }: { ask: string; onConfirm: () => void; children: React.ReactNode } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type" | "onClick">) {
+  return (
+    <button type="button" {...rest} onClick={() => window.confirm(ask) && onConfirm()}>
+      {children}
+    </button>
+  );
+}
+
 /** The iOS activity indicator: eight fading spokes. */
 export function Spinner({ small = false }: { small?: boolean }) {
   const s = small ? 12 : 15;
@@ -61,6 +102,18 @@ export function Spinner({ small = false }: { small?: boolean }) {
     </svg>
   );
 }
+
+/** The text input and select class on the Market pages. */
+export const FIELD = "w-full rounded-lg bg-fill-3 px-3 py-2 text-sm text-ink placeholder:text-muted focus:ring-2 focus:ring-sys-blue/40 focus:outline-none";
+
+/** The same input class for the Settings provider pages: min-w-0 and a 16px size on a phone. */
+export const FIELD_SETTINGS = "w-full min-w-0 rounded-lg bg-fill-3 px-3 py-2 text-base sm:text-sm text-ink placeholder:text-muted focus:ring-2 focus:ring-sys-blue/40 focus:outline-none";
+
+/** A quiet link that turns accent on hover (the "see also" links under a panel). */
+export const LINK_MUTED = "text-muted underline-offset-2 hover:text-accent hover:underline";
+
+/** A section header row: title at the left, a note or action at the right, wrapping on a narrow screen. */
+export const HEADER_ROW = "flex flex-wrap items-baseline justify-between gap-3";
 
 type ButtonKind = "prominent" | "gray" | "tinted" | "destructive" | "plain" | "glass";
 

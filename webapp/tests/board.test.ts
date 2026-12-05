@@ -422,6 +422,12 @@ test("activity lines: plain words, the page's kind, a lead's name and cell, neve
   const { activityLine } = await import("../lib/board.ts");
   assert.deepEqual(activityLine("open", JSON.stringify({ url: "https://www.fernhouse-cafe.example/menu" }), "2026-11-06T15:31:02"), { ts: "2026-11-06T15:31:02", hhmm: "15:31", words: "opened fernhouse-cafe.example · menu page", kind: "web" });
   assert.equal(activityLine("open", JSON.stringify({ url: "https://fernhouse.example/" }), "2026-11-06T15:31:02").words, "opened fernhouse.example · home page");
+  assert.equal(activityLine("open", JSON.stringify({ url: "https://www.openstreetmap.example/node/123456" }), "2026-11-06T15:31:02").words, "opened openstreetmap.example · page");
+  const read = (r: string | null) => activityLine("read_lead", JSON.stringify({ lead: "Maple Lounge" }), "2026-11-06T15:31:02", r).words;
+  assert.equal(read("lead 'Maple Lounge': no lead with that business name on the Leads board"), "read lead: not found");
+  assert.equal(read("lead 0a1b2c3d: no lead with that id on the Leads board"), "read lead: not found");
+  assert.equal(read("LEAD Maple Lounge (id 0a1b2c3d), read from the Leads board: Notes: no lead with that id on the Leads board"), "read lead");
+  assert.equal(read(null), "read lead");
   assert.equal(activityLine("search", JSON.stringify({ query: "Fern House Cafe Springfield" }), "2026-11-06T15:30:00").words, "searched 'Fern House Cafe Springfield'");
   assert.equal(activityLine("update_lead", JSON.stringify({ name: "Maple Lounge", phone: "+1 555 555 0100" }), "2026-11-06T15:28:00").words, "updated Maple Lounge · Phone");
   assert.equal(activityLine("message", JSON.stringify({ to: "The CEO", text: "hi" }), "2026-11-06T15:25:00").words, "messaged The CEO");

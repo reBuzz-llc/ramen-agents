@@ -4,7 +4,7 @@ import { MARK_WORDS, type LimitSource } from "@/lib/provider-tables";
 import { usePoll } from "./hooks";
 import { pausedTick, tickOf } from "@/lib/tick";
 import TickLine from "./tick-line";
-import { Panel } from "./ui";
+import { Panel, UsageMeter } from "./ui";
 import SortableTable from "./sortable-table";
 import { LAUNCHD } from "@/lib/ext-launchd";
 
@@ -24,9 +24,7 @@ function Meter({ used, status }: { used: number | null; status: ChainRow["status
   const pct = Math.min(100, Math.round(used * 100));
   return (
     <span className="flex items-center gap-2">
-      <span className="h-1.5 w-24 overflow-hidden rounded-full bg-fill" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Share of today's allowance used">
-        <span className={`block h-full rounded-full ${STATUS[status].bar}`} style={{ width: `${pct}%` }} />
-      </span>
+      <UsageMeter inline pct={pct} label="Share of today's allowance used" className="h-1.5 w-24 bg-fill" fill={STATUS[status].bar} />
       <span className="w-9 text-right text-xs tabular-nums text-muted">{pct}%</span>
     </span>
   );

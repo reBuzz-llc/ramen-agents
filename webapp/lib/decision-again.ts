@@ -3,6 +3,8 @@ import { BILLING_OUTCOMES, questionShape, REJECT, REJECTED, TEMPLATE_OUTCOMES, t
 // @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
 import { LINES } from "./ext-team.ts";
 // @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localIso } from "./local-time.ts";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
 import { noticeAgain } from "./ext-notice-kinds.ts";
 
 /** An earlier answer the item keeps when a new one replaces it. */
@@ -57,7 +59,7 @@ export function againOf(d: Item, now = Date.now()): Again {
     // undone here, not yet reverted: Approve cancels the Undo
     if (d.choice === "Decline")
       return { kind: "on", chose: `Undone on ${dayWord(d.undoneAt || d.decided_at)}; the Validator takes it back at its next sweep.`, line: KEEP_LINE, answers: TEMPLATE_OUTCOMES.filter((o: Outcome) => o.value === "Approve").map((o: Outcome) => ({ ...o, label: "Keep it", line: KEEP_LINE })) };
-    if (!d.undoUntil || localStamp(now) >= d.undoUntil) return { kind: "off", why: `Applied by rule on ${on}; the week to undo it ended on ${dayWord(d.undoUntil || on)}.` };
+    if (!d.undoUntil || localIso(now) >= d.undoUntil) return { kind: "off", why: `Applied by rule on ${on}; the week to undo it ended on ${dayWord(d.undoUntil || on)}.` };
     return { kind: "on", chose: `Applied by rule on ${on}: it passed every writing rule.`, line: UNDO_LINE, answers: TEMPLATE_OUTCOMES.filter((o: Outcome) => o.value === "Decline").map((o: Outcome) => ({ ...o, label: "Undo", line: UNDO_LINE })) };
   }
   if (d.template) {
@@ -88,11 +90,6 @@ export function againOf(d: Item, now = Date.now()): Again {
 
 export const UNDO_LINE = "Undo puts back the template this one replaced (or the Writer's neutral wording), takes its leads off the redo list, and redrafts on the Writer's next pass the drafts already rewritten from it, except any a person has edited.";
 export const KEEP_LINE = "Keep it cancels the Undo before the Validator's next sweep: the template stays in force.";
-const localStamp = (t: number) => {
-  const d = new Date(t);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
 
 /** The column that repeats the earlier answer is off: a second click on it would change nothing. */
 export const sameAsBefore = (was: string) => (o: Outcome) => o.value === was || (was === REJECTED && o.value === REJECT);

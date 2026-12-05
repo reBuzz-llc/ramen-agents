@@ -3,7 +3,9 @@
 import { useContext, useState } from "react";
 import type { KeyOverview, KeyRow, UsageBar } from "@/lib/key-overview";
 import { ago } from "@/lib/format";
+import { hhmmOf as hhmm } from "@/lib/local-time";
 import { allowancePct, estimateCaption, estimateHeader, resetWords, type Allowance } from "@/lib/provider-allowance";
+import { NO_KEY_HERE } from "@/lib/key-local";
 import { keyPage, NEEDS_FIX } from "@/lib/key-pages";
 import { sortOrder, sortValue } from "@/lib/sort-value";
 import type { Verdict } from "@/lib/provider-finds";
@@ -13,7 +15,7 @@ import KeyRowActions, { markFor, MarksContext } from "./key-row-actions";
 import type { HandKey } from "@/lib/find-keys";
 import { HandKeysPanel } from "./find-extras";
 import { useNow, usePoll } from "../../hooks";
-import { buttonClass, Icon, Panel, Spinner } from "../../ui";
+import { buttonClass, Icon, meterTone, Panel, Spinner, UsageMeter } from "../../ui";
 import { LINES } from "@/lib/ext-team";
 import { FREE_ONLY } from "@/lib/ext-keys";
 
@@ -52,8 +54,7 @@ function AllowanceMeter({ a, label, now }: { a: Allowance; label: string; now: n
   const est = !a.providerFull && a.estimate ? a.estimate : null;
   const fill = est ? Math.min(100, Math.max(0, est.pct)) : pct === null ? 0 : Math.min(100, Math.max(0, pct));
   const answers = !!a.oursOnly;
-  const tone = a.providerFull ? "bg-sys-red" : answers ? "bg-sys-orange" : pct === null ? "bg-sys-gray" : pct >= 80 ? "bg-sys-red" : pct >= 50 ? "bg-sys-orange" : "bg-sys-gray";
-  const hhmm = (iso: string) => iso.slice(11, 16);
+  const tone = a.providerFull ? "bg-sys-red" : answers ? "bg-sys-orange" : meterTone(pct);
   return (
     <div data-allowance={a.host}>
       <div className="flex items-baseline justify-between gap-3">
@@ -62,9 +63,14 @@ function AllowanceMeter({ a, label, now }: { a: Allowance; label: string; now: n
           {a.providerFull ? "provider says full" : est ? estimateHeader(est) : pct === null ? "no published limit" : answers ? `${pct}% by our count` : `${pct}%`}
         </span>
       </div>
-      <div className={`mt-1.5 overflow-hidden rounded-full ${est ? `h-2 ring-1 ring-inset ring-line ${answers ? "text-sys-orange" : "text-sys-gray"}` : "h-1.5 bg-fill-3"}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill} aria-label={est ? `${label}: share of our estimate, not the provider's limit` : `${label}: share of the provider's own limit`} data-estimate-bar={est ? est.kind : undefined}>
-        <div className={`h-full rounded-full ${est ? "" : tone} transition-[width] duration-700`} style={est ? { width: `${fill}%`, ...HATCH } : { width: `${fill}%` }} />
-      </div>
+      <UsageMeter
+        pct={fill}
+        label={est ? `${label}: share of our estimate, not the provider's limit` : `${label}: share of the provider's own limit`}
+        className={`mt-1.5 ${est ? `h-2 ring-1 ring-inset ring-line ${answers ? "text-sys-orange" : "text-sys-gray"}` : "h-1.5 bg-fill-3"}`}
+        fill={`${est ? "" : tone} transition-[width] duration-700`}
+        fillStyle={est ? HATCH : undefined}
+        data-estimate-bar={est ? est.kind : undefined}
+      />
       <div className="mt-1 space-y-0.5 text-xs text-muted">
         <p>
           <span className="text-ink/85">Allowance:</span> {a.lines.length ? a.lines.join(" · ") : "not published"}{" "}
@@ -116,16 +122,14 @@ function Meter({ bar, now }: { bar: UsageBar; now: number }) {
   if (bar.allowance) return <AllowanceMeter a={bar.allowance} label={bar.label} now={now} />;
   const pct = bar.limit ? Math.round((bar.used / bar.limit) * 100) : null;
   const fill = pct === null ? 0 : Math.min(100, Math.max(0, pct));
-  const tone = bar.badge === "Paused" ? "bg-sys-red" : bar.badge ? "bg-sys-gray" : pct === null ? "bg-sys-gray" : pct >= 80 ? "bg-sys-red" : pct >= 50 ? "bg-sys-orange" : "bg-sys-gray";
+  const tone = bar.badge === "Paused" ? "bg-sys-red" : bar.badge ? "bg-sys-gray" : meterTone(pct);
   return (
     <div className={bar.sub ? "border-l-2 border-line pl-3" : ""}>
       <div className="flex items-baseline justify-between gap-3">
         <span className={`min-w-0 truncate text-sm ${bar.sub ? "text-ink/85" : "font-medium text-ink"}`}>{bar.label}</span>
         <span className={`shrink-0 text-sm tabular-nums ${pct !== null && pct >= 80 ? "font-semibold text-bad" : "text-ink/85"}`}>{bar.badge ?? (pct === null ? "no cap" : `${pct}%`)}</span>
       </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fill-3" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill} aria-label={bar.label}>
-        <div className={`h-full rounded-full ${tone} transition-[width] duration-700`} style={{ width: `${fill}%` }} />
-      </div>
+      <UsageMeter pct={fill} label={bar.label} className="mt-1.5 h-1.5 bg-fill-3" fill={`${tone} transition-[width] duration-700`} />
       <p className="mt-1 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
         <span title={bar.resetNote}>{bar.badge === "Paused" ? resetsIn(bar.resetsAt, now).replace("Resets", "Back") : resetsIn(bar.resetsAt, now)}</span>
         <span className="tabular-nums">{bar.detail}</span>
@@ -154,7 +158,7 @@ function TodayBar({ row, bars, totalCalls }: { row: KeyRow; bars: UsageBar[]; to
   if (a) {
     const pct = allowancePct(a);
     fill = est ? Math.min(100, est.pct) : pct === null ? 0 : Math.min(100, pct);
-    tone = est ? "" : a.providerFull ? "bg-sys-red" : a.oursOnly ? "bg-sys-orange" : pct !== null && pct >= 80 ? "bg-sys-red" : pct !== null && pct >= 50 ? "bg-sys-orange" : "bg-sys-gray";
+    tone = est ? "" : a.providerFull ? "bg-sys-red" : a.oursOnly ? "bg-sys-orange" : meterTone(pct);
     caption = a.providerFull
       ? "the provider says its limit is reached"
       : a.oursOnly
@@ -171,7 +175,7 @@ function TodayBar({ row, bars, totalCalls }: { row: KeyRow; bars: UsageBar[]; to
   } else if (quota && quota.limit) {
     const pct = Math.round((quota.used / quota.limit) * 100);
     fill = Math.min(100, pct);
-    tone = pct >= 80 ? "bg-sys-red" : pct >= 50 ? "bg-sys-orange" : "bg-sys-gray";
+    tone = meterTone(pct);
     // A provider that refused every try shows 0 calls but limit hits: say so, not "0% used".
     caption = quota.used === 0 && row.limitHits24h > 0 ? "refused before any call counted" : `${pct}% of its free limit`;
   } else if (row.kind === "AI model" && totalCalls > 0) {
@@ -226,7 +230,7 @@ function StatusLine({ row }: { row: KeyRow }) {
 
 function FixLine({ row: r }: { row: KeyRow }) {
   const { marks } = useContext(MarksContext);
-  if (!(NEEDS_FIX as readonly string[]).includes(r.available) || (FREE_ONLY && r.paid)) return null;
+  if (r.local || !(NEEDS_FIX as readonly string[]).includes(r.available) || (FREE_ONLY && r.paid)) return null;
   if (r.available === "no key" && markedStatus(r.available, markFor(r.name, marks)?.verdict)) return null;
   const page = keyPage(r.name);
   const file = `common-data/keys/${r.file ?? `${r.name}.key`}`;
@@ -313,7 +317,7 @@ const OTHER_GRID = "md:grid-cols-[minmax(0,10rem)_minmax(0,13rem)_minmax(0,1fr)_
 function KeyLine({ row: r, bars, totalCalls, now, ai = false }: { row: KeyRow; bars: UsageBar[]; totalCalls: number; now: number; ai?: boolean }) {
   const used = r.position ? shortPosition(r.position) : r.usedBy.join(", ");
   const full = [r.position || r.usedBy.join(", "), r.stoppedBy?.length ? `stopped: ${r.stoppedBy.join(", ")}` : ""].filter(Boolean).join(" · ");
-  const users = r.liveUsers?.length ? `Used by: ${r.liveUsers.join("; ")}. Deleting stops them, so Delete is off for this key.` : "";
+  const users = r.liveUsers?.length && !r.local ? `Used by: ${r.liveUsers.join("; ")}. Deleting stops them, so Delete is off for this key.` : "";
   return (
     <li data-key-row={r.name} className={`grid grid-cols-1 gap-x-4 gap-y-1.5 py-3 text-sm ${ai ? AI_GRID : OTHER_GRID}`}>
       <div className="min-w-0">
@@ -328,6 +332,7 @@ function KeyLine({ row: r, bars, totalCalls, now, ai = false }: { row: KeyRow; b
         <span className="block text-xs text-muted">
           {r.kind}
           {r.paid ? " · paid" : ""}
+          {r.local ? ` · ${NO_KEY_HERE}` : ""}
         </span>
       </div>
       <div className={`min-w-0 ${ai && (used || users) ? "md:grid md:grid-cols-2 md:gap-x-3" : ""}`}>
@@ -366,7 +371,7 @@ function KeyLine({ row: r, bars, totalCalls, now, ai = false }: { row: KeyRow; b
       </div>
       <div className={`min-w-0 text-xs ${ai ? "md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start md:gap-x-3" : ""}`}>
         <TodayBar row={r} bars={bars} totalCalls={totalCalls} />
-        {r.file || r.available !== "no key" ? <KeyRowActions name={r.name} kind={r.kind} testable={!!r.testable} file={r.file} savedAt={r.savedAt ?? null} liveUsers={r.liveUsers ?? []} showUsers={false} /> : <KeyRowActions name={r.name} kind={r.kind} addOnly />}
+        {r.local ? null : r.file || r.available !== "no key" ? <KeyRowActions name={r.name} kind={r.kind} testable={!!r.testable} file={r.file} savedAt={r.savedAt ?? null} liveUsers={r.liveUsers ?? []} showUsers={false} /> : <KeyRowActions name={r.name} kind={r.kind} addOnly />}
       </div>
       {r.specs ? (
         <div className="min-w-0">
@@ -470,9 +475,9 @@ function IdleList({ rows }: { rows: KeyRow[] }) {
             <span className="w-36 shrink-0 font-semibold text-ink">{r.name}</span>
           )}
           <span className="w-20 shrink-0 text-muted">{r.kind}</span>
-          <span className="min-w-0 flex-1 break-words text-muted">{r.note || r.free || "–"}</span>
+          <span className="min-w-0 flex-1 break-words text-muted">{[r.local ? NO_KEY_HERE : "", r.note || r.free].filter(Boolean).join(" · ") || "–"}</span>
           <div className="w-full">
-            {r.file ? (
+            {r.local ? null : r.file ? (
               <KeyRowActions name={r.name} kind={r.kind} testable={!!r.testable} file={r.file} savedAt={r.savedAt ?? null} liveUsers={r.liveUsers ?? []} />
             ) : (
               <KeyRowActions name={r.name} kind={r.kind} addOnly />

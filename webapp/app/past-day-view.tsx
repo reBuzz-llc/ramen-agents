@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { hhmmOf } from "@/lib/local-time";
 import { dayOf, stepDay, type DayBar, type DayLanes } from "@/lib/past-day";
 import { outcomeWord, tookWords } from "@/lib/past-page";
 import { usePoll, useNow } from "./hooks";
@@ -14,7 +15,7 @@ const PANEL = "rounded-lg border-4 border-[#1a0d00] bg-[#fffaf0] p-3 text-[#1a0d
 const DAY_MIN = 24 * 60;
 const pct = (m: number) => `${(m / DAY_MIN) * 100}%`;
 const colorOf = (s: string) => (s === "done" ? DONE : s === "stuck" ? STUCK : OTHER);
-const hhmm = (iso: string | null) => (iso ? iso.slice(11, 16) : "—");
+const hhmm = (iso: string | null) => (iso ? hhmmOf(iso) : "—");
 
 export function PastDayView() {
   const now = useNow(60_000);

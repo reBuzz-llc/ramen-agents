@@ -5,9 +5,8 @@ import { sendJson } from "@/lib/client";
 import type { HandKey } from "@/lib/find-keys";
 import type { FindRow } from "@/lib/provider-finds";
 import { RESTORE_LINE, TOOL_KEY_LINE } from "@/lib/provider-models";
-import { Badge, buttonClass, Panel, Spinner } from "../../ui";
+import { Badge, buttonClass, Panel, Spinner, FIELD_SETTINGS as field } from "../../ui";
 
-const field = "w-full min-w-0 rounded-lg bg-fill-3 px-3 py-2 text-base sm:text-sm text-ink placeholder:text-muted focus:ring-2 focus:ring-sys-blue/40 focus:outline-none";
 type Sent = { ok?: boolean; error?: string; file?: string | null; ending?: string | null; slug?: string };
 const post = (body: Record<string, unknown>) => sendJson<Sent>("/api/provider-finds", "POST", body);
 

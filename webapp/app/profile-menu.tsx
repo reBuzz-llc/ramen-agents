@@ -6,7 +6,7 @@ import { useVisibleInterval } from "./hooks";
 import type { Identity } from "@/lib/identity";
 import { EXTRA_NAV } from "@/lib/ext-nav";
 import { ThemeSegmented } from "./theme-picker";
-import { Icon } from "./ui";
+import { CountPill, Icon } from "./ui";
 
 /** The profile button at the trailing end of the toolbar: who you are, appearance, and Settings. */
 export default function ProfileMenu({ identity }: { identity: Identity }) {
@@ -124,7 +124,7 @@ export default function ProfileMenu({ identity }: { identity: Identity }) {
                 <Icon name="bell" className="h-4 w-4" />
               </span>
               <span className="flex-1">Notifications</span>
-              {unread ? <span className="rounded-full bg-sys-red px-2 py-0.5 text-xs font-bold text-white tabular-nums">{unread}</span> : null}
+              {unread ? <CountPill tone="red" className="text-xs">{unread}</CountPill> : null}
               <Icon name="chevron-right" className="h-3.5 w-3.5 text-muted" />
             </Link>
           </div>

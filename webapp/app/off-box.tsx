@@ -8,6 +8,7 @@ import CeoChangeRow from "./ceo-change-row";
 import { DecisionSaid, UndoByRule } from "./decision-actions";
 import { againOf, dayWord } from "@/lib/decision-again";
 import { SiteHelpList } from "./ext-site-help-list";
+import { EmptyNote } from "./ui";
 
 /** What sits below the Work plan without asking anything: the site help notices where this install has them
  *  (app/ext-site-help-list.tsx), the templates applied by rule, every CEO change (the box keeps only the ones that can
@@ -62,7 +63,7 @@ export default async function OffBox() {
             </ul>
           </DecisionSaid>
         ) : (
-          <p className="mt-2 text-sm text-muted">None applied by rule in the last 30 days.</p>
+          <EmptyNote className="mt-2">None applied by rule in the last 30 days.</EmptyNote>
         )}
       </section>
       <section id="ceo-changes" className={box}>
@@ -75,7 +76,7 @@ export default async function OffBox() {
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-muted">No change yet.</p>
+          <EmptyNote className="mt-2">No change yet.</EmptyNote>
         )}
       </section>
       <section id="forge-decided" className={box}>
@@ -96,7 +97,7 @@ export default async function OffBox() {
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-muted">No decided wish in the last 30 days.</p>
+          <EmptyNote className="mt-2">No decided wish in the last 30 days.</EmptyNote>
         )}
       </section>
     </div>

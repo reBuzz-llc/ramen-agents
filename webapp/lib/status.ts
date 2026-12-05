@@ -48,3 +48,6 @@ export function summaryStatus(b: import("./bot").BotSummary): { label: string; t
       return { label: b.status ?? "unknown", tone: "muted" };
   }
 }
+
+// Key and provider test result level -> badge tone.
+export const LEVEL_TONE = { works: "good", valid: "info", "no-quota": "warn", rejected: "bad", error: "bad", untested: "muted" } as const;

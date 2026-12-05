@@ -3,7 +3,7 @@ import { open, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 // @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
-import { localIso } from "./local-time.ts";
+import { hhmmOf, localIso } from "./local-time.ts";
 // @ts-expect-error TS5097 -- as above
 import { historyEntry } from "./work-plan-rows.ts";
 
@@ -30,7 +30,7 @@ const STALL_MIN = 15;
 const KINDS = new Set(["resting", "day_block_rest", "quiet", "quiet_over", "action", "episode", "stop", "resume"]);
 
 export { localIso };
-const hhmm = (ms: number) => localIso(ms).slice(11, 16);
+const hhmm = (ms: number) => hhmmOf(localIso(ms));
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 const one = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 
@@ -156,7 +156,7 @@ const host = (u: unknown) => {
 };
 const q = (v: unknown, n = 60) => `'${clip(one(v), n)}'`;
 
-export function actionWords(type: string, payloadJson: string | null): string {
+export function actionWords(type: string, payloadJson: string | null, result: string | null = null): string {
   let p: Record<string, unknown> = {};
   try {
     p = JSON.parse(payloadJson ?? "{}") ?? {};
@@ -202,6 +202,8 @@ export function actionWords(type: string, payloadJson: string | null): string {
       return "summed up the episode";
     case "revise_goal":
       return "revised its own goal";
+    case "read_lead":
+      return /^lead .*: no lead with that (id|business name) on the Leads board/.test(one(result)) ? "read lead: not found" : "read lead";
     case "rest":
       return "rested";
     default:
@@ -386,7 +388,8 @@ function pageKind(url: unknown): string {
     const u = new URL(String(url));
     const last = u.pathname.split("/").filter(Boolean).pop() ?? "";
     const words = decodeURIComponent(last).replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[-_+]+/g, " ").trim();
-    return words && !/^\d+$/.test(words) ? `${clip(words.toLowerCase(), 24)} page` : "home page";
+    if (!last) return "home page";
+    return words && !/^\d+$/.test(words) ? `${clip(words.toLowerCase(), 24)} page` : "page";
   } catch {
     return "";
   }
@@ -436,7 +439,7 @@ export function activityLine(type: string, payloadJson: string | null, ts: strin
   } else if (type === "site") {
     words = siteWords(one(result), one(p.name));
   } else {
-    words = actionWords(type, payloadJson);
+    words = actionWords(type, payloadJson, result);
   }
   // the payload is cut at 300 characters, so a torn one still gives its name when the field came first
   const name = LEAD_KINDS.has(type) ? one(p.name) || (/"name":\s*"([^"]*)"/.exec(payloadJson ?? "")?.[1] ?? "") : "";
@@ -697,7 +700,7 @@ export async function boardBot(
     on: nowOn(plan, hb?.current_question ?? null, typeof r.thought === "string" ? r.thought : null),
     onKind: onKindOf(plan, hb?.current_question ?? null, typeof r.thought === "string" ? r.thought : null),
     plan: planNow(plan, history),
-    last: last ? { ts: last.ts, words: actionWords(last.t, last.p), ago: ago(last.ts, now), screen: onPage(screenOf(last.t, last.p, last.r, hb?.current_url ?? null), json(r.page, null)) } : null,
+    last: last ? { ts: last.ts, words: actionWords(last.t, last.p, last.r ?? null), ago: ago(last.ts, now), screen: onPage(screenOf(last.t, last.p, last.r, hb?.current_url ?? null), json(r.page, null)) } : null,
     output: bot.slug === "the-ceo" ? { label: "action", today: h.total - h.refused, ...(h.tasks ? { also: `${h.tasks} task${h.tasks === 1 ? "" : "s"}` } : {}) } : own ? { label: own.label, today: h.own } : null,
     refusedShare: h.total ? h.refused / h.total : null,
     actionsToday: h.total,

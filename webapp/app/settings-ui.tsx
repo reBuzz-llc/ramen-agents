@@ -50,3 +50,13 @@ export function SettingsPage({ title, subtitle, wrapSubtitle = false, children }
     </>
   );
 }
+
+/** A label and its value on one line of a settings panel; `align="center"` centres the two vertically instead of on the text baseline. */
+export function SettingRow({ label, align = "baseline", children }: { label: string; align?: "baseline" | "center"; children: React.ReactNode }) {
+  return (
+    <div className={`flex flex-wrap ${align === "center" ? "items-center" : "items-baseline"} justify-between gap-x-4 gap-y-1 py-2.5 text-sm`}>
+      <span className="text-muted">{label}</span>
+      <span className="min-w-0 text-right text-ink">{children}</span>
+    </div>
+  );
+}

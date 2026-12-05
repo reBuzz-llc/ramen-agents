@@ -1,25 +1,21 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { rosterOutcomes, saidLine } from "@/lib/decision-outcomes";
 import { AnswerColumns, useDecisionSaid } from "./decision-actions";
+import { useSaveAction } from "./save-action";
 
 type Draft = { name: string; goal: string; persona: [string, string][] };
 
 export default function RosterProposalActions({ id, action, member, newName = "", draft }: { id: string; action: string; member: string; newName?: string; draft?: Draft | null }) {
-  const router = useRouter();
   const said = useDecisionSaid();
   const answers = rosterOutcomes(action, member, newName);
   const [note, setNote] = useState("");
   const [name, setName] = useState(draft?.name ?? "");
   const [goal, setGoal] = useState(draft?.goal ?? "");
   const [persona, setPersona] = useState<Record<string, string>>(Object.fromEntries(draft?.persona ?? []));
-  const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
-  const [error, setError] = useState("");
+  const { save, busy, error } = useSaveAction<"approve" | "decline">();
 
   async function send(approve: boolean) {
-    setBusy(approve ? "approve" : "decline");
-    setError("");
     const edits: Record<string, unknown> = {};
     if (draft && approve) {
       if (name.trim() !== draft.name) edits.name = name;
@@ -27,23 +23,7 @@ export default function RosterProposalActions({ id, action, member, newName = ""
       const changed = Object.fromEntries(draft.persona.filter(([h, t]) => (persona[h] ?? "").trim() !== t).map(([h]) => [h, persona[h] ?? ""]));
       if (Object.keys(changed).length) edits.persona = changed;
     }
-    try {
-      const res = await fetch("/api/roster-proposals", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, approve, note, edits }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) setError(data.error ?? `could not save (${res.status})`);
-      else {
-        said(saidLine(approve ? answers.yes : answers.no));
-        router.refresh();
-      }
-    } catch {
-      setError("could not reach the dashboard");
-    } finally {
-      setBusy(null);
-    }
+    await save(approve ? "approve" : "decline", "/api/roster-proposals", { id, approve, note, edits }, { onOk: () => said(saidLine(approve ? answers.yes : answers.no)) });
   }
 
   const field = "w-full min-w-0 rounded-md border border-line bg-transparent px-2 py-1 text-xs text-ink";

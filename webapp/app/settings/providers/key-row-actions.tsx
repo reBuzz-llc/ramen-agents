@@ -1,4 +1,5 @@
 "use client";
+import { LEVEL_TONE } from "@/lib/status";
 import { createContext, useContext, useState } from "react";
 import { sendJson } from "@/lib/client";
 import type { TestResult } from "@/lib/keys";
@@ -9,7 +10,6 @@ import UnusableBox from "./unusable-box";
 import { Badge, buttonClass, Spinner } from "../../ui";
 import { PUBLIC_LIST } from "@/lib/ext-about";
 
-const LEVEL_TONE = { works: "good", valid: "info", "no-quota": "warn", rejected: "bad", error: "bad", untested: "muted" } as const;
 const BOX = "h-9 min-w-0 max-w-full rounded-md border border-line bg-transparent px-2.5 text-base text-ink sm:h-8 sm:text-sm";
 const norm = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]/g, "");
 

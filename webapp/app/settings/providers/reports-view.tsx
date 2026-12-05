@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Period, UsageReport } from "@/lib/usage-history";
-import { Panel, Spinner } from "../../ui";
+import { EmptyNote, Panel, Spinner, UsageMeter } from "../../ui";
 import { Segmented } from "../../summary-parts";
 import SortableTable from "../../sortable-table";
 
@@ -71,9 +71,7 @@ function Share({ part, whole }: { part: number; whole: number }) {
   const pct = whole ? Math.round((part / whole) * 100) : 0;
   return (
     <span className="flex items-center gap-2">
-      <span className="h-1.5 w-20 overflow-hidden rounded-full bg-fill">
-        <span className="block h-full rounded-full bg-accent/75" style={{ width: `${pct}%` }} />
-      </span>
+      <UsageMeter inline pct={pct} className="h-1.5 w-20 bg-fill" fill="bg-accent/75" />
       <span className="w-9 text-right text-xs text-muted tabular-nums">{pct}%</span>
     </span>
   );
@@ -163,7 +161,7 @@ export default function ReportsView() {
                 </SortableTable>
               </div>
             ) : (
-              <p className="text-sm text-muted">No model calls recorded in this period.</p>
+              <EmptyNote>No model calls recorded in this period.</EmptyNote>
             )}
           </Panel>
 
@@ -190,7 +188,7 @@ export default function ReportsView() {
                 </tbody>
               </SortableTable>
             ) : (
-              <p className="text-sm text-muted">No bot tokens recorded in this period.</p>
+              <EmptyNote>No bot tokens recorded in this period.</EmptyNote>
             )}
           </Panel>
 

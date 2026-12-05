@@ -6,6 +6,7 @@ import { agentPids, flags } from "./control";
 import { KEYS_DIR, providerCatalog, type ProviderInfo } from "./keys";
 import { serviceStatuses } from "./services";
 import { CHECKABLE, PAID_ONLY } from "./key-pages";
+import { noKeyHere } from "./key-local";
 import { keyUsers } from "./key-users";
 import { homedir } from "node:os";
 import { dahlLine, healthLine, type DahlKey, type Health, type KeyTest } from "./key-health";
@@ -33,6 +34,7 @@ export type KeyRow = {
   stoppedBy: string[]; // stopped bots whose chain also lists it: they hold nothing while stopped
   free: string; // the free tier as recorded (limits)
   paid: boolean; // pay-as-you-go: kept only as a last resort
+  local?: boolean; // a model on this Mac that asks for no key (lib/key-local.ts): no key file, Test or Delete
   today: string; // usage today in words
   callsToday: number;
   tokensToday: number;
@@ -257,6 +259,7 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
     const ev = events.get(host);
     const pausedNow = ev ? now - new Date(ev.last).getTime() < ev.pauseMin * 60000 : false;
     const hasKey = keyNames.has(name) || m.info.hasKey;
+    const local = !keyNames.has(name) && noKeyHere(m.info, KEYS_DIR);
     const down = healthLine(calls.health?.[host], day, keyTests[name]);
     const live = m.chains.filter((c) => running.has(c.bot));
     const byPos = new Map<number, string[]>();
@@ -276,9 +279,10 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
       name,
       allowance,
       specs,
-      file: hasKey ? `${name}.key` : null,
+      file: hasKey && !local ? `${name}.key` : null,
+      local,
       kind: "AI model",
-      testable: hasKey,
+      testable: hasKey && !local,
       savedAt: savedAt.get(name) ?? null,
       usedBy: live.map((c) => c.bot),
       position: [...byPos.entries()].sort((a, b) => a[0] - b[0]).map(([pos, names]) => `${ordinal(pos)} for ${names.join(", ")}`).join("; "),
@@ -295,14 +299,18 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
       note: down && hasKey
         ? down.note
         : !hasKey
-        ? "Known to the bots, but no key on this Mac"
+        ? local
+          ? "Its placeholder file is missing, so the bots skip it"
+          : "Known to the bots, but no key on this Mac"
         : PAID.has(name)
           ? "Paid per call: in no chain (no spending)"
           : live.length
             ? ""
             : m.chains.length
               ? "Only stopped bots list it"
-              : "Key on file, but in no bot's chain",
+              : local
+                ? "In no bot's chain"
+                : "Key on file, but in no bot's chain",
     });
     keyNames.delete(name);
   }

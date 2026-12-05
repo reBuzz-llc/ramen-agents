@@ -1,6 +1,6 @@
 import { remoteStatus } from "@/lib/remote";
 import CopyButton from "../../copy-button";
-import { SettingsPage } from "../../settings-ui";
+import { SettingRow, SettingsPage } from "../../settings-ui";
 import { Badge, Panel } from "../../ui";
 
 export const metadata = { title: "Remote access · Settings" };
@@ -14,15 +14,6 @@ const STATE = {
   unknown: { tone: "muted", label: "Unknown" },
 } as const;
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
-      <span className="text-muted">{label}</span>
-      <span className="min-w-0 text-right text-ink">{children}</span>
-    </div>
-  );
-}
-
 export default async function RemotePage() {
   const r = await remoteStatus();
   const st = STATE[r.state];
@@ -31,7 +22,7 @@ export default async function RemotePage() {
     <SettingsPage title="Remote access" subtitle="Open the dashboard from your iPhone or another computer">
       <Panel title="Status" aside={<Badge tone={st.tone}>{st.label}</Badge>}>
         <div className="divide-y divide-line">
-          <Row label="Address">
+          <SettingRow align="center" label="Address">
             {r.url ? (
               <span className="inline-flex items-center gap-1 font-mono text-xs break-all">
                 {reachable ? (
@@ -46,11 +37,11 @@ export default async function RemotePage() {
             ) : (
               <span className="text-muted">not set up</span>
             )}
-          </Row>
-          <Row label="Forwards to">{r.forwarding ? <span className="font-mono text-xs">{r.forwarding}</span> : <span className="text-muted">nothing</span>}</Row>
-          <Row label="Who may open it">{r.allowed.length ? r.allowed.join(", ") : <span className="text-muted">only this Mac</span>}</Row>
-          <Row label="This Mac on Tailscale">{r.dnsName ?? <span className="text-muted">unknown</span>}</Row>
-          {r.version ? <Row label="Tailscale version">{r.version}</Row> : null}
+          </SettingRow>
+          <SettingRow align="center" label="Forwards to">{r.forwarding ? <span className="font-mono text-xs">{r.forwarding}</span> : <span className="text-muted">nothing</span>}</SettingRow>
+          <SettingRow align="center" label="Who may open it">{r.allowed.length ? r.allowed.join(", ") : <span className="text-muted">only this Mac</span>}</SettingRow>
+          <SettingRow align="center" label="This Mac on Tailscale">{r.dnsName ?? <span className="text-muted">unknown</span>}</SettingRow>
+          {r.version ? <SettingRow align="center" label="Tailscale version">{r.version}</SettingRow> : null}
         </div>
         {reachable ? <p className="mt-3 text-sm text-muted">Open the address on any device signed in to your Tailscale account. Everyone else gets “Not allowed”.</p> : null}
       </Panel>

@@ -1,8 +1,9 @@
 // @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
 import { BOARD_WORDS } from "./ext-board-words.ts";
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { localHhmm } from "./local-time.ts";
 export function resolvedLine(r: { at: string; downMin: number | null }): string {
-  const d = new Date(r.at);
-  const hhmm = Number.isNaN(d.getTime()) ? "" : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const hhmm = localHhmm(r.at);
   const long = r.downMin === null ? "" : r.downMin >= 90 ? `, down about ${Math.round(r.downMin / 60)} hours` : `, down about ${r.downMin} minute${r.downMin === 1 ? "" : "s"}`;
   return `Answered again${hhmm ? ` by ${hhmm}` : ""}${long}`;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { LEVEL_TONE } from "@/lib/status";
 import { useState } from "react";
 import { sendJson } from "@/lib/client";
 import { keyPage } from "@/lib/key-pages";
@@ -9,13 +10,12 @@ import type { HandKey } from "@/lib/find-keys";
 import { isTextModel, MARKS_REACH, markTone, NO_API_ASK, NO_API_NOTE, noApiKnown, notAnswering, notesVsList, quickMark, TICK_LINE, TICK_WORDS, TOOL_KEY_LINE } from "@/lib/provider-models";
 import { noteIsFree, REAL_TEST } from "@/lib/key-no-bill";
 import { usePoll } from "../../hooks";
-import { Badge, buttonClass, Panel, Spinner } from "../../ui";
+import { Badge, buttonClass, EmptyNote, Panel, Spinner } from "../../ui";
 import UnusableBox from "./unusable-box";
 import { AddByHand, HandKeysPanel, RemovedPanel } from "./find-extras";
 import { PUBLIC_LIST } from "@/lib/ext-about";
 
 const KIND_LABEL: Record<string, string> = { model: "model provider", tool: "tool", none: "no API found" };
-const LEVEL_TONE = { works: "good", valid: "info", "no-quota": "warn", rejected: "bad", error: "bad", untested: "muted" } as const;
 const field = "w-full min-w-0 rounded-lg bg-fill-3 px-3 py-2 text-base sm:text-sm text-ink placeholder:text-muted focus:ring-2 focus:ring-sys-blue/40 focus:outline-none";
 const host = (u: string) => {
   try {
@@ -376,6 +376,11 @@ function DecidedRow({ v, onDone, down = [] }: { v: Verdict; onDone: () => void; 
         ) : null}
       </div>
       {v.note ? <p className="mt-0.5 text-xs break-words text-muted">{v.note}</p> : null}
+      {v.private_note ? (
+        <p className="mt-0.5 text-xs break-words text-muted">
+          <span className="font-medium">our note:</span> {v.private_note}
+        </p>
+      ) : null}
       {error ? <p className="mt-0.5 text-xs text-bad">{error}</p> : null}
       {editing ? (
         <MarkForm name={v.name} slug={v.slug} kind={v.kind} url={v.url} free={v.free} note={v.note} publicNote={!!v.public_note && v.listed !== false} onDone={() => { setEditing(false); onDone(); }} />
@@ -429,7 +434,7 @@ export default function FindsView() {
             </ul>
           </>
         ) : (
-          <p className="text-sm text-muted">Nothing new. The Scout&apos;s next find shows here.</p>
+          <EmptyNote>Nothing new. The Scout&apos;s next find shows here.</EmptyNote>
         )}
       </Panel>
       <RemovedPanel rows={removed} onDone={() => void load()} />

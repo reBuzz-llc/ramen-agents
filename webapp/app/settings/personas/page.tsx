@@ -7,7 +7,7 @@ import { characterOf, personaView } from "@/lib/personas";
 import { agentPids } from "@/lib/processes";
 import CeoChangeUndo from "../../ceo-change-undo";
 import { SettingsPage } from "../../settings-ui";
-import { Badge, Panel } from "../../ui";
+import { Badge, EmptyNote, Panel } from "../../ui";
 import SectionEdit from "./section-edit";
 
 export const metadata = { title: "Personas · Settings" };
@@ -37,7 +37,7 @@ export default async function PersonasPage(props: PageProps<"/settings/personas"
   if (!pick)
     return (
       <SettingsPage title="Personas" subtitle="Each member's persona, section by section">
-        <p className="text-sm text-muted">No member has a persona.md yet.</p>
+        <EmptyNote>No member has a persona.md yet.</EmptyNote>
       </SettingsPage>
     );
   const character = characterOf(toml, pick.b.slug);

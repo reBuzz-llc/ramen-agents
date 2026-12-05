@@ -12,3 +12,6 @@ export function ago(iso: string | null | undefined, now: number): string {
 }
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : "request failed");
+
+/** A share (0.12) as "12%"; "–" when there is none (null). */
+export const pctText = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)}%`);

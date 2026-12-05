@@ -47,6 +47,8 @@ export type Verdict = {
   public_note?: boolean; // the note goes on a public list only when it was ticked; only this decides
   listed?: boolean;
   terms_off?: boolean;
+  private_note?: string;
+  public_note_from?: unknown;
 };
 export type TestLine = { at: string; ok: boolean; level: string; message: string; endpoint: string; model: string };
 export type Correction = { endpoint: string; at: string; by: string };
@@ -177,6 +179,8 @@ export function withMark(file: VerdictFile, m: Mark, now = new Date()): VerdictF
     kind: m.kind ?? old?.kind ?? "model", url: m.url ?? old?.url ?? "", free: (m.free ?? old?.free ?? "").slice(0, 400), note, verdict: m.verdict,
     ...(m.verdict === "usable" ? { status: old?.verdict === "usable" && old.status ? old.status : "verified" } : {}),
     decided_at: now.toISOString().slice(0, 19), by: SET_ON_DASHBOARD, public_note: tick, listed: tick, ...(old?.terms_off === true ? { terms_off: true } : {}),
+    ...(old?.private_note ? { private_note: old.private_note } : {}),
+    ...(old?.public_note_from !== undefined && old.note === note ? { public_note_from: old.public_note_from } : {}),
   };
   const providers = old ? file.providers.map((p) => (p === old ? v : p)) : [...file.providers, v];
   return { ...file, providers };

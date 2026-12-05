@@ -6,7 +6,7 @@ import { CODE_ROOT } from "@/lib/bots";
 import { SettingsPage } from "../../settings-ui";
 import { Panel } from "../../ui";
 import { KitPanel } from "./ext-kit-panel";
-import { Row } from "./row";
+import { SettingRow as Row } from "../../settings-ui";
 import { ENGINE_REPO } from "@/lib/ext-about";
 import { LAUNCHD } from "@/lib/ext-launchd";
 

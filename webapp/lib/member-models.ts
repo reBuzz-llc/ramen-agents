@@ -128,9 +128,14 @@ const tok = (v: number, est: boolean) => `${est ? "~" : ""}${short(v)}`;
 const span = (m: MemberModels, long: boolean) => (m.hours !== null && m.hours !== undefined ? `${m.hours} h` : m.callsSince ? `since ${m.callsSince.slice(5)}` : long ? "7 days" : "7d");
 const empty = (m: MemberModels | null | undefined): m is null | undefined => !m || (!m.calls && !m.tokens);
 
-export function monitorShort(m: MemberModels | null | undefined): string {
+export function cardModel(last: { label: string; ts: string } | null | undefined, m: MemberModels | null | undefined): string {
+  if (last) return modelName(last.label).model;
   if (empty(m)) return "—";
-  return m.top ? m.top.model : `${count(m.calls)} calls / ${span(m, false)}`;
+  return m.top ? `7d: ${m.top.model}` : `${count(m.calls)} calls / ${span(m, false)}`;
+}
+/** The words on hover and for a screen reader: which model is the last call's, then the 7 days' (`list`: one a line). */
+export function cardModelWords(last: { label: string; ts: string } | null | undefined, list: string): string {
+  return [last ? `Last call ${last.ts.slice(11, 16)}: ${modelName(last.label).label}` : "No call known yet", list ? `All its models, most used first:\n${list}` : ""].filter(Boolean).join("\n");
 }
 
 export function monitorLine(m: MemberModels | null | undefined): string {

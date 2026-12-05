@@ -1,6 +1,7 @@
 import { listBots } from "@/lib/bots";
-import { describe, okrProblem, readBoard, weekDates, type Change, type Proposal } from "@/lib/ceo-proposals";
+import { changeProblem, describe, historyWords, readBoard, weekDates, type Change, type Proposal } from "@/lib/ceo-proposals";
 import CeoProposalActions from "./ceo-proposal-actions";
+import { EmptyNote } from "./ui";
 
 export default async function CeoProposals({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   const [{ open, decided }, bots] = await Promise.all([readBoard().catch(() => ({ open: [], decided: [] })), listBots().catch(() => [])]);
@@ -14,13 +15,13 @@ export default async function CeoProposals({ className = "", compact = false }: 
           {open.map((p) => (
             <li key={p.id} className="py-2">
               <Body p={p} bot={name(p.bot)} />
-              {okrProblem(p.change) ? <p className="mt-1 text-xs text-[#b42318]">Approve is off: {okrProblem(p.change)}.</p> : null}
-              <CeoProposalActions id={p.id} canApprove={p.change !== null && !okrProblem(p.change)} />
+              {changeProblem(p.change) ? <p className="mt-1 text-xs text-[#b42318]">Approve is off: {changeProblem(p.change)}.</p> : null}
+              <CeoProposalActions id={p.id} canApprove={p.change !== null && !changeProblem(p.change)} />
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted">Nothing open.</p>
+        <EmptyNote small>Nothing open.</EmptyNote>
       )}
       {decided.length ? (
         <details className="mt-1 text-sm">
@@ -61,15 +62,18 @@ export default async function CeoProposals({ className = "", compact = false }: 
   );
 }
 
-function Body({ p, bot }: { p: Proposal; bot: string }) {
+// exported for its test (tests/ceo-proposals.test.ts)
+export function Body({ p, bot }: { p: Proposal; bot: string }) {
   return (
     <div className="space-y-0.5">
-      <p className="text-ink">
+      {/* not a <p>: an objective's key results are an <ol>, and the browser closes a <p> before a list */}
+      <div className="text-ink">
         <span className="font-semibold">{bot}</span>
         <span className="ml-2 text-xs text-muted tabular-nums">{p.ts.replace("T", " ").slice(5, 16)}</span>
         <br />
         <ChangeText c={p.change} />
-      </p>
+      </div>
+      {p.goal_history ? <p className="text-xs text-muted tabular-nums">{historyWords(p.goal_history)}</p> : null}
       {p.reason ? <p className="text-xs text-muted">Why: {p.reason}</p> : null}
       {p.metric || p.expected ? (
         <p className="text-xs text-muted">
@@ -97,12 +101,34 @@ function ChangeText({ c }: { c: Change | null }) {
         ) : null}
       </span>
     );
+  if (c?.kind === "daily_goal") return <BeforeAfter kind={c.kind} title="Daily number" before={c.before === null ? "" : String(c.before)} after={String(c.number)} />;
+  if (c?.kind === "own_goal") return <BeforeAfter kind={c.kind} title="New goal for itself" before={c.before} after={c.text} />;
+  if (c?.kind === "goal" && c.before !== undefined) return <BeforeAfter kind={c.kind} title="New goal" before={c.before} after={c.text} />;
   if (c?.kind !== "edit_rule") return <>{describe(c)}</>;
   return (
     <span data-edit-rule>
       Reword rule {c.rule_id}:
       <span className="block break-words pl-3 text-muted">Before: {c.before || "(the wording was not recorded)"}</span>
       <span className="block break-words pl-3">After: {c.text}</span>
+    </span>
+  );
+}
+
+/** Spans only: it stands inside the decided list's <span> too. */
+function BeforeAfter({ kind, title, before, after }: { kind: string; title: string; before: string; after: string }) {
+  return (
+    <span data-before-after={kind} className="block">
+      {title}:
+      <span className="mt-0.5 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+        <span className="block min-w-0 whitespace-pre-line break-words text-muted">
+          <span className="block text-xs font-semibold">Before</span>
+          {before || "(none)"}
+        </span>
+        <span className="block min-w-0 whitespace-pre-line break-words">
+          <span className="block text-xs font-semibold">After</span>
+          {after}
+        </span>
+      </span>
     </span>
   );
 }

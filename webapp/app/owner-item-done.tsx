@@ -1,35 +1,16 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { PERSONA_OUTCOMES, saidLine } from "@/lib/decision-outcomes";
 import { AnswerColumns, useDecisionSaid } from "./decision-actions";
+import { useSaveAction } from "./save-action";
 import { buttonClass, Spinner } from "./ui";
 
 export default function OwnerItemDone({ id, revert = false }: { id: string; revert?: boolean }) {
-  const router = useRouter();
   const said = useDecisionSaid();
-  const [busy, setBusy] = useState<"done" | "revert" | null>(null);
-  const [error, setError] = useState("");
-  async function send(kind: "done" | "revert") {
-    setBusy(kind);
-    setError("");
-    try {
-      const res = await fetch("/api/owner-items", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(kind === "revert" ? { id, revert: true } : { id }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (res.ok) {
-        said(revert ? saidLine(kind === "revert" ? PERSONA_OUTCOMES.revert : PERSONA_OUTCOMES.keep) : "Saved: Done.");
-        router.refresh();
-      } else setError(data.error ?? `could not save (${res.status})`);
-    } catch {
-      setError("could not reach the dashboard");
-    } finally {
-      setBusy(null);
-    }
-  }
+  const { save, busy, error } = useSaveAction<"done" | "revert">();
+  const send = (kind: "done" | "revert") =>
+    save(kind, "/api/owner-items", kind === "revert" ? { id, revert: true } : { id }, {
+      onOk: () => said(revert ? saidLine(kind === "revert" ? PERSONA_OUTCOMES.revert : PERSONA_OUTCOMES.keep) : "Saved: Done."),
+    });
   if (revert)
     return (
       <div className="mt-1.5 w-full">

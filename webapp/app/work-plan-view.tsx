@@ -31,7 +31,7 @@ import { PastTab } from "./past-tab";
 import PageShell from "./page-shell";
 import { markWorkPlanSeen } from "./work-plan-shortcut";
 import { compact } from "./summary-parts";
-import { buttonClass, Icon, Spinner } from "./ui";
+import { buttonClass, CountPill, EmptyNote, HEADER_ROW, Icon, Spinner } from "./ui";
 import SortableTable from "./sortable-table";
 import { PLACES_COVER } from "@/lib/ext-about";
 import { HowWeSend } from "./ext-how-we-send";
@@ -431,7 +431,7 @@ function CeoPanel({ m, stats, emailed }: { m: CeoMeasure; stats: RefusalStats[];
   const pct = (v: number | null) => (v === null ? "–" : `${v}%`);
   return (
     <section className="mb-5 rounded-xl bg-panel px-4 pt-3.5 pb-4" data-ceo>
-      <header className="flex flex-wrap items-baseline justify-between gap-3">
+      <header className={HEADER_ROW}>
         <h2 className="text-lg font-semibold text-ink">The CEO this week</h2>
         <span className="text-xs text-muted">How the CEO is measured · four weeks, newest last</span>
       </header>
@@ -507,7 +507,7 @@ function TestRunsPanel({ runs }: { runs: TestRun[] }) {
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
   return (
     <section className="mb-5 rounded-xl bg-panel px-4 pt-3.5 pb-4">
-      <header className="flex flex-wrap items-baseline justify-between gap-3">
+      <header className={HEADER_ROW}>
         <h2 className="text-lg font-semibold text-ink">Lead Gen test runs</h2>
         <span className="text-xs text-muted">20 saved business sites with known answers · run before a change goes live</span>
       </header>
@@ -581,7 +581,7 @@ function ResultsPanel({ results }: { results: LeadResults }) {
   const cols = STAGES_SHOWN.filter((s) => s.key === "leads" || s.key === "drafted" || p.sent > 0 || s.key === "sent");
   return (
     <section className="mb-5 rounded-xl bg-panel px-4 pt-3.5 pb-4">
-      <header className="flex flex-wrap items-baseline justify-between gap-3">
+      <header className={HEADER_ROW}>
         <h2 className="text-lg font-semibold text-ink">Lead results</h2>
         <span className="text-xs text-muted">The team sets Status and Result on the Leads board; the bots never touch them.</span>
       </header>
@@ -600,27 +600,27 @@ function ResultsPanel({ results }: { results: LeadResults }) {
           </ol>
           <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
             {results.drafts ? (
-              <span className="rounded-full bg-fill-3 px-2 py-0.5 text-muted tabular-nums">
+              <CountPill>
                 drafts: {results.drafts.skipped} skipped · {results.drafts.waiting} still to draft
-              </span>
+              </CountPill>
             ) : null}
             {results.whatsappDrafts !== null ? (
-              <span className="rounded-full bg-fill-3 px-2 py-0.5 text-muted tabular-nums">WhatsApp drafts: {results.whatsappDrafts}</span>
+              <CountPill>WhatsApp drafts: {results.whatsappDrafts}</CountPill>
             ) : null}
             {results.mapLinks !== null ? (
-              <span className="rounded-full bg-fill-3 px-2 py-0.5 text-muted tabular-nums">
+              <CountPill>
                 map links: {results.mapLinks} of {results.total}
-              </span>
+              </CountPill>
             ) : null}
             {results.noted?.waiting ? (
-              <span className="rounded-full bg-sys-orange/15 px-2 py-0.5 text-sys-orange tabular-nums" title={results.noted.titles.join("\n")}>
+              <CountPill tone="orange" title={results.noted.titles.join("\n")}>
                 {results.noted.waiting} noted by Lead Gen, not yet listed
-              </span>
+              </CountPill>
             ) : null}
             {results.whatsapp !== null ? (
-              <span className="rounded-full bg-fill-3 px-2 py-0.5 text-muted tabular-nums">
+              <CountPill>
                 WhatsApp: {results.whatsapp} links · checked by hand {results.whatsappVerified} real, {results.whatsappFalse} false
-              </span>
+              </CountPill>
             ) : null}
           </div>
           <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -1050,7 +1050,7 @@ function RefusalPanel({ stats, changes, at, tick, by, onBy, spans = null, spanEr
   const restartOf = (slug: string) => changes.find((c) => c.kind === "restart" && c.bots.includes(slug)) ?? null;
   return (
     <section className="mb-5 rounded-xl bg-panel px-4 pt-3.5 pb-3">
-      <header className="flex flex-wrap items-baseline justify-between gap-3">
+      <header className={HEADER_ROW}>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h2 className="text-lg font-semibold text-ink">Refusal rate</h2>
           <span role="group" aria-label="Bars by" data-checks-by={by} className="flex shrink-0 rounded-full bg-fill-3 p-0.5 text-xs font-semibold">
@@ -1234,7 +1234,7 @@ function AgentCard({ card, tone, nowLine, onDirty }: { card: WorkCard; tone?: Re
                 ) : null}
               </div>
             ) : (
-              <p className="mt-1 text-xs text-muted">No plan has ended yet.</p>
+              <EmptyNote small className="mt-1">No plan has ended yet.</EmptyNote>
             )}
           </>
         ) : (

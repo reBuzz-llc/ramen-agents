@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error TS5097
-import { hostLabel, memberModels, modelLine, modelName, monitorLine, monitorShort, useLine, windowDays } from "../lib/member-models.ts";
+import { hostLabel, memberModels, modelLine, modelName, monitorLine, cardModel, cardModelWords, useLine, windowDays } from "../lib/member-models.ts";
 // @ts-expect-error TS5097
 import { mergeDay, snapshot } from "../lib/usage-history.ts";
 // @ts-expect-error TS5097
@@ -52,8 +52,14 @@ test("before the stamps: calls per provider and its most-used model, tokens per 
   assert.equal(m.calls, 700);
   assert.equal(m.tokens, 3_100_000);
   assert.equal(monitorLine(m), "glm-4.5-flash: 643 of 700 calls · 3.1M tok / 36 h");
-  assert.equal(monitorShort(m), "glm-4.5-flash", "the card shows the main model alone");
-  assert.equal(monitorShort(null), "—");
+  const last = { label: "127.0.0.1:8791/local-qwen3.5-4b", ts: "2026-12-01T22:14:18" };
+  assert.equal(cardModel(last, m), "local-qwen3.5-4b");
+  assert.equal(cardModel({ label: "openrouter.ai/nvidia/nemotron-3:free", ts: "2026-12-01T22:14:18" }, m), "nvidia/nemotron-3:free");
+  assert.equal(cardModel(null, m), "7d: glm-4.5-flash");
+  assert.equal(cardModel(null, null), "—");
+  const words = cardModelWords(last, "z.ai glm-4.5-flash · 643 calls\nover 7 days");
+  assert.match(words, /^Last call 22:14: 127\.0\.0\.1:8791 local-qwen3\.5-4b\n/);
+  assert.match(words, /z\.ai glm-4\.5-flash · 643 calls\nover 7 days$/);
   assert.equal(monitorLine(memberModels(OLD, ["Nobody"], "2026-11-13")), "—");
   assert.equal(modelLine(memberModels(OLD, ["Nobody"], "2026-11-13")), "—");
   assert.deepEqual(modelName("openrouter.ai/nvidia/nemotron:free"), { label: "openrouter.ai nvidia/nemotron:free", model: "nvidia/nemotron:free" });

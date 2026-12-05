@@ -1,35 +1,13 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useSaveAction } from "./save-action";
 import { buttonClass, Spinner } from "./ui";
 
 /** Approve / Decline for one CEO proposal, with an optional one-line note. */
 export default function CeoProposalActions({ id, canApprove }: { id: string; canApprove: boolean }) {
-  const router = useRouter();
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
-  const [error, setError] = useState("");
-
-  async function send(action: "approve" | "decline") {
-    setBusy(action);
-    setError("");
-    try {
-      const res = await fetch("/api/ceo-proposals", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, action, note }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) setError(data.error ?? `could not save (${res.status})`);
-      else {
-        router.refresh();
-      }
-    } catch {
-      setError("could not reach the dashboard");
-    } finally {
-      setBusy(null);
-    }
-  }
+  const { save, busy, error } = useSaveAction<"approve" | "decline">();
+  const send = (action: "approve" | "decline") => save(action, "/api/ceo-proposals", { id, action, note });
 
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-2">

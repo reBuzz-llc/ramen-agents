@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rmdir, writeFile, stat } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { build } from "esbuild";
 // @ts-expect-error TS5097
-import { board, decide, describe, okrProblem, parseProposals, readBoard, weekDates, weekOf } from "../lib/ceo-proposals.ts";
+import { board, changeProblem, decide, describe, historyWords, okrProblem, parseProposals, readBoard, weekDates, weekOf } from "../lib/ceo-proposals.ts";
 
 const NOW = new Date(2026, 9, 30, 12, 0, 0).getTime();
 const prop = (id: string, bot: string, change: unknown, extra: Record<string, unknown> = {}) => ({
@@ -21,7 +23,7 @@ const prop = (id: string, bot: string, change: unknown, extra: Record<string, un
 
 async function fixture() {
   const dir = await mkdtemp(path.join(tmpdir(), "ceo-prop-"));
-  const files = { proposals: path.join(dir, "ceo-proposals.json"), plan: path.join(dir, "work-plan.json"), applied: path.join(dir, "applied.jsonl") };
+  const files = { proposals: path.join(dir, "ceo-proposals.json"), plan: path.join(dir, "work-plan.json"), applied: path.join(dir, "applied.jsonl"), goals: path.join(dir, "daily-goals.json"), bots: path.join(dir, "bots") };
   await writeFile(
     files.proposals,
     JSON.stringify({
@@ -216,4 +218,198 @@ test("okr: fewer than three key results are shown, and Approve says why it canno
   assert.equal(okrProblem(p.change), "it needs three key results; it has 2");
   assert.deepEqual(await decide("okr-1", true, "", files, NOW), { ok: false, error: "it needs three key results; it has 2" });
   assert.equal(JSON.parse(await readFile(files.proposals, "utf8")).proposals[0].status, "open");
+});
+
+// The proposal's body as the page renders it: bundled with esbuild, rendered with react-dom/server.
+async function bodyHtml(p: unknown): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), "ceo-prop-body-"));
+  const out = await build({
+    stdin: {
+      contents: [
+        'import { createElement } from "react";',
+        'import { renderToStaticMarkup } from "react-dom/server";',
+        'import { Body } from "./app/ceo-proposals.tsx";',
+        'export const render = (p) => renderToStaticMarkup(createElement(Body, { p, bot: "The CEO" }));',
+      ].join("\n"),
+      resolveDir: path.resolve(import.meta.dirname, ".."),
+      loader: "tsx",
+    },
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    jsx: "automatic",
+    logLevel: "silent",
+    write: false,
+  });
+  await writeFile(path.join(dir, "body.cjs"), out.outputFiles[0].text);
+  return createRequire(import.meta.url)(path.join(dir, "body.cjs")).render(p);
+}
+
+/** The block elements inside an open <p>: the browser closes the <p> there, so the page no longer matches what was sent. */
+function blocksInParagraphs(html: string): string[] {
+  const BLOCK = /^(address|article|aside|blockquote|details|div|dl|fieldset|figure|footer|form|h[1-6]|header|hr|main|menu|nav|ol|p|pre|section|table|ul)$/;
+  const open: string[] = [], found: string[] = [];
+  for (const [, close, tag, rest] of html.matchAll(/<(\/?)([a-z][a-z0-9]*)([^>]*)>/g)) {
+    if (close) open.splice(open.lastIndexOf(tag));
+    else {
+      if (BLOCK.test(tag) && open.includes("p")) found.push(tag);
+      if (!/^(br|hr|img|input)$/.test(tag) && !rest.endsWith("/")) open.push(tag);
+    }
+  }
+  return found;
+}
+
+test("a proposal's body holds no block element inside a paragraph, key results included", async () => {
+  assert.deepEqual(blocksInParagraphs("<p>a<span><ol><li>b</li></ol></span></p><div><p>c</p></div>"), ["ol"], "the check sees the fault");
+  const [p] = parseProposals(JSON.stringify({ proposals: [prop("p-okr", "the-ceo", { kind: "okr", objective: "Ten replies", key_results: ["Send 20", "Answer in a day", "Two meetings"], week: "2026-11-02" }, { validator_note: "Fits" })] }));
+  const html = await bodyHtml(p);
+  assert.equal(html.match(/<li>/g)?.length, 3, "the three key results are there");
+  assert.deepEqual(blocksInParagraphs(html), []);
+});
+
+const OLD_GOAL = "Close pipeline gaps.\n\nCheck before asking.";
+const NEW_GOAL = `Fill every lead's contact.\n\n${"Read first, then ask. ".repeat(40).trim()}`; // longer than the plan's limit: never cut
+const GOALS = { _note: "the owner edits", "lead-gen": 10, "the-ceo": 3, "outreach-writer-new-drafts": 0 };
+async function goalFixture(list: [string, unknown, Record<string, unknown>?][], live = OLD_GOAL) {
+  const files = await fixture();
+  await writeFile(files.proposals, JSON.stringify({ version: 1, proposals: list.map(([bot, c, extra], i) => prop(`g-${i}`, bot, c, extra)) }));
+  await writeFile(files.goals, JSON.stringify(GOALS, null, 2) + "\n");
+  await mkdir(path.join(files.bots, "the-ceo", "workspace"), { recursive: true });
+  const own = path.join(files.bots, "the-ceo", "workspace", "self_goal.md");
+  if (live) await writeFile(own, live + "\n");
+  return { files, own };
+}
+const statuses = async (files: { proposals: string }) => JSON.parse(await readFile(files.proposals, "utf8")).proposals.map((p: { status: string }) => p.status);
+const errorOf = (r: unknown) => (r as { error?: string }).error ?? "";
+
+test("own_goal: approve writes self_goal.md whole, logs it, marks it approved; the work plan stays", async () => {
+  const { files, own } = await goalFixture([["the-ceo", { kind: "own_goal", text: NEW_GOAL, before: OLD_GOAL }]]);
+  const plan = await readFile(files.plan, "utf8");
+  assert.equal((await decide("g-0", true, "yes", files, NOW)).ok, true);
+  assert.equal(await readFile(own, "utf8"), NEW_GOAL + "\n");
+  assert.equal(await readFile(files.plan, "utf8"), plan);
+  assert.deepEqual(JSON.parse(await readFile(files.applied, "utf8")), { id: "g-0", bot: "the-ceo", field: "self_goal.md", before: OLD_GOAL, after: NEW_GOAL, ts: "2026-10-30T12:00:00" });
+  const rec = JSON.parse(await readFile(files.proposals, "utf8")).proposals[0];
+  assert.deepEqual([rec.status, rec.decided_at, rec.decided_by, rec.owner_note], ["approved", "2026-10-30T12:00:00", "owner", "yes"]);
+});
+
+test("own_goal: a first goal is written; a goal changed since, a path for a name or no workspace writes nothing", async () => {
+  const first = await goalFixture([["the-ceo", { kind: "own_goal", text: "New", before: "" }]], "");
+  assert.equal((await decide("g-0", true, "", first.files, NOW)).ok, true);
+  assert.equal(await readFile(first.own, "utf8"), "New\n");
+  const { files, own } = await goalFixture([
+    ["the-ceo", { kind: "own_goal", text: "New", before: "Another goal" }],
+    ["../the-ceo", { kind: "own_goal", text: "New", before: OLD_GOAL }],
+    ["scout", { kind: "own_goal", text: "New", before: "" }],
+  ]);
+  assert.match(errorOf(await decide("g-0", true, "", files, NOW)), /changed since it was proposed \(now: Close pipeline gaps\./);
+  assert.match(errorOf(await decide("g-1", true, "", files, NOW)), /not a member/);
+  assert.match(errorOf(await decide("g-2", true, "", files, NOW)), /no workspace/);
+  assert.equal(await readFile(own, "utf8"), OLD_GOAL + "\n");
+  assert.deepEqual(await statuses(files), ["open", "open", "open"]);
+  await assert.rejects(stat(files.applied));
+});
+
+test("daily_goal: approve sets that bot's number only, in the file's own shape, under its lock", async () => {
+  const { files } = await goalFixture([["lead-gen", { kind: "daily_goal", number: 15, before: 10 }]]);
+  assert.equal((await decide("g-0", true, "", files, NOW)).ok, true);
+  assert.equal(await readFile(files.goals, "utf8"), JSON.stringify({ ...GOALS, "lead-gen": 15 }, null, 2) + "\n");
+  assert.deepEqual(JSON.parse(await readFile(files.applied, "utf8")), { id: "g-0", bot: "lead-gen", field: "daily-goals.json lead-gen", before: 10, after: 15, ts: "2026-10-30T12:00:00" });
+  assert.deepEqual(await statuses(files), ["approved"]);
+  await assert.rejects(stat(files.goals + ".lock"));
+});
+
+test("daily_goal: 0, a part number, the owner's key, a member with no number and a stale before are refused", async () => {
+  const cases: [string, Record<string, unknown>, RegExp][] = [
+    ["lead-gen", { number: 0, before: 10 }, /of 0 stops the member/],
+    ["lead-gen", { number: 2.5, before: 10 }, /whole number/],
+    ["lead-gen", { number: -1, before: 10 }, /whole number/],
+    ["outreach-writer-new-drafts", { number: 5, before: 0 }, /owner's number/],
+    ["scout", { number: 5, before: null }, /no daily number/],
+    ["_note", { number: 5, before: null }, /not a member/],
+    ["lead-gen", { number: 15, before: 8 }, /changed since it was proposed \(now: 10\)/],
+  ];
+  const { files } = await goalFixture(cases.map(([bot, c]) => [bot, { kind: "daily_goal", ...c }]));
+  const was = await readFile(files.goals, "utf8");
+  for (const [i, [, , why]] of cases.entries()) assert.match(errorOf(await decide(`g-${i}`, true, "", files, NOW)), why);
+  assert.equal(await readFile(files.goals, "utf8"), was);
+  assert.ok((await statuses(files)).every((s: string) => s === "open"));
+  assert.match(changeProblem({ kind: "daily_goal", number: 0, before: 10 }), /of 0/);
+  assert.equal(changeProblem({ kind: "daily_goal", number: 1, before: 10 }), "");
+});
+
+test("goal with before: applied over the goal the owner saw, not over a later one; a retried click still lands", async () => {
+  const live = "follow The CEO instructions.";
+  const { files } = await goalFixture([
+    ["lead-gen", { kind: "goal", text: "Stale", before: "An older goal" }],
+    ["lead-gen", { kind: "goal", text: "List 5 shops a day", before: live }],
+    ["lead-gen", { kind: "goal", text: "List 5 shops a day", before: live }],
+  ]);
+  assert.match(errorOf(await decide("g-0", true, "", files, NOW)), /changed since/);
+  assert.equal((await decide("g-1", true, "", files, NOW)).ok, true);
+  assert.equal((await decide("g-2", true, "", files, NOW)).ok, true); // already in place
+  assert.equal(JSON.parse(await readFile(files.plan, "utf8")).bots["lead-gen"].goal, "List 5 shops a day");
+  assert.deepEqual(await statuses(files), ["open", "approved", "approved"]);
+});
+
+test("a decline writes neither goal file", async () => {
+  const { files, own } = await goalFixture([
+    ["the-ceo", { kind: "own_goal", text: "New", before: OLD_GOAL }],
+    ["lead-gen", { kind: "daily_goal", number: 15, before: 10 }],
+    ["lead-gen", { kind: "daily_goal", number: 0, before: 10 }],
+  ]);
+  const was = await readFile(files.goals, "utf8");
+  for (const id of ["g-0", "g-1", "g-2"]) assert.equal((await decide(id, false, "", files, NOW)).ok, true);
+  assert.equal(await readFile(own, "utf8"), OLD_GOAL + "\n");
+  assert.equal(await readFile(files.goals, "utf8"), was);
+  await assert.rejects(stat(files.applied));
+  assert.deepEqual(await statuses(files), ["declined", "declined", "declined"]);
+});
+
+test("the card shows before and after side by side and how often the goal changed", async () => {
+  const h = { goal_history: { last_changed: "2026-10-28T14:05:00", changes_7d: 3 } };
+  const { files } = await goalFixture([
+    ["the-ceo", { kind: "own_goal", text: "New own", before: OLD_GOAL }, h],
+    ["lead-gen", { kind: "daily_goal", number: 15, before: 10 }, { goal_history: { last_changed: "", changes_7d: 0 } }],
+    ["lead-gen", { kind: "goal", text: "List 5", before: "" }, h],
+    ["lead-gen", { kind: "goal", text: "Older record" }],
+  ]);
+  const open = (await readBoard(files, NOW)).open;
+  assert.equal(describe(open[0].change), "New goal for itself: New own");
+  assert.equal(describe(open[1].change), "Daily number: 10 → 15");
+  assert.equal(historyWords(open[1].goal_history), "No goal change on record · 0 changes in 7 days");
+  assert.equal(historyWords({ last_changed: "2026-10-28T14:05:00", changes_7d: 1 }), "Goal last changed 10-28 14:05 · 1 change in 7 days");
+  assert.equal(open[3].goal_history, null);
+  const html = await Promise.all(open.map(bodyHtml));
+  assert.match(html[0], /data-before-after="own_goal"[\s\S]*Before<\/span>Close pipeline gaps\.[\s\S]*After<\/span>New own/);
+  assert.match(html[0], /Goal last changed 10-28 14:05 · 3 changes in 7 days/);
+  assert.match(html[1], /data-before-after="daily_goal"[\s\S]*Before<\/span>10<[\s\S]*After<\/span>15</);
+  assert.match(html[2], /Before<\/span>\(none\)<[\s\S]*After<\/span>List 5</);
+  assert.doesNotMatch(html[3], /data-before-after|in 7 days/);
+  for (const x of html) assert.deepEqual(blocksInParagraphs(x), []);
+});
+
+test("approving a goal waits for work-plan.json's lock and keeps what the holder wrote", async () => {
+  const { files } = await goalFixture([["lead-gen", { kind: "goal", text: "List 5 shops a day", before: "follow The CEO instructions." }]]);
+  const lock = files.plan + ".lock";
+  await mkdir(lock); // the engine is writing
+  let settled = false;
+  const click = decide("g-0", true, "", files, NOW).finally(() => (settled = true));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(settled, false, "it waits while the lock is held");
+  const plan = JSON.parse(await readFile(files.plan, "utf8"));
+  plan.bots["package-designer"].goal = "written by the engine meanwhile";
+  await writeFile(files.plan, JSON.stringify(plan));
+  await rmdir(lock);
+  assert.equal((await click).ok, true);
+  const after = JSON.parse(await readFile(files.plan, "utf8"));
+  assert.equal(after.bots["lead-gen"].goal, "List 5 shops a day");
+  assert.equal(after.bots["package-designer"].goal, "written by the engine meanwhile");
+  await assert.rejects(stat(lock), "the lock is given back");
+});
+
+test("an approval that cannot be applied gives the plan's lock back too", async () => {
+  const { files } = await goalFixture([["lead-gen", { kind: "goal", text: "Stale", before: "An older goal" }]]);
+  assert.equal((await decide("g-0", true, "", files, NOW)).ok, false);
+  await assert.rejects(stat(files.plan + ".lock"));
 });

@@ -1,4 +1,7 @@
 
+// @ts-expect-error TS5097 -- the extension lets Node's own test runner load it; the bundlers resolve it the same
+import { pctText } from "./format.ts";
+
 export type ModelLine = {
   model: string; lane: "quality" | "bulk" | string; provider: string; members: Record<string, number>;
   written: number; refused: number; refusedShare: number | null; judgeYes: number | null; judgeNo: number | null;
@@ -75,6 +78,6 @@ export function lanesToday(raw: unknown): { lane: string; model: string; calls: 
   return out.sort((a, b) => (a.lane === b.lane ? b.calls - a.calls : a.lane === "quality" ? -1 : b.lane === "quality" ? 1 : a.lane.localeCompare(b.lane)));
 }
 
-export const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)}%`);
+export const pct = pctText;
 export const judgeText = (m: ModelLine) =>
   m.judgeYes === null && m.judgeNo === null ? "–" : `${m.judgeYes ?? 0} / ${m.judgeNo ?? 0}${(m.judgeYes ?? 0) + (m.judgeNo ?? 0) ? ` (${Math.round(((m.judgeYes ?? 0) / ((m.judgeYes ?? 0) + (m.judgeNo ?? 0))) * 100)}% yes)` : ""}`;
