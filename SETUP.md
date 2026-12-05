@@ -1,6 +1,6 @@
 # Setting up the portal
 
-You need Node.js 22 or newer. Run every command in this folder.
+You need Node.js 22.12 or newer (Node 22). Run every command in this folder.
 
 ## 1. Install and start
 
