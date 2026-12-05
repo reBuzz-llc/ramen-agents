@@ -1,10 +1,13 @@
 "use client";
 // Settings > API keys: make a key (shown once, with a copy button) and revoke one. A name's earlier live key is revoked
 // when a new one is made, as scripts/api-key.mjs does, so each agent has one live key.
+import { StatusNote } from "@/app/_ui/status-note";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { copyText } from "@/app/_ui/copy-text";
 import { btnDanger, btnOutline, control, fieldLabel, helper, sectionTitle } from "@/lib/ui-classes";
 import { PendingButton } from "../../ui";
+import { fileSize, formatWhen } from "@/lib/format";
 
 type Scope = { scope: string; label: string };
 export type KeyRow = {
@@ -17,9 +20,8 @@ export type KeyRow = {
   /** Today's reads through this key: requests, the 304s among them, and the bytes answered. */
   today?: { requests: number; notModified: number; bytes: number } | null;
 };
-const mb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
+const day = (iso: string | null) => (iso ? formatWhen(iso) : "never");
 
 async function call(url: string, init: RequestInit): Promise<{ ok: boolean; error?: string; token?: string; name?: string; revoked?: number }> {
   try {
@@ -112,7 +114,7 @@ export default function KeysView({ keys, scopes, defaults }: { keys: KeyRow[]; s
                 type="button"
                 className={btnOutline}
                 onClick={async () => {
-                  await navigator.clipboard.writeText(made.token).then(() => setCopied(true), () => setCopied(false));
+                  setCopied(await copyText(made.token));
                 }}
               >
                 {copied ? "Copied" : "Copy key"}
@@ -131,9 +133,9 @@ export default function KeysView({ keys, scopes, defaults }: { keys: KeyRow[]; s
           Live keys
         </h2>
         {note ? (
-          <p role="status" className="mt-2 text-sm">
+          <StatusNote className="mt-2">
             {note}
-          </p>
+          </StatusNote>
         ) : null}
         {live.length ? (
           <ul className="mt-3 divide-y divide-line rounded-2xl bg-panel">
@@ -146,7 +148,7 @@ export default function KeysView({ keys, scopes, defaults }: { keys: KeyRow[]; s
                   </p>
                   {k.today ? (
                     <p className="text-sm text-muted tabular-nums">
-                      Today: {k.today.requests} reads, {mb(k.today.bytes)}
+                      Today: {k.today.requests} reads, {fileSize(k.today.bytes)}
                       {k.today.notModified ? ` · ${k.today.notModified} with nothing new` : ""}
                     </p>
                   ) : null}

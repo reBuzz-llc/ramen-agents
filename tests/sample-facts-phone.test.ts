@@ -23,9 +23,16 @@ describe("the checked facts phone (817)", () => {
   });
 
   it("says where the allowed number is, in the page check itself", () => {
-    expect(pageSays(ROW, ROW, checked)).toContain("only the one checked in its site facts");
+    // the refusal names the number to use and where it comes from
+    expect(pageSays(ROW, ROW, checked)).toContain(`use only ${LISTING} (the one checked in its site facts)`);
     expect(pageSays(LISTING, ROW, checked)).not.toContain("not the business's");
-    expect(pageSays(LISTING, ROW, { phone: LISTING })).toContain("only the one on its row");
+    expect(pageSays(LISTING, ROW, { phone: LISTING })).toContain(`use only ${ROW} (the one on its row)`);
+  });
+
+  it("with no number Peek can trust, says how one gets there", () => {
+    const says = pageSays(LISTING, null, { phone: LISTING });
+    expect(says).toContain("a phone number Peek cannot confirm: a person fills the lead's Phone cell first, or the Validator records the number as checked in site_facts.phone_checked");
+    expect(says).not.toContain("not the business's");
   });
 
   it("keeps the row's number when the facts phone is missing, unchecked or edited after the check", () => {
@@ -62,7 +69,7 @@ describe("the line on the lead (817)", () => {
   });
 
   it("is on the drawer, and the send screens still read the row's number", () => {
-    const view = readFileSync(path.join(process.cwd(), "app/leads/leads-view.tsx"), "utf8");
+    const view = readFileSync(path.join(process.cwd(), "app/_ui/lead-panel/lead-panel.tsx"), "utf8");
     expect(view).toContain("The listing shows a different phone:");
     for (const f of ["app/send-pack.tsx", "app/whatsapp-pack.tsx", "lib/whatsapp-pack.ts", "lib/send-next.ts"]) {
       const src = readFileSync(path.join(process.cwd(), f), "utf8");

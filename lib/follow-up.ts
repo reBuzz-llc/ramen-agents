@@ -7,8 +7,9 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql }
 import type { Db } from "./db";
 import { leadFollowUps, leads, samples } from "./db/schema";
 import { draftHold, FOLLOW_UP_DAYS, nextStep, type FollowUpChannel, type FollowUpDrafts, type StepKey } from "./follow-up-drafts";
-import { notHeld } from "./held-drafts";
+import { heldChannels, notHeldOnBoth } from "./held-drafts";
 import { WHATSAPP_SENT, writeLead, type Actor } from "./leads";
+import { limitReached } from "./send-goals-db";
 
 export { FOLLOW_UP_LIMIT } from "./follow-up-limit";
 export const RECENT_DAYS = 14;
@@ -34,7 +35,7 @@ export type SentLead = {
   sentAt: string;
   sentBy: string[];
 };
-export type WaitingLead = { id: string; business: string; sentAt: string };
+export type WaitingLead = { id: string; business: string; sentAt: string; channel: FollowUpChannel };
 export type PlanRow = { leadId: string; step: 1 | 2 | 3; dueAt: string; due: boolean; channel: FollowUpChannel; draft: "none" | "ready" | "person" | "skip" | "held" };
 
 // the person's own sends, under any name they were recorded with (namesOf: the shown name, and the full address older
@@ -48,8 +49,15 @@ const noAnswer = or(isNull(leads.result), eq(leads.result, "Emailed"));
 const SKIP_CELL = /^\s*skip\s*:/i;
 const channelOf = (emailStatus: string | null): FollowUpChannel => (emailStatus === "Email Sent" ? "email" : "whatsapp");
 
+// the newest first message on either channel, for a lead sent on both
+const newestSend = sql<{ channel: FollowUpChannel; at: string } | null>`(select jsonb_build_object('channel', s.channel, 'at', s.sent_at) from lead_sends s where s.lead_id = "leads"."id" order by s.sent_at desc, s.channel desc limit 1)`;
+const onBoth = (r: { emailStatus: string | null; whatsappStatus: string | null; newest: { channel: FollowUpChannel; at: string } | null }) =>
+  r.emailStatus === "Email Sent" && r.whatsappStatus === WHATSAPP_SENT ? r.newest : null;
+const channelOfStep = (r: { emailStatus: string | null; channels: Record<string, string> | null }, step: number): FollowUpChannel =>
+  r.channels && step in r.channels ? (r.channels[step] as FollowUpChannel) : channelOf(r.emailStatus);
+
 const stepsWhere = (tenantId: string, who: string | string[] | null, now: Date, upcoming: boolean) =>
-  and(eq(leads.tenantId, tenantId), eq(leads.archived, false), isSent, noAnswer, notHeld, isNotNull(leads.sentAt), who === null ? undefined : sentByMe(who), upcoming ? undefined : lte(leads.sentAt, new Date(now.getTime() - FOLLOW_UP_DAYS[0] * DAY)));
+  and(eq(leads.tenantId, tenantId), eq(leads.archived, false), isSent, noAnswer, notHeldOnBoth, isNotNull(leads.sentAt), who === null ? undefined : sentByMe(who), upcoming ? undefined : or(lte(leads.sentAt, new Date(now.getTime() - FOLLOW_UP_DAYS[0] * DAY)), sql`${leads.followupDrafts}::text like '%"dueAt"%'`));
 
 /** Every lead with a next step: its step, when it is due and its stored draft. `who` null is everyone's. */
 async function steps(db: Db, tenantId: string, who: string | string[] | null, now: Date, upcoming: boolean) {
@@ -58,17 +66,26 @@ async function steps(db: Db, tenantId: string, who: string | string[] | null, no
       id: leads.id,
       sentAt: leads.sentAt,
       emailStatus: leads.emailStatus,
+      whatsappStatus: leads.whatsappStatus,
+      newest: newestSend,
       drafts: leads.followupDrafts,
       oldCell: leads.draftFollowup,
+      heldOn: heldChannels,
       done: sql<{ step: number; at: string }[]>`coalesce((select jsonb_agg(jsonb_build_object('step', f.step, 'at', f.sent_at)) from lead_follow_ups f where f.lead_id = "leads"."id"), '[]'::jsonb)`,
     })
     .from(leads)
     .where(stepsWhere(tenantId, who, now, upcoming));
   return rows.flatMap((r) => {
-    const next = nextStep(r.sentAt!, r.done.map((d) => ({ step: d.step, sentAt: new Date(d.at) })));
+    const tried = onBoth(r);
+    const next = nextStep(tried ? new Date(tried.at) : r.sentAt!, r.done.map((d) => ({ step: d.step, sentAt: new Date(d.at) })), r.drafts as FollowUpDrafts | null);
     if (!next || (!upcoming && next.dueAt > now)) return [];
     const stored = (r.drafts as FollowUpDrafts | null)?.[String(next.step) as StepKey];
     const skip = SKIP_CELL.test(r.oldCell ?? "") || (!!stored && "skip" in stored);
+    // a step is held on the channel it would go out on
+    const on = stored && "text" in stored ? stored.channel : channelOf(r.emailStatus);
+    if (r.heldOn.includes(on)) return [];
+    // sent on both channels: only the channel tried last has follow-ups
+    if (tried && tried.channel !== on) return [];
     return [{ id: r.id, emailStatus: r.emailStatus, ...next, stored, skip }];
   });
 }
@@ -133,15 +150,24 @@ export async function followUpCount(db: Db, tenantId: string, who: string | stri
     .select({
       sentAt: leads.sentAt,
       oldSkip: sql<boolean>`coalesce(${leads.draftFollowup} ~* '^\\s*skip\\s*:', false)`,
+      emailStatus: leads.emailStatus,
+      whatsappStatus: leads.whatsappStatus,
+      newest: newestSend,
+      heldOn: heldChannels,
+      // the channel of each stored step, read only for a row with a note for one channel, or sent on both
+      channels: sql<Record<string, string> | null>`case when (cardinality(${heldChannels}) > 0 or (${leads.emailStatus} = 'Email Sent' and ${leads.whatsappStatus} = ${WHATSAPP_SENT})) and jsonb_typeof(${leads.followupDrafts}) = 'object' then (select jsonb_object_agg(e.key, e.value->>'channel') from jsonb_each(${leads.followupDrafts}) e where jsonb_typeof(e.value) = 'object' and e.value ? 'text') end`,
       skips: sql<string[]>`coalesce((select array_agg(e.key) from jsonb_each(case when jsonb_typeof(${leads.followupDrafts}) = 'object' then ${leads.followupDrafts} else '{}'::jsonb end) e where jsonb_typeof(e.value) = 'object' and e.value ? 'skip'), '{}')`,
       done: sql<{ step: number; at: string }[]>`coalesce((select jsonb_agg(jsonb_build_object('step', f.step, 'at', f.sent_at)) from lead_follow_ups f where f.lead_id = "leads"."id"), '[]'::jsonb)`,
+      // the drafts only where a person picked a step to send now (rare), for its earlier due day
+      picked: sql<FollowUpDrafts | null>`case when ${leads.followupDrafts}::text like '%"dueAt"%' then ${leads.followupDrafts} end`,
     })
     .from(leads)
     .where(stepsWhere(tenantId, who, now, false));
   let due = 0;
   for (const r of rows) {
-    const next = nextStep(r.sentAt!, r.done.map((d) => ({ step: d.step, sentAt: new Date(d.at) })));
-    if (next && next.dueAt <= now && !r.oldSkip && !r.skips.includes(String(next.step))) due++;
+    const tried = onBoth(r);
+    const next = nextStep(tried ? new Date(tried.at) : r.sentAt!, r.done.map((d) => ({ step: d.step, sentAt: new Date(d.at) })), r.picked);
+    if (next && next.dueAt <= now && !r.oldSkip && !r.skips.includes(String(next.step)) && !r.heldOn.includes(channelOfStep(r, next.step)) && (!tried || tried.channel === channelOfStep(r, next.step))) due++;
   }
   return due;
 }
@@ -165,18 +191,19 @@ export async function sentWaiting(db: Db, tenantId: string, name: string | strin
   const since = new Date(now.getTime() - RECENT_DAYS * DAY);
   const [rows, due] = await Promise.all([
     db
-      .select({ id: leads.id, business: leads.business, sentAt: leads.sentAt })
+      .select({ id: leads.id, business: leads.business, sentAt: leads.sentAt, emailStatus: leads.emailStatus })
       .from(leads)
       .where(and(eq(leads.tenantId, tenantId), eq(leads.archived, false), sentByMe(name), isSent, noAnswer, gte(leads.sentAt, since)))
       .orderBy(desc(leads.sentAt)),
     dueNow ?? followUpsDue(db, tenantId, name, now),
   ]);
   const dueIds = new Set(due.map((l) => l.id));
-  return rows.filter((r) => !dueIds.has(r.id)).slice(0, 20).map((r) => ({ id: r.id, business: r.business, sentAt: (r.sentAt ?? new Date(0)).toISOString() }));
+  return rows.filter((r) => !dueIds.has(r.id)).slice(0, 20).map((r) => ({ id: r.id, business: r.business, sentAt: (r.sentAt ?? new Date(0)).toISOString(), channel: channelOf(r.emailStatus) }));
 }
 
-/** "Mark sent": this step, today, as the person, on a lead that was sent. Nothing is sent by Peek, and the day's count never blocks
- *  it (a person may already have sent it). A step someone else just recorded is refused, so a follow-up is never counted twice. */
+/** "Mark sent": this step, today, as the person, on a lead that was sent. Nothing is sent by Peek. A follow-up counts in the
+ *  person's send limit, so one past their day's or week's limit is refused. A step someone else just recorded is refused,
+ *  so a follow-up is never counted twice. */
 export async function markFollowUp(db: Db, tenantId: string, leadId: string, who: { userId: string; name: string }, now = new Date(), asked: { step?: unknown; channel?: unknown } = {}): Promise<{ ok: true; step: number } | { ok: false; error: string }> {
   const [l] = await db.select({ id: leads.id, emailStatus: leads.emailStatus, whatsappStatus: leads.whatsappStatus, sentAt: leads.sentAt, drafts: leads.followupDrafts }).from(leads).where(and(eq(leads.tenantId, tenantId), eq(leads.id, leadId)));
   if (!l) return { ok: false, error: "No such lead." };
@@ -187,6 +214,8 @@ export async function markFollowUp(db: Db, tenantId: string, leadId: string, who
   if (asked.step !== undefined && asked.step !== next.step) return { ok: false, error: `Follow-up ${String(asked.step)} is already recorded for this lead.` };
   const stored = (l.drafts as FollowUpDrafts | null)?.[String(next.step) as StepKey];
   const channel: FollowUpChannel = asked.channel === "email" || asked.channel === "whatsapp" ? asked.channel : stored && "text" in stored ? stored.channel : channelOf(l.emailStatus);
+  const over = await limitReached(db, tenantId, who.userId, channel, now);
+  if (over) return { ok: false, error: over };
   const [row] = await db.insert(leadFollowUps).values({ tenantId, leadId, step: next.step, channel, sentAt: now, byUser: who.userId, byName: who.name }).onConflictDoNothing().returning();
   if (!row) return { ok: false, error: `Follow-up ${next.step} is already recorded for this lead.` };
   const actor: Actor = { kind: "person", name: who.name, userId: who.userId };
@@ -225,4 +254,15 @@ export async function followUpsSince(db: Db, tenantId: string, from: string): Pr
     .groupBy(leadFollowUps.byName)
     .orderBy(asc(leadFollowUps.byName));
   return new Map(rows.map((r) => [r.by, Number(r.n)]));
+}
+
+/** How many follow-ups were sent on each channel to this lead (its progress line). */
+export async function followUpsOfLead(db: Db, tenantId: string, leadId: string): Promise<Partial<Record<FollowUpChannel, number>>> {
+  if (!/^[0-9a-f-]{36}$/i.test(leadId)) return {};
+  const rows = await db
+    .select({ channel: leadFollowUps.channel, n: sql<number>`count(*)::int` })
+    .from(leadFollowUps)
+    .where(and(eq(leadFollowUps.tenantId, tenantId), eq(leadFollowUps.leadId, leadId)))
+    .groupBy(leadFollowUps.channel);
+  return Object.fromEntries(rows.map((r) => [r.channel === "email" ? "email" : "whatsapp", Number(r.n)]));
 }

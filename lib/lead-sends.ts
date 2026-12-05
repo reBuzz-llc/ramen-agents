@@ -121,7 +121,7 @@ export async function answerSend(db: Db, tenantId: string, leadId: string, a: { 
     await settle(db, tenantId, leadId, l.result, channel, now);
   }
   if (amount !== null) {
-    if (l.result !== "Client") return { ok: false, error: "An amount goes on a lead marked Won." };
+    if (l.result !== "Client") return { ok: false, error: "An amount goes on a lead marked Paid." };
     const [won] = await db.update(leadSends).set({ amountCents: amount }).where(and(base(), sql`${leadSends.closedAt} is not null`)).returning();
     if (!won) return { ok: false, error: "Say which channel they answered first." };
   }

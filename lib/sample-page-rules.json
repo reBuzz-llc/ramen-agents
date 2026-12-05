@@ -13,11 +13,13 @@
    "reviewer_display: a review card shows its reviewer's first name and last initial beside its own quote and nowhere else; a full last name or a picture of the reviewer is refused; reviewer_name_scope is no longer read by the engine",
    "reviewer_second_line: the reviewer's line as the listing prints it ('Local Guide · 70 reviews · 701 photos') beside its own quote only",
    "header_call_button: one tel: link in <header> to the business's own phone when WhatsApp is not confirmed (the number as text stays in the contact section)",
-   "engine_slider_script_sha256_previous: the slider before swipe and arrow keys, still on live pages, stays allowed",
+   "engine_slider_script_sha256_previous: the slider before previous and next buttons (1125), still on live pages, stays allowed",
+   "engine_slider_script_sha256_older: the sliders before that one (swipe and arrow keys), still on live pages, stay allowed",
+   "engine_zoom_script_sha256: the engine's photo viewer script (tap to enlarge), the only fourth inline script, allowed by this exact hash",
    "cases with \"check\" (reviewer | phone | photo) run with their own facts, row and phone and count only that check's reasons; the second line holds the listing's own words for the reviewer (Local Guide or not, the review count, the photo count), never a date or a source",
    "sample_photos: a page may use photos/<name> (../photos/<name> on an extra page) only when <name> is on the sample's own photo list"
   ],
-  "rules_sha256": "b6802a01bd866848a9f303ab1f10db4ec83573eec9a40b39f9712e70ddeb5ae7",
+  "rules_sha256": "9f2282540d9fdc20bda76a1c9b639a48c963a2558878c32ec25fc9fb87b9064c",
   "hash_of": "sha256 of the rules object as JSON with sorted keys, separators ',' and ':', UTF-8"
  },
  "rules": {
@@ -86,8 +88,12 @@
   "script_module_allowed": false,
   "script_must_close": true,
   "reviewer_name_scope": "outside_footer",
-  "engine_slider_script_sha256": "cdbc2e6be7452a71a0e663df51aab2e8d7b4d618a06992e9828844801b046703",
-  "engine_slider_script_sha256_previous": "f393bc56ac0e9c79e136a4656380b716df5711b93fd84fd0a6ecd91c1fdec293",
+  "engine_slider_script_sha256": "8327c517aa2b3147b903ba765aa0615850f270c4c27593a31194c3458b87692e",
+  "engine_slider_script_sha256_previous": "cdbc2e6be7452a71a0e663df51aab2e8d7b4d618a06992e9828844801b046703",
+  "engine_slider_script_sha256_older": [
+   "f393bc56ac0e9c79e136a4656380b716df5711b93fd84fd0a6ecd91c1fdec293"
+  ],
+  "engine_zoom_script_sha256": "b88b89d8952aca26fe1f7a3ba0442d762fee287bdf10a49eb8e3c25e871c5fe0",
   "reviewer_display": "short_name_beside_its_quote",
   "reviewer_second_line": "beside_its_quote",
   "header_call_button": "one_tel_link_in_header_when_own_phone_and_whatsapp_not_confirmed",

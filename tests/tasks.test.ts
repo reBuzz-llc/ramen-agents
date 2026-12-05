@@ -209,7 +209,7 @@ describe("the bots' links: <peek>/tasks/<id> and <peek>/leads/<id>", () => {
     expect(res.status).toBe(404);
     expect(await res.text()).toContain('<a href="/leads">← Back to Leads</a>');
     expect(src("app/leads/page.tsx")).toMatch(/openId=\{openId\}/);
-    expect(src("app/leads/leads-view.tsx")).toMatch(/useState<string \| null>\(openId\)/);
+    expect(src("app/leads/leads-view.tsx")).toMatch(/useOpenLeadId\(\)/); // the host opens the lead the address names
     // To-do is gone: its page, and every old queue link lands on Leads
     const { existsSync } = await import("node:fs");
     expect(existsSync("app/todo/page.tsx")).toBe(false);

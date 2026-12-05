@@ -62,7 +62,7 @@ export function placeOf(location) {
     const state = STATES[word] ?? (/^[a-z]{2}$/i.test(word) && !/^(us)$/i.test(word) ? word.toUpperCase() : "");
     if (state) last = { i, state };
   }
-  // the last part that reads as a state: "276 Fifth Avenue, New York, NY 10001" is New York, NY
+  // the last part that reads as a state: "410 Maple Avenue, New York, NY 10001" is New York, NY
   if (last) {
     // the nearest place before it; a state's own name ("New York") only when no other place comes first
     const before = parts.slice(0, last.i).reverse().filter((x) => !looksLikeStreet(x));

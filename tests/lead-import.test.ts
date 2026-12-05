@@ -158,8 +158,8 @@ describe("a Google Maps business export (the owner's file's header)", () => {
 describe("a website from the email's domain", () => {
   it("takes a business's own domain, never a free or shared mailbox", async () => {
     const { websiteFromEmail } = await import("@/lib/lead-import");
-    expect(websiteFromEmail("hello@luna-salon.com")).toBe("https://luna-salon.com");
-    expect(websiteFromEmail(" Info@WWW.Bodega.NYC ")).toBe("https://bodega.nyc");
+    expect(websiteFromEmail("hello@luna-salon.example")).toBe("https://luna-salon.example");
+    expect(websiteFromEmail(" Info@WWW.Bodega.EXAMPLE ")).toBe("https://bodega.example");
     for (const free of ["a@gmail.com", "a@googlemail.com", "a@yahoo.com", "a@yahoo.co.uk", "a@yahoo.com.mx", "a@outlook.com", "a@outlook.fr", "a@hotmail.com", "a@hotmail.co.uk", "a@live.com", "a@icloud.com", "a@me.com", "a@proton.me", "a@protonmail.com", "a@aol.com", "a@verizon.net", "a@optonline.net", "a@cuny.edu", "a@nyc.gov", "a@school.edu.au"]) expect(websiteFromEmail(free), free).toBe("");
     for (const bad of ["", null, undefined, "no-at-sign", "two@@x.com", "a@localhost"]) expect(websiteFromEmail(bad)).toBe("");
   });

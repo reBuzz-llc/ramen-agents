@@ -5,10 +5,12 @@
 // PUT). The Leads page's Research first tab and the write fence read the same membership, so the Writer may draft the
 // moment a person's pain point has taken the lead off the list. The fence refuses only a bot's write of pain_point,
 // draft_email or draft_whatsapp on a listed lead (reason "research_first", kept in the history as refused); a person's
-// write is never refused.
+// write is never refused. One exception: the Outreach Writer may rewrite a draft with an open quality note that no person
+// wrote last (lib/draft-checks.ts rewritable); it may not empty it, and the pain point stays refused.
 import { and, eq, gt, inArray } from "drizzle-orm";
 import type { Db } from "./db";
-import { leadCells, leadLists, leads } from "./db/schema";
+import { leadCells, leads } from "./db/schema";
+import { listData } from "./row-cache";
 
 export const LIST = "research-first";
 /** The cells a bot may not write on a listed lead. */
@@ -53,8 +55,9 @@ export function listProblem(b: Record<string, unknown>): string | null {
 }
 
 async function listOf(d: Db, tenantId: string): Promise<ListData | null> {
-  const [l] = await d.select({ data: leadLists.data }).from(leadLists).where(and(eq(leadLists.tenantId, tenantId), eq(leadLists.name, LIST)));
-  return l ? parseList(l.data) : null;
+  // read in full only when it changed (lib/row-cache.ts)
+  const data = await listData(d, tenantId, LIST);
+  return data ? parseList(data) : null;
 }
 
 /** The listed leads still waiting (all of them, or only `only`): on the list, and no person's pain_point applied after

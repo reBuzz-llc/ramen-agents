@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { btnPrimary } from "@/lib/ui-classes";
+import { btnPrimary, pageTitle, panel } from "@/lib/ui-classes";
 import { me } from "@/lib/auth";
 import { NOTICE, NOTICE_VERSION } from "@/lib/notice";
 import { safeNext, withNext } from "@/lib/return-path";
@@ -17,7 +17,7 @@ export default async function Welcome(props: PageProps<"/welcome">) {
   if (who.acked) redirect(next ?? "/");
   return (
     <div className="max-w-2xl space-y-4 text-sm leading-relaxed">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Before you start</h1>
+      <h1 className={pageTitle}>Before you start</h1>
       <p>{who.tenantName} uses Productive Peek to track your paid work hours. Please read what it records about you.</p>
       <p>{NOTICE.intro}</p>
       <h2 className="pt-2 text-lg font-semibold">What it records</h2>
@@ -30,7 +30,7 @@ export default async function Welcome(props: PageProps<"/welcome">) {
       <ul className="list-disc space-y-1 pl-5">{NOTICE.never.map((r) => <li key={r}>{r}</li>)}</ul>
       <p>{NOTICE.who}</p>
       <p>{NOTICE.keep}</p>
-      <form action="/api/acknowledge" method="post" className="rounded-xl border border-line bg-panel p-4">
+      <form action="/api/acknowledge" method="post" className={`${panel} p-4`}>
         <label className="flex items-start gap-2">
           <input type="checkbox" name="ok" required className="mt-1" />
           {next ? <input type="hidden" name="next" value={next} /> : null}

@@ -1,5 +1,4 @@
-import { NextResponse } from "next/server";
-import { failed, keyed } from "@/lib/board-api";
+import { failed, keyed, metered } from "@/lib/board-api";
 import { references } from "@/lib/sample-references";
 
 // GET /v1/samples/references (board:read): the owner's reference
@@ -11,7 +10,7 @@ export async function GET(req: Request) {
   if ("res" in k) return k.res;
   try {
     const r = await references(k.d, k.key.tenantId);
-    return NextResponse.json({ references: r.references.map(({ sampleId, leadId, family, version, setAt, setBy }) => ({ sampleId, leadId, family, version, setAt, setBy })), updatedAt: r.updatedAt });
+    return metered(k.d, k.key, { references: r.references.map(({ sampleId, leadId, family, version, setAt, setBy }) => ({ sampleId, leadId, family, version, setAt, setBy })), updatedAt: r.updatedAt });
   } catch (err) {
     return failed(err, "v1.samples.references");
   }

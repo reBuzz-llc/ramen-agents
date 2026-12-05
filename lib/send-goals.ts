@@ -1,5 +1,5 @@
-// Daily send goals per person: a number of first emails and WhatsApp messages
-// to aim for each day (5 and 3 unless the owner changes them in Settings → Company). A goal is a target, not a limit:
+// Send limits per person: the most first emails and WhatsApp messages (follow-ups count too)
+// a person may send a day (5 and 3 unless the owner changes them in Settings → Rates), and optionally a week. A goal is a target, not a limit:
 // the pack fills to ten whatever was sent today, and
 // Mark sent is never refused for the count; the Clock shows how far each person is. The day is the company's local day
 // (settings.timezone; the server's clock when unset).
@@ -8,30 +8,64 @@
 // WhatsApp msg sent), by them, today, on a lead still marked sent (an undo frees the slot). Leads → Mark already sent
 // records sends made before, so its steps carry ALREADY_SENT_SOURCE and never count.
 // Pure (the pack's client side imports it); the queries are in lib/send-goals-db.ts.
-import type { TenantSettings } from "./db/schema";
+import type { PersonGoals, TenantSettings } from "./db/schema";
 import { WHATSAPP_SENT_MARK as WHATSAPP_SENT } from "./activity";
 
 export const DEFAULT_EMAIL_GOAL = 5;
 export const DEFAULT_WHATSAPP_GOAL = 3;
 export const ALREADY_SENT_SOURCE = "peek:mark-already-sent";
 const MAX_GOAL = 200;
+export const MAX_WEEKLY_GOAL = 1000;
 
 export type Channel = "email" | "whatsapp";
 export type Goals = { email: number; whatsapp: number };
-export type Budget = { sent: number; goal: number; left: number };
+/** A person's sends against their limit: today's, and the week's when a weekly limit is set; `left` is the smaller room. */
+export type Budget = { sent: number; goal: number; left: number; week?: { sent: number; goal: number } };
 
-/** The company's daily goals: the owner's numbers, else 5 emails and 3 WhatsApp messages. */
-export function goalsOf(settings: TenantSettings | null | undefined): Goals {
+/** The daily goals: the company's (the owner's numbers, else 5 emails and 3 WhatsApp messages), or with `userId` that
+ *  person's own where the owner set one (Settings → Rates, each person's goals). */
+export function goalsOf(settings: TenantSettings | null | undefined, userId?: string | null): Goals {
   const ok = (n: unknown, d: number) => (typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= MAX_GOAL ? n : d);
-  return { email: ok(settings?.sendGoals?.email, DEFAULT_EMAIL_GOAL), whatsapp: ok(settings?.sendGoals?.whatsapp, DEFAULT_WHATSAPP_GOAL) };
+  const company = { email: ok(settings?.sendGoals?.email, DEFAULT_EMAIL_GOAL), whatsapp: ok(settings?.sendGoals?.whatsapp, DEFAULT_WHATSAPP_GOAL) };
+  const own = userId ? settings?.sendGoals?.people?.[userId] : undefined;
+  return own ? { email: ok(own.email, company.email), whatsapp: ok(own.whatsapp, company.whatsapp) } : company;
 }
 
-/** A goal from the Settings form: a whole number 0–200, else undefined (the default). */
-export function goalFromForm(v: unknown): number | undefined {
+/** A goal from the Settings form: a whole number 0 to `max` (200 a day), else undefined (the default). */
+export function goalFromForm(v: unknown, max = MAX_GOAL): number | undefined {
   const t = String(v ?? "").trim();
   const n = Number(t);
-  return t && Number.isInteger(n) && n >= 0 && n <= MAX_GOAL ? n : undefined;
+  return t && Number.isInteger(n) && n >= 0 && n <= max ? n : undefined;
 }
+
+export type WeeklyGoals = { email: number | null; whatsapp: number | null };
+/** The owner's weekly goals per person, each null when not set; with `userId`, that person's own where set. */
+export function weeklyGoalsOf(settings: TenantSettings | null | undefined, userId?: string | null): WeeklyGoals {
+  const ok = (n: unknown) => (typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= MAX_WEEKLY_GOAL ? n : null);
+  const company = { email: ok(settings?.sendGoals?.weeklyEmail), whatsapp: ok(settings?.sendGoals?.weeklyWhatsapp) };
+  const own = userId ? settings?.sendGoals?.people?.[userId] : undefined;
+  return own ? { email: ok(own.weeklyEmail) ?? company.email, whatsapp: ok(own.weeklyWhatsapp) ?? company.whatsapp } : company;
+}
+
+/** Each person's own goals from the Settings form (fields `<field>:<userId>`), for these people only; a person with none
+ *  set is left out, so the company's goals apply to them. */
+export function personGoalsFromForm(form: { get: (k: string) => unknown }, userIds: string[]): Record<string, PersonGoals> {
+  const out: Record<string, PersonGoals> = {};
+  for (const id of userIds) {
+    const g: PersonGoals = {
+      email: goalFromForm(form.get(`email:${id}`)),
+      whatsapp: goalFromForm(form.get(`whatsapp:${id}`)),
+      weeklyEmail: goalFromForm(form.get(`weeklyEmail:${id}`), MAX_WEEKLY_GOAL),
+      weeklyWhatsapp: goalFromForm(form.get(`weeklyWhatsapp:${id}`), MAX_WEEKLY_GOAL),
+    };
+    const set = Object.fromEntries(Object.entries(g).filter(([, v]) => v !== undefined)) as PersonGoals;
+    if (Object.keys(set).length) out[id] = set;
+  }
+  return out;
+}
+
+/** One person's goal for a period: on a week, the weekly goal when one is set; else the daily goal × the working days so far. */
+export const periodGoal = (daily: number, weekly: number | null, week: boolean, days: number) => (week && weekly !== null ? weekly : daily * days);
 
 /** True for a time zone name the runtime knows ("Europe/Berlin", "UTC"). */
 export function validTimeZone(tz: unknown): boolean {
@@ -90,7 +124,7 @@ export function workingDaysSoFar(from: Date, now: Date): number {
 /** The plain line under the pack for everyone, from the live settings. */
 export function goalLine(g: Goals): string {
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-  return `Your daily goal: ${n(g.email, "email", "emails")} and ${n(g.whatsapp, "WhatsApp message", "WhatsApp messages")}, set by the owner. It is a target, not a limit.`;
+  return `Your daily limit: ${n(g.email, "email", "emails")} and ${n(g.whatsapp, "WhatsApp message", "WhatsApp messages")}, set by the owner. Sending stops there, so no mailbox or number gets marked as spam.`;
 }
 
 /** The banner after the owner changes the goals: shown to each person until they dismiss it (view_prefs goals_seen). */
@@ -101,9 +135,17 @@ export function goalsChanged(settings: TenantSettings | null | undefined, seen: 
   return { at, text: `The owner changed the daily goals to ${g.email} email${g.email === 1 ? "" : "s"} and ${g.whatsapp} WhatsApp message${g.whatsapp === 1 ? "" : "s"}.` };
 }
 
-/** The line shown when the day's goal is met; the pack and Mark sent go on as before. */
+/** The line shown when the day's limit is reached: the pack waits and Mark sent is refused until the next day. */
 export function doneLine(goal: number): string {
-  return `Today's goal of ${goal} is met. Keep going!`;
+  return `Today's limit of ${goal} is reached. Send no more today: your pack waits for tomorrow.`;
+}
+
+/** Why one more send on `channel` is refused, from the person's budget (lib/send-goals-db.ts todayOf); "" while there is room. */
+export function limitLine(channel: Channel, b: Budget): string {
+  if (b.left > 0) return "";
+  const what = (n: number) => (channel === "email" ? `${n} email${n === 1 ? "" : "s"}` : `${n} WhatsApp message${n === 1 ? "" : "s"}`);
+  if (b.week && b.week.sent >= b.week.goal && b.sent < b.goal) return `This week's limit of ${what(b.week.goal)} is reached. Do not send this one: sending opens again next week.`;
+  return `Today's limit of ${what(b.goal)} is reached. Do not send this one: sending opens again tomorrow.`;
 }
 
 export const budgetOf = (sent: number, goal: number): Budget => ({ sent, goal, left: Math.max(0, goal - sent) });

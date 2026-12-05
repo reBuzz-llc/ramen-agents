@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/app/_ui/empty-note";
 import { agentName } from "@/lib/agent-names";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,9 +11,9 @@ import { openTakedown } from "@/lib/sample-takedowns";
 import { CARD_LABEL, FREE_STORAGE, REVIEW_GROUPS, reviewOf, sampleCards, storageUse, type ReviewGroup, type SampleCard, type StorageUse } from "@/lib/samples";
 import { readsWith } from "@/lib/session-hint";
 import { missingAgent, missingLine, teamAgents } from "@/lib/agent-presence";
-import { pageLead, pageTitle } from "@/lib/ui-classes";
 import { CARD_TONE as TONE, storageFull, storageLine } from "@/lib/sample-labels";
 import SampleDetail from "./sample-cards";
+import { PageHeader } from "@/app/_ui/page-header";
 
 export const metadata = { title: "Samples · Productive Peek", robots: { index: false } };
 
@@ -56,8 +57,7 @@ export default async function SamplesPage({ searchParams }: { searchParams: Prom
   // on a computer the title sits over the list only, so the sample and its preview start level with it
   const heading = (
     <>
-      <h1 className={pageTitle}>Samples</h1>
-      <p className={pageLead}>Sample sites for no-site leads. What needs you is at the top; pick one to see it at its real size, then approve it or ask for changes.</p>
+      <PageHeader title="Samples" lead="Sample sites for no-site leads. What needs you is at the top; pick one to see it at its real size, then approve it or ask for changes." />
       {builderMissing ? (
         <p data-agent-missing className="mt-1 text-sm text-muted">
           {missingLine("Sample sites", builderMissing)}
@@ -86,9 +86,9 @@ export default async function SamplesPage({ searchParams }: { searchParams: Prom
               g.items.length ? (
                 <ListGroup key={g.key} group={g.key} label={g.label} items={g.items} current={shown?.c.id ?? ""} href={href} />
               ) : g.key === "needs" ? (
-                <p key={g.key} className="mb-4 rounded-lg bg-panel px-3 py-2 text-sm text-muted">
+                <EmptyNote pad="px-3 py-2" round="rounded-lg" className="mb-4" key={g.key}>
                   Nothing needs you right now.
-                </p>
+                </EmptyNote>
               ) : null,
             )}
           </nav>
@@ -96,14 +96,14 @@ export default async function SamplesPage({ searchParams }: { searchParams: Prom
             {shown ? (
               <SampleDetail key={shown.c.id} c={shown.c} isOwner={owner} canMark={can(who.role, "samples.reference")} viewer={{ role: who.role, userId: who.userId }} mark={marks[shown.c.id] ?? null} takedown={openTakedown(who.settings.sampleTakedowns, shown.c.id)} backHref="/samples" publishPolledAt={who.settings.samplesPublishPolledAt ?? null} />
             ) : (
-              <p className="rounded-lg bg-panel p-4 text-sm text-muted">Pick a sample on the left.</p>
+              <EmptyNote round="rounded-lg">Pick a sample on the left.</EmptyNote>
             )}
           </div>
         </div>
       ) : (
         <>
           {heading}
-        <p className="mt-6 rounded-lg bg-panel p-4 text-sm text-muted">No samples yet. The {agentName("Site Builder")} drafts one for a no-site lead; it shows here for a person to check.</p>
+        <EmptyNote round="rounded-lg" className="mt-6">No samples yet. The {agentName("Site Builder")} drafts one for a no-site lead; it shows here for a person to check.</EmptyNote>
         </>
       )}
     </div>

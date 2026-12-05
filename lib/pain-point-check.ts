@@ -44,11 +44,11 @@ const THE = new RegExp(`(?<!${WORD})the(?!${WORD})`, "giu");
 
 /** checks.py other_business_issue (FM08; `also` the row's trade): the board's other lead
  *  names found in the text; short, generic and chain names skipped; a one-word name that is a plain English word skipped;
- *  a name of plain words only matched only with its own capitals; a short name with a suffix ("Forest Hills DDS") matched
+ *  a name of plain words only matched only with its own capitals; a short name with a suffix ("Pine Hills DDS") matched
  *  only with its suffix; "" when none. */
 export function otherBusinessIssue(text: string, own: string, names: string[], also: string[] = [], rules: Rules = R, words: Set<string> = dictionary()): string {
   const t = ` ${normName(text)} `;
-  // deaf462: the row's own trade ("Drafting Services") is never another business
+  // deaf462: the row's own trade ("Lettering Services") is never another business
   const mine = also.map(normName).filter(Boolean);
   const rawT = ` ${plain(text || "")} `;
   const me = normName(own);
@@ -62,7 +62,7 @@ export function otherBusinessIssue(text: string, own: string, names: string[], a
     const ws = k.split(" ");
     if (ws.length === 1 && (!words.size || words.has(k))) continue;
     if (words.size && ws.every((w) => words.has(w))) {
-      // a name of plain words only ("All in One", "Green Garden") is a phrase in prose: it counts only written with the
+      // a name of plain words only ("Near to Far", "Quiet Meadow") is a phrase in prose: it counts only written with the
       // name's own capitals, never in lower case (checks.py 13014a2)
       const cap = (n || "").trim().replace(/^the\s+/i, "").replace(SUFFIX_ALL, " ").replace(/\s+/g, " ").trim().replace(/^[ .,]+|[ .,]+$/g, "");
       if (cap && cap !== cap.toLowerCase() && new RegExp(`(?<!${WORD})${escapeRe(cap)}(?!${WORD})`, "u").test(text || ""))

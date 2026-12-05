@@ -6,18 +6,18 @@
    "operation": "replace_section",
    "request": {
     "method": "PUT",
-    "path": "/v1/rows/row_joes_pizza/sections/Draft email",
+    "path": "/v1/rows/row_neds_pizza/sections/Draft email",
     "headers": {
      "Authorization": "Bearer peek_test_writer"
     },
     "body": {
-     "text": "Hi Joe,\n\nI couldn't find online ordering ...\n\nRegards,\nAlex\n-- Acme LLC"
+     "text": "Hi Ned,\n\nI couldn't find online ordering ...\n\nRegards,\nAlex\n-- Acme LLC"
     }
    },
    "response": {
     "status": 200,
     "body": {
-     "row": "row_joes_pizza",
+     "row": "row_neds_pizza",
      "section": "Draft email",
      "lines": 6
     }
@@ -52,7 +52,7 @@
    "operation": "replace_section",
    "request": {
     "method": "PUT",
-    "path": "/v1/rows/row_joes_pizza/sections/Draft email",
+    "path": "/v1/rows/row_neds_pizza/sections/Draft email",
     "headers": {
      "Authorization": "Bearer peek_test_writer"
     },

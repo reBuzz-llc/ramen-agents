@@ -1,5 +1,4 @@
-import { NextResponse } from "next/server";
-import { failed, keyed } from "@/lib/board-api";
+import { failed, keyed, metered } from "@/lib/board-api";
 import { directory } from "@/lib/sample-directory";
 
 // GET: the public directory's cards: live samples with the facts lib/sample-directory.ts allows.
@@ -11,7 +10,7 @@ export async function GET(req: Request) {
   const raw = new URL(req.url).searchParams.get("since");
   const since = raw && !Number.isNaN(Date.parse(raw)) ? new Date(raw) : null;
   try {
-    return NextResponse.json({ samples: await directory(k.d, k.key.tenantId, since), at: new Date().toISOString() });
+    return metered(k.d, k.key, { samples: await directory(k.d, k.key.tenantId, since), at: new Date().toISOString() });
   } catch (err) {
     return failed(err, "v1.samples.directory");
   }

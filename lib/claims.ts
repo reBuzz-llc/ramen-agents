@@ -2,6 +2,7 @@
 // took what; only the person who took a lead marks it, and an owner or manager can release a lead someone forgot.
 // Kept in Productive Peek's own database; nothing here is written to Notion.
 import { dropFingerprint } from "./board-fp";
+import { waitOver } from "./cross-channel";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import { claims, leads, users } from "./db/schema";
@@ -9,8 +10,10 @@ import type { Role } from "./roles";
 import { displayName } from "./display-name";
 
 export type Claim = { userId: string; name: string; at: Date };
-/** A lead neither emailed nor sent on WhatsApp. */
-const unsent = sql`coalesce(${leads.emailStatus}, '') <> 'Email Sent' and coalesce(${leads.whatsappStatus}, '') <> 'WhatsApp msg sent'`;
+/** A claim still to send: not sent on its own channel, nor on the other one (or that was long enough ago to try this one). */
+const unsent = sql`case when ${claims.kind} = 'whatsapp'
+  then coalesce(${leads.whatsappStatus}, '') <> 'WhatsApp msg sent' and (coalesce(${leads.emailStatus}, '') <> 'Email Sent' or ${waitOver})
+  else coalesce(${leads.emailStatus}, '') <> 'Email Sent' and (coalesce(${leads.whatsappStatus}, '') <> 'WhatsApp msg sent' or ${waitOver}) end`;
 
 /** Take a lead, for the email pack (the default) or the WhatsApp one. The first person wins; a second gets who has it.
  *  Taking your own lead again is a no-op. */

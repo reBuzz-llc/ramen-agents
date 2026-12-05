@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyNote } from "@/app/_ui/empty-note";
 import { useEffect, useState } from "react";
 import { OFF_WORDS, offReason, type OffReason } from "@/lib/world-off";
 
@@ -42,9 +43,9 @@ export default function LiveWorld({ src }: { src: string }) {
         The Team, live
       </h2>
       {state === "off" ? (
-        <p data-world="off" data-world-why={why} className="rounded-lg bg-panel p-4 text-sm text-muted">
+        <EmptyNote round="rounded-lg" data-world="off" data-world-why={why}>
           {OFF_WORDS[why]}
-        </p>
+        </EmptyNote>
       ) : (
         <>
           {state === "loading" ? <p className="text-sm text-muted">Opening the live world…</p> : null}

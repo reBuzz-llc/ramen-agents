@@ -4,7 +4,8 @@ import { devLoginEnabled, me } from "@/lib/auth";
 import { googleSignIn } from "@/lib/google-signin";
 import { signInMode } from "@/lib/local-mode";
 import { safeNext } from "@/lib/return-path";
-import { btnOutline, control, fieldLabel, pageLead, pageTitle } from "@/lib/ui-classes";
+import { btnOutline, control, fieldLabel } from "@/lib/ui-classes";
+import { PageHeader } from "@/app/_ui/page-header";
 
 // Reads the session cookie: never prerendered.
 export const dynamic = "force-dynamic";
@@ -19,8 +20,7 @@ export default async function SignIn(props: PageProps<"/sign-in">) {
   const error = sp.error;
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className={pageTitle}>Sign in</h1>
-      <p className={pageLead}>One queue: the agents fill it, your team finishes it.</p>
+      <PageHeader title="Sign in" lead="One queue: the agents fill it, your team finishes it." />
       <p className="mt-3 text-[0.9375rem]">
         Sign in with the Google account your company added you with. Another Google address gets no access.
       </p>
@@ -57,7 +57,7 @@ export default async function SignIn(props: PageProps<"/sign-in">) {
       ) : null}
       <p className="mt-8 text-sm text-muted">
         New here?{" "}
-        <Link href="/guide" className="font-medium text-accent-ink underline">
+        <Link href="/settings/guide" className="font-medium text-accent-ink underline">
           The guide
         </Link>{" "}
         shows what you do in Peek, step by step.

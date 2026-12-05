@@ -10,7 +10,7 @@ export type TakenOption = [value: string, label: string];
 
 export const NO_TAKEN_FILTERS: TakenFilters = { q: "", show: "", channel: "", place: "", industry: "", changes: "" };
 
-const SHOW: Record<string, string> = { held: "Held", sent: "Sent this week" };
+const SHOW: Record<string, string> = { held: "Held", sent: "Sent" };
 const CHANNEL: Record<string, string> = { Email: "Email", WhatsApp: "WhatsApp" };
 const CHANGES: Record<string, string> = { today: "Changed today", other: "Changed by someone else", none: "No change by a person" };
 const NOT_SET = "(not set)";

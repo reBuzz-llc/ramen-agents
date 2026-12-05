@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fail, failed, keyed } from "@/lib/board-api";
+import { countRoute, fail, failed, keyed } from "@/lib/board-api";
 import { PHOTO_NAME } from "@/lib/sample-photos";
 import { refusalOf } from "@/lib/storage";
 import { deleteSamplePhoto, putSamplePhoto, samplePhotoBytes, SampleError } from "@/lib/samples";
@@ -29,6 +29,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string; nam
   try {
     const p = await samplePhotoBytes(k.d, k.key.tenantId, id, name);
     if (!p) return fail(404, "not_found", "no such photo");
+    if (k.key.route) await countRoute(k.d, k.key.id, k.key.route, { bytes: p.bytes.length });
     return new Response(Buffer.from(p.bytes), {
       headers: { "content-type": p.type, "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "x-robots-tag": "noindex, nofollow" },
     });

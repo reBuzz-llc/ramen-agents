@@ -8,7 +8,7 @@ import { GET as plan } from "@/app/v1/follow-ups/route";
 import { PATCH as writeRow } from "@/app/v1/rows/[id]/route";
 import { mintKey } from "@/lib/api-keys";
 import { memoryDb, type Db } from "@/lib/db";
-import { leadFlags, leadFollowUps, leads, samples } from "@/lib/db/schema";
+import { leadFlags, leadFollowUps, leads, samples, tenants } from "@/lib/db/schema";
 import { followUpCount, followUpPlan, followUpsDue, followUpsSince, markFollowUp, sentWaiting } from "@/lib/follow-up";
 import { draftHold, mergeDrafts, nextStep, NO_SAMPLE_LINE, readStepInput, SAYS_BUILT_LINE, type StepInput, type StepKey } from "@/lib/follow-up-drafts";
 import { getLead, historyOf, writeLead, type Actor } from "@/lib/leads";
@@ -113,6 +113,7 @@ describe("the list", () => {
   });
 
   it("leaves off a lead with an answer, on hold, or with a skip for its step", async () => {
+    await db.update(tenants).set({ settings: { sendGoals: { email: 50 } } }).where(eq(tenants.id, t)); // room for every setup send
     await sent("Waiting Shop");
     for (const result of ["Replied", "Meeting", "Client", "Not interested", "Bounced"]) {
       const id = await sent(`${result} Shop`);
@@ -120,10 +121,23 @@ describe("the list", () => {
     }
     const held = await sent("Held Shop");
     await db.insert(leadFlags).values({ tenantId: t, leadId: held, rule: "OW27", detail: "x" });
+    await db.insert(leadFlags).values({ tenantId: t, leadId: await sent("Other Name Shop"), rule: "FM10", detail: "x" });
     await sent("Skip Shop", { followup_drafts: { "1": { skip: "asked us to stop" } } });
     await sent("Old Skip Shop", { draft_followup: "skip: no good reason to write" });
     expect(await names("Olu", after(3))).toEqual(["Waiting Shop"]);
     expect((await followUpPlan(db, t, after(3))).map((r) => r.draft).sort()).toEqual(["none", "skip", "skip"]);
+  });
+
+  it("is held on the channel the step goes out on, and only there: the list, the count and the plan alike", async () => {
+    const email = await sent("Email Shop"); // sent by email: its next step is an email
+    const wa = await sent("Wa Step Shop", { followup_drafts: { "1": { text: "hi", channel: "whatsapp", by: "bot", at: "2026-11-01" } } });
+    await db.insert(leadFlags).values([{ tenantId: t, leadId: email, rule: "FM12", detail: "x" }, { tenantId: t, leadId: wa, rule: "FM11", detail: "x" }]);
+    expect((await names("Olu", after(3))).sort()).toEqual(["Email Shop", "Wa Step Shop"]);
+    expect(await followUpCount(db, t, "Olu", after(3))).toBe(2);
+    await db.insert(leadFlags).values([{ tenantId: t, leadId: email, rule: "FM11", detail: "x" }, { tenantId: t, leadId: wa, rule: "FM12", detail: "x" }]);
+    expect(await names("Olu", after(3))).toEqual([]);
+    expect(await followUpCount(db, t, "Olu", after(3))).toBe(0);
+    expect(await followUpPlan(db, t, after(3))).toEqual([]);
   });
 
   it("is own sends by default, everyone's with no name", async () => {

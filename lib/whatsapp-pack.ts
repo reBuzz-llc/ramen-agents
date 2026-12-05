@@ -5,13 +5,16 @@
 // flags, Copy, Open in WhatsApp, Mark WhatsApp sent; a verified lead with no draft yet shows "draft coming" (the
 // Outreach Writer drafts verified leads first). Every status is set as the person (History); a False number is let go
 // (the Validator clears it as before). Peek never sends anything. Claims of kind "whatsapp" (the email pack's are "email").
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { withFirstLink } from "./lead-sends";
 import { accept, closeClaim } from "./claims";
 import { changedSince, lastPersonEdit } from "./draft-edits";
 import type { Db } from "./db";
 import { claims, leadFlags, leads } from "./db/schema";
-import { isHeld, notHeld, type HeldLead } from "./held-drafts";
+import { failedChecks } from "./draft-checks";
+import type { CheckWord } from "./draft-checks-words";
+import { whatsappMayGo } from "./cross-channel";
+import { isHeld, notHeld, withReason, type HeldLead } from "./held-drafts";
 import { WHATSAPP_SENT, writeLead, type Actor } from "./leads";
 
 export const CHECK = 20;
@@ -37,6 +40,8 @@ export type WaLead = {
   sampleHeld: boolean;
   flags: { rule: string; detail: string; changed: boolean }[];
   mine: boolean;
+  /** The quality checks this message fails (never a person's). */
+  checks: CheckWord[];
 };
 
 /** The chat link: the lead's wa.me link as it is, else one built from its WhatsApp cell or phone (digits only). */
@@ -48,19 +53,20 @@ export function waLink(whatsapp: string | null, phone: string | null): string | 
 }
 
 const hasNumber = or(isNotNull(leads.whatsapp), isNotNull(leads.phone));
-const open = and(eq(leads.archived, false), isNull(leads.result), or(isNull(leads.whatsappStatus), ne(leads.whatsappStatus, WHATSAPP_SENT)));
+const open = and(eq(leads.archived, false), whatsappMayGo);
 const leadCols = { id: leads.id, business: leads.business, contact: leads.contactPerson, whatsapp: leads.whatsapp, phone: leads.phone, status: leads.whatsappStatus, draft: leads.draftWhatsapp, sample: leads.sampleUrl };
 type Row = { id: string; business: string; contact: string | null; whatsapp: string | null; phone: string | null; status: string | null; draft: string | null; sample: string | null };
 
 async function withFlags(db: Db, tenantId: string, rows: Row[], mine: Set<string>): Promise<WaLead[]> {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const [flags, edited] = await Promise.all([
+  const [flags, edited, checks] = await Promise.all([
     db
       .select({ leadId: leadFlags.leadId, rule: leadFlags.rule, detail: leadFlags.detail, firstSeen: leadFlags.firstSeen })
       .from(leadFlags)
       .where(and(eq(leadFlags.tenantId, tenantId), inArray(leadFlags.leadId, ids), eq(leadFlags.status, "open"))),
     lastPersonEdit(db, tenantId, ids, "draft_whatsapp"),
+    failedChecks(db, tenantId, ids, "whatsapp"),
   ]);
   return withFirstLink(db, tenantId, "whatsapp", rows.map((r) => ({
     ...r,
@@ -68,6 +74,7 @@ async function withFlags(db: Db, tenantId: string, rows: Row[], mine: Set<string
     link: waLink(r.whatsapp, r.phone),
     flags: flags.filter((f) => f.leadId === r.id).map((f) => ({ rule: f.rule, detail: f.detail, changed: changedSince(f.firstSeen, edited.get(r.id)) })),
     mine: mine.has(r.id),
+    checks: checks.get(r.id) ?? [],
   })));
 }
 
@@ -86,14 +93,14 @@ export async function checkList(db: Db, tenantId: string, userId: string): Promi
 }
 
 /** The person's verified leads to send, then verified leads nobody holds: up to ten, whatever they sent today (the
- *  goal is a target, not a limit); drafts first, the rest "draft coming". */
+ *  pack shows none once the person's send limit is reached); drafts first, the rest "draft coming". */
 export async function sendList(db: Db, tenantId: string, userId: string): Promise<WaLead[]> {
   const size = SEND;
   const mine = await db
     .select(leadCols)
     .from(claims)
     .innerJoin(leads, mineJoin(tenantId, userId))
-    .where(and(eq(leads.tenantId, tenantId), open, eq(leads.whatsappStatus, VERIFIED), notHeld))
+    .where(and(eq(leads.tenantId, tenantId), open, eq(leads.whatsappStatus, VERIFIED), notHeld("whatsapp")))
     .orderBy(asc(claims.at));
   const free =
     mine.length >= size
@@ -102,7 +109,7 @@ export async function sendList(db: Db, tenantId: string, userId: string): Promis
           .select(leadCols)
           .from(leads)
           .leftJoin(claims, and(eq(claims.tenantId, leads.tenantId), eq(claims.pageId, sql`${leads.id}::text`)))
-          .where(and(eq(leads.tenantId, tenantId), open, eq(leads.whatsappStatus, VERIFIED), isNull(claims.userId), notHeld))
+          .where(and(eq(leads.tenantId, tenantId), open, eq(leads.whatsappStatus, VERIFIED), isNull(claims.userId), notHeld("whatsapp")))
           .orderBy(sql`(${leads.draftWhatsapp} is not null and ${leads.draftWhatsapp} not ilike 'skip:%') desc`, desc(leads.leadScore), asc(leads.createdAt))
           .limit(size - mine.length);
   const ids = new Set(mine.map((r) => r.id));
@@ -115,16 +122,16 @@ export async function sendList(db: Db, tenantId: string, userId: string): Promis
 export async function heldSendList(db: Db, tenantId: string, userId: string): Promise<HeldLead[]> {
   const cols = { id: leads.id, business: leads.business };
   const [mine, free] = await Promise.all([
-    db.select(cols).from(claims).innerJoin(leads, mineJoin(tenantId, userId)).where(and(eq(leads.tenantId, tenantId), open, eq(leads.whatsappStatus, VERIFIED), isHeld)).orderBy(asc(claims.at)),
+    db.select(cols).from(claims).innerJoin(leads, mineJoin(tenantId, userId)).where(and(eq(leads.tenantId, tenantId), open, eq(leads.whatsappStatus, VERIFIED), isHeld("whatsapp"))).orderBy(asc(claims.at)),
     db
       .select(cols)
       .from(leads)
       .leftJoin(claims, and(eq(claims.tenantId, leads.tenantId), eq(claims.pageId, sql`${leads.id}::text`)))
-      .where(and(eq(leads.tenantId, tenantId), open, eq(leads.whatsappStatus, VERIFIED), isNull(claims.userId), isHeld))
+      .where(and(eq(leads.tenantId, tenantId), open, eq(leads.whatsappStatus, VERIFIED), isNull(claims.userId), isHeld("whatsapp")))
       .orderBy(asc(leads.business))
       .limit(SEND),
   ]);
-  return [...mine, ...free];
+  return withReason(db, tenantId, [...mine, ...free], "whatsapp");
 }
 
 /** Top the person's numbers to check up to twenty: unchecked numbers nobody holds, best lead score first. */

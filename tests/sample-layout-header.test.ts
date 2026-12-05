@@ -12,7 +12,7 @@ describe("the preview beside the header (11-21)", () => {
   it("one grid: the header first, the page spanning from the top on the right, sticky; the rows under the header", async () => {
     const { default: SampleDetail } = await import("@/app/samples/sample-cards");
     const card = {
-      id: "11111111-2222-4333-8444-555555555558", leadId: "l", business: "Curioni's Pizza", area: "Lodi, NJ", trade: "Pizza restaurant", template: "eat", status: "changes_requested", version: 6,
+      id: "11111111-2222-4333-8444-555555555558", leadId: "l", business: "Bramble's Pizza", area: "Lodi, NJ", trade: "Pizza restaurant", template: "eat", status: "changes_requested", version: 6,
       draftedAt: "2026-11-21T10:55:00Z", draftedBy: "site helper", reviewedBy: "Owner", url: "", hold: false, frozen: false, note: "", leadHref: "/leads/l", kind: "page", changes: "", designReason: "",
       sources: [], open: "/samples/x/preview", pages: [], guestPhotos: [], approvedVersion: 3, requests: [],
     } as SampleCard;

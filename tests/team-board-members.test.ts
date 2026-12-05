@@ -45,14 +45,14 @@ describe("who is on the team's board", () => {
     expect(week).toMatch(/filter\(\(\[id\]\) => !off\.has\(id\)/);
     expect(week).not.toMatch(/offNames|offBoardNames/);
     expect(week).toMatch(/target: team \? kr\.replies : undefined/);
-    // emails and WhatsApp in their own columns and tiles, each against its own goal
-    expect(week).toMatch(/Emails \/ goal/);
-    expect(week).toMatch(/WhatsApp \/ goal/);
+    // emails and WhatsApp in their own columns and tiles, each against its own limit
+    expect(week).toMatch(/Emails \/ limit/);
+    expect(week).toMatch(/WhatsApp \/ limit/);
     expect(week).toMatch(/label: "Emails sent"/);
     expect(week).toMatch(/label: "WhatsApp sent"/);
-    expect(week).not.toMatch(/Vs goal|sendsLabel/);
-    const board = readFileSync(`${process.cwd()}/app/leaderboard/page.tsx`, "utf8");
-    expect(board).toMatch(/standings\(onBoard\(scoreboard\(/);
+    expect(week).not.toMatch(/Vs goal/);
+    // the points are of the same people: the board, with no one off it
+    expect(week).toMatch(/const board = standings\(all, w/);
     // only the owner sets the switch; never on an owner account
     const route = readFileSync(`${process.cwd()}/app/api/settings/route.ts`, "utf8");
     expect(route).toMatch(/g\.who\.role !== "owner" \|\| target\.role === "owner"/);

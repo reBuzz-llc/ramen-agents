@@ -2,13 +2,13 @@ import { cookies } from "next/headers";
 import { pageMe } from "@/lib/page-me";
 import { TEXT_COOKIE, TEXT_SIZES, textOf, THEME_COOKIE, THEMES, themeOf } from "@/lib/appearance";
 import { settingsTitle } from "@/lib/settings-nav";
-import { btnPrimary, helper, sectionTitle } from "@/lib/ui-classes";
+import { btnPrimary, helper, panel, sectionTitle } from "@/lib/ui-classes";
 import { PendingForm } from "../../ui";
 import SectionHead from "../section-head";
 
 export const metadata = { title: settingsTitle("appearance") };
 
-const option = "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line bg-panel px-4 py-2 text-[0.9375rem] has-[:checked]:border-accent has-[:checked]:bg-accent-tint has-[:checked]:font-semibold";
+const option = `flex min-h-11 cursor-pointer items-center gap-3 ${panel} px-4 py-2 text-[0.9375rem] has-[:checked]:border-accent has-[:checked]:bg-accent-tint has-[:checked]:font-semibold`;
 
 export default async function Appearance(props: PageProps<"/settings/appearance">) {
   await pageMe("/settings/appearance");

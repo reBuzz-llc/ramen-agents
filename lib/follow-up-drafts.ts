@@ -13,7 +13,8 @@ const DAY = 86_400_000;
 
 export type StepKey = "1" | "2" | "3";
 export type FollowUpChannel = "email" | "whatsapp";
-export type DraftStep = { text: string; channel: FollowUpChannel; by: "bot" | "person"; at: string } | { skip: string; by: "bot" | "person"; at: string };
+/** `dueAt` (a person's pick of a sample follow-up): the step comes due then instead of on its usual day, the gap kept. */
+export type DraftStep = { text: string; channel: FollowUpChannel; by: "bot" | "person"; at: string; dueAt?: string } | { skip: string; by: "bot" | "person"; at: string };
 export type FollowUpDrafts = Partial<Record<StepKey, DraftStep>>;
 export type StepInput = { text: string; channel: FollowUpChannel } | { skip: string };
 
@@ -64,11 +65,15 @@ export function mergeDrafts(current: FollowUpDrafts | null | undefined, steps: M
 }
 
 /** The next follow-up of a lead and when it is due, or null after the third. */
-export function nextStep(sentAt: Date, done: { step: number; sentAt: Date }[]): { step: 1 | 2 | 3; dueAt: Date } | null {
+export function nextStep(sentAt: Date, done: { step: number; sentAt: Date }[], drafts?: FollowUpDrafts | null): { step: 1 | 2 | 3; dueAt: Date } | null {
   const last = done.reduce((n, d) => Math.max(n, d.step), 0);
   if (last >= MAX_FOLLOW_UPS) return null;
   const step = (last + 1) as 1 | 2 | 3;
-  const planned = sentAt.getTime() + FOLLOW_UP_DAYS[step - 1] * DAY;
+  // a step a person picked to send now (a sample's link) is due then, never before the gap after the last follow-up
+  const stored = drafts?.[String(step) as StepKey];
+  const early = stored && "text" in stored && stored.by === "person" && stored.dueAt ? Date.parse(stored.dueAt) : NaN;
+  const usual = sentAt.getTime() + FOLLOW_UP_DAYS[step - 1] * DAY;
+  const planned = Number.isFinite(early) ? Math.min(usual, early) : usual;
   const latest = done.reduce((t, d) => Math.max(t, d.sentAt.getTime()), 0);
   return { step, dueAt: new Date(latest ? Math.max(planned, latest + MIN_GAP_DAYS * DAY) : planned) };
 }

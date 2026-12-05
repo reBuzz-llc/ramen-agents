@@ -8,7 +8,7 @@ import type { SampleCard } from "@/lib/samples";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 const card = (over: Partial<SampleCard> = {}): SampleCard => ({
-  id: "11111111-2222-4333-8444-555555555555", leadId: "l", business: "Ssam Tong BBQ", area: "Flushing, NY", trade: "Korean barbecue restaurant", template: "eat",
+  id: "11111111-2222-4333-8444-555555555555", leadId: "l", business: "Dal Tong BBQ", area: "Flushing, NY", trade: "Korean barbecue restaurant", template: "eat",
   status: "changes_requested", version: 18, draftedAt: "2026-11-20T16:42:00Z", draftedBy: "site helper", reviewedBy: "Owner", url: "", hold: false, frozen: false,
   note: "", leadHref: "/leads/l", kind: "page", changes: "A gallery page with the grill photos, and the menu's popular dishes first, each with its edited photo and the guests' words.",
   designReason: "", sources: [{ fact: "hours", from: "https://maps.example/x" }], open: "/samples/x/preview", pages: [{ name: "gallery", open: "/samples/x/preview?page=gallery" }],
@@ -29,7 +29,7 @@ async function render(c: SampleCard, isOwner = true, mark: { version: number; fa
 describe("the review screen's sample (layout A)", () => {
   it("only Why this design is open by default; the titles carry the counts and warnings", async () => {
     const html = await render(card(), true, { version: 16, family: "eat", setAt: "", setBy: "Owner" });
-    expect(html.match(/data-open/g)).toHaveLength(1);
+    expect(html.match(/data-open=/g)).toHaveLength(1);
     expect(html).toMatch(/data-fold="why" data-open="true"/);
     expect(html).toContain('aria-expanded="false"');
     expect(html).toMatch(/What changed: A gallery page with the grill photos/);

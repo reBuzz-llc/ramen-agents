@@ -48,6 +48,12 @@ export default function PeriodPicker({ period, steps, base = "/week" }: { period
           <input type="date" name="to" required defaultValue={period.toDay} className="mt-1 block min-h-11 rounded-lg border border-line bg-bg px-2 text-sm text-ink" />
         </label>
         <button className={chip(period.key === "range")}>Show range</button>
+        {/* the dates in the two boxes, pressed Show range or not (app/week/report) */}
+        {base === "/week" ? (
+          <button formAction="/week/report" data-report-pdf className={chip(false)} title="The report for these dates as a PDF: totals, each person, and day by day">
+            Download PDF
+          </button>
+        ) : null}
       </form>
       {period.problem ? <p role="alert" className="mt-2 text-sm text-bad">{period.problem}</p> : null}
     </div>

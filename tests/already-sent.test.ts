@@ -26,7 +26,7 @@ describe("parsePaste", () => {
     ]);
   });
   it("a line with a lead id is matched by the id, with the status it names", () => {
-    const e = parsePaste('"Xianglong Li, DDS",405d905f-ccff-8119-b1ef-e8ee256ddb97,8aee3936-02ce-4080-9fa7-8c4ff030743f,Ready to Send Email');
+    const e = parsePaste('"Wendell Oakes, DDS",405d905f-ccff-8119-b1ef-e8ee256ddb97,8aee3936-02ce-4080-9fa7-8c4ff030743f,Ready to Send Email');
     expect(e.map((x) => [x.key, x.type, x.mark])).toEqual([
       ["405d905fccff8119b1efe8ee256ddb97", "id", "ready_email"],
       ["8aee393602ce40809fa78c4ff030743f", "id", "ready_email"],

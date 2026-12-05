@@ -8,7 +8,7 @@ import { displayName } from "@/lib/display-name";
 import { readTakenFilters } from "@/lib/taken-filters";
 import { summaryOf, takenView } from "@/lib/taken-view";
 import { getViewPrefs } from "@/lib/view-prefs-db";
-import { startDayOf, weekStartDate } from "@/lib/week";
+import { periodOf } from "@/lib/periods";
 import TakenView from "./taken-view";
 
 export const metadata = { title: "Taken leads · Productive Peek" };
@@ -24,12 +24,21 @@ export default async function TakenPage(props: PageProps<"/week/taken/[userId]">
   const people = await d.select({ id: users.id, name: users.name, email: users.email, role: users.role }).from(users).where(eq(users.tenantId, who.tenantId));
   const person = people.find((p) => p.id === userId);
   if (!person) notFound();
+  // the sends listed are the Leaderboard's period's (p, from, to, at in the address; this week without them)
+  const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined));
+  const q = { p: one("p"), from: one("from"), to: one("to"), at: one("at") };
+  const now = new Date();
+  const asked = periodOf(q, now, who.settings);
+  const period = asked.problem ? periodOf({}, now, who.settings) : asked;
+  const span = period.key === "range" || period.key === "week" && !period.current ? `${period.fromDay} to ${period.toDay}` : period.label.toLowerCase();
+  const kept = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]));
+  const back = `/week${kept.size ? `?${kept}` : ""}`;
   const [items, view] = await Promise.all([
-    takenView(d, who.tenantId, person, people, weekStartDate(new Date(), startDayOf(who.settings), who.settings.timezone)),
+    takenView(d, who.tenantId, person, people, period.from, now, period.until),
     getViewPrefs(d, who.tenantId, who.userId).catch(() => null),
   ]);
   const name = displayName(person.name, person.email);
-  const asked = Array.isArray(sp.lead) ? sp.lead[0] : sp.lead;
-  const openId = items.some((i) => i.id === asked) ? asked! : null;
-  return <TakenView items={items} summary={summaryOf(items)} title={userId === who.userId ? "Your taken leads" : `Taken by ${name}`} holder={name} me={{ userId: who.userId, name: displayName(who.name, who.email) }} view={view} openId={openId} filters={readTakenFilters(sp)} />;
+  const lead = Array.isArray(sp.lead) ? sp.lead[0] : sp.lead;
+  const openId = items.some((i) => i.id === lead) ? lead! : null;
+  return <TakenView items={items} summary={summaryOf(items)} title={userId === who.userId ? "Your taken leads" : `Taken by ${name}`} holder={name} openId={openId} filters={readTakenFilters(sp)} span={span} back={back} />;
 }

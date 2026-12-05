@@ -9,7 +9,8 @@
 import { mergeDrafts, readStepInput, type StepInput, type StepKey } from "./follow-up-drafts";
 import { dropFingerprint } from "./board-fp";
 import { closeClaim } from "./claims";
-import { and, asc, desc, eq, gt, gte, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { rewritable } from "./draft-checks";
+import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "./db";
 import { syncLeadSends } from "./lead-sends";
@@ -19,6 +20,7 @@ import { placeOf } from "./lead-filters";
 import { FENCED, isListed } from "./research-first";
 import { saveWarning } from "./pain-point-check";
 import { e164 } from "./phone";
+import { ALREADY_SENT_SOURCE, sendsIn } from "./send-goals";
 import { onLeadWrite as ownLeadWrite } from "./own";
 
 type Kind = "text" | "number" | "list" | "date" | "json";
@@ -87,6 +89,15 @@ export type Actor = { kind: "person"; name: string; userId: string } | { kind: "
  *  status, WhatsApp status, result or result date stays refused. */
 export const validatorClears = (actor: Actor, field: string, old: unknown, value: unknown) =>
   actor.kind === "bot" && !!actor.validator && field === "whatsapp_status" && old === "False Whatsapp Number" && value === null;
+/** The Outreach Writer, on the engine's own key (every member's write comes through that key, named by the engine). */
+export const isWriter = (actor: Actor) => actor.kind === "bot" && actor.via === "engine" && actor.name === "Outreach Writer";
+/** The model a write's drafts came from, as the engine names it ("glm-4.5-flash", "openai/gpt-oss-120b"): kept only when it is
+ *  1-80 of these characters, else null. A bad value is ignored, never a refusal, so no write is lost over it. */
+export const modelName = (v: unknown): string | null => (typeof v === "string" && /^[A-Za-z0-9._:/+-]{1,80}$/.test(v) ? v : null);
+/** The cells a model writes: the model is kept on these only, never on a status or another cell of the same write. */
+export const MODEL_COLUMNS = new Set(["draft_email", "draft_whatsapp", "draft_followup", "bot_draft", "bot_whatsapp", "followup_drafts"]);
+const withModel = (history: (typeof leadCells.$inferInsert)[], model: string | null) =>
+  model ? history.map((h) => (MODEL_COLUMNS.has(h.column.split(".")[0]) ? { ...h, model } : h)) : history;
 export type Refusal = { field: string; reason: "person_wins" | "human_only" | "filled" | "derived" | "research_first"; current: unknown };
 /** Cells Peek works out from others (domain from website, city and state from location): a write to one is refused as
  *  "derived", never a silent 200. */
@@ -96,7 +107,7 @@ export type Lead = Record<string, unknown> & { id: string; rev: number };
 export const NOTION_GONE = "notion_page_id is gone (Peek 601, 11-20): name a row by its Peek id";
 export type WriteResult =
   | { ok: true; created: boolean; lead: Lead; written: string[]; refused: Refusal[]; changes?: number[] }
-  | { ok: false; code: "not_found" | "bad_request" | "duplicate_row"; message: string; existingId?: string };
+  | { ok: false; code: "not_found" | "bad_request" | "duplicate_row" | "over_limit"; message: string; existingId?: string };
 
 /** "https://www.Acme.example/menu" -> "acme.example". */
 export function domainOf(website: string | null | undefined): string | null {
@@ -240,7 +251,8 @@ export async function writeLead(
   actor: Actor,
   // sentAt: when the send happened, for a send marked after the fact (Leads → Mark already sent); else now
   // pastSend: a send marked after the fact: the send log takes it only with a date the person gave
-  opts: { create?: boolean; fillOnly?: boolean; import?: boolean; sourceUrl?: string | null; sentAt?: Date | null; pastSend?: boolean } = {},
+  // model: the engine's name for the model that wrote the drafts in this write (modelName); kept on draft cells only
+  opts: { create?: boolean; fillOnly?: boolean; import?: boolean; sourceUrl?: string | null; sentAt?: Date | null; pastSend?: boolean; model?: unknown } = {},
 ): Promise<WriteResult> {
   // Read and check the input before touching the database.
   const raw = { ...input };
@@ -274,7 +286,7 @@ export async function writeLead(
   const want = new Map<Field, unknown>();
   const derived = Object.keys(raw).filter((k) => DERIVED.includes(k));
   for (const [k, v] of Object.entries(raw)) {
-    if (["id", "notion_page_id", "rev", "domain", "city", "state", "sent_at", "archived", "updated_at", "last_edited_by"].includes(k)) continue;
+    if (["id", "notion_page_id", "rev", "domain", "city", "state", "sent_at", "archived", "updated_at", "last_edited_by", "person_history_id"].includes(k)) continue;
     if (k === "created_at") continue; // an import's created_at is read below
     const f = BY_KEY.get(k);
     if (!f) return { ok: false, code: "bad_request", message: `unknown field: ${k}` };
@@ -292,11 +304,27 @@ export async function writeLead(
   if (target.id && !/^[0-9a-f-]{36}$/i.test(target.id)) return { ok: false, code: "not_found", message: `no lead ${target.id}` };
   const sourceUrl = opts.sourceUrl ? String(opts.sourceUrl).slice(0, 2000) : null;
 
+  // a person's send past their day's or week's limit is refused (Settings → Rates); a send marked after the fact, an
+  // import and a bot's write are not sends made now
+  if (actor.kind === "person" && target.id && !opts.pastSend && !opts.import && sourceUrl !== ALREADY_SENT_SOURCE) {
+    const sends = sendsIn(input);
+    if (sends.length) {
+      const [was] = await db.select({ email: leads.emailStatus, whatsapp: leads.whatsappStatus }).from(leads).where(and(eq(leads.tenantId, tenantId), eq(leads.id, target.id)));
+      const { limitReached } = await import("./send-goals-db");
+      for (const c of sends) {
+        if (c === "email" ? was?.email === "Email Sent" : was?.whatsapp === WHATSAPP_SENT) continue; // already sent: no new send
+        const why = await limitReached(db, tenantId, actor.userId, c);
+        if (why) return { ok: false, code: "over_limit", message: why };
+      }
+    }
+  }
+
   const res = await db.transaction(async (tx) => {
     const where = target.id ? eq(leads.id, target.id) : null;
     const [cur] = where ? await tx.select().from(leads).where(and(eq(leads.tenantId, tenantId), where)).for("update") : [];
     const now = new Date();
     const history: (typeof leadCells.$inferInsert)[] = [];
+    const model = actor.kind === "bot" ? modelName(opts.model) : null;
     const who = {
       actorKind: actor.kind,
       actorName: actor.name.slice(0, 80),
@@ -357,7 +385,7 @@ export async function writeLead(
       for (const r of refused) history.push({ tenantId, leadId: row.id, column: r.field, old: null, new: want.get(BY_KEY.get(r.field)!) as object, ...who, outcome: "refused", reason: r.reason });
       if (siteFacts) history.push({ tenantId, leadId: row.id, column: "site_facts", old: null, new: siteFacts as object, ...who });
       if (firstDrafts?.written.length) history.push({ tenantId, leadId: row.id, column: "followup_drafts", old: null, new: firstDrafts.next as object, ...who });
-      if (history.length) await tx.insert(leadCells).values(history);
+      if (history.length) await tx.insert(leadCells).values(withModel(history, model));
       return { ok: true as const, created: true, lead: toApi(row), written: [...Object.keys(values).map((p) => FIELDS.find((f) => f.prop === p)!.key), ...(siteFacts ? ["site_facts"] : []), ...(firstDrafts?.written.length ? ["followup_drafts"] : [])], refused };
     }
 
@@ -375,6 +403,8 @@ export async function writeLead(
     }
     // Research first: a bot's pain point or draft on a lead still waiting for a person's research is refused
     const listed = actor.kind === "bot" && !opts.import && [...want.keys()].some((f) => FENCED.has(f.key)) && (await isListed(tx as unknown as Db, tenantId, cur.id));
+    // ... but for a draft a quality check holds: the writer may rewrite that one
+    const mayRewrite = listed && isWriter(actor) ? await rewritable(tx as unknown as Db, tenantId, cur.id) : new Set<string>();
     const set: Record<string, unknown> = {};
     const written: string[] = [];
     for (const [f, v] of want) {
@@ -383,7 +413,7 @@ export async function writeLead(
       let reason: Refusal["reason"] | null = null;
       if (!opts.import && !validatorClears(actor, f.key, old, v)) {
         if (actor.kind === "bot" && f.human) reason = "human_only";
-        else if (listed && FENCED.has(f.key)) reason = "research_first";
+        else if (listed && FENCED.has(f.key) && !(v !== null && mayRewrite.has(f.key))) reason = "research_first";
         else if (actor.kind === "bot" && lastBy.get(f.key) === "person") reason = "person_wins";
         else if (opts.fillOnly && old !== null) reason = "filled";
       }
@@ -419,7 +449,7 @@ export async function writeLead(
     }
     if (createdAt && cur.createdAt.getTime() !== createdAt.getTime()) set.createdAt = createdAt;
     if (!Object.keys(set).length) {
-      if (history.length) await tx.insert(leadCells).values(history);
+      if (history.length) await tx.insert(leadCells).values(withModel(history, model));
       return { ok: true as const, created: false, lead: toApi(cur), written, refused };
     }
     if ("website" in set) set.domain = domainOf(set.website as string | null);
@@ -448,7 +478,7 @@ export async function writeLead(
     // the company's own features follow the lead's change (lib/own.ts)
     await ownLeadWrite(tx as unknown as Db, { tenantId, leadId: cur.id, written, person: actor.kind === "person", importing: !!opts.import, who });
     // The ids of the changes applied here: what an Undo of this step restores (undoChanges).
-    const saved = history.length ? await tx.insert(leadCells).values(history).returning() : [];
+    const saved = history.length ? await tx.insert(leadCells).values(withModel(history, model)).returning() : [];
     return { ok: true as const, created: false, lead: toApi(row), written, refused, changes: saved.filter((h) => h.outcome === "applied").map((h) => Number(h.id)) };
   });
   if (res.ok && derived.length && !opts.import)
@@ -525,7 +555,21 @@ export async function listLeads(db: Db, tenantId: string, q: LeadQuery = {}, key
     .orderBy(asc(leads.rev))
     .limit(limit + 1)) as unknown as (typeof leads.$inferSelect)[];
   const page = rows.slice(0, limit);
-  return { leads: page.map((r) => toApiPartial(r, want)), next: page.length ? Number(page[page.length - 1].rev) : since, more: rows.length > limit };
+  const marks = await personMarks(db, tenantId, page.map((r) => r.id));
+  return { leads: page.map((r): Lead => ({ ...toApiPartial(r, want), person_history_id: marks.get(r.id) ?? null })), next: page.length ? Number(page[page.length - 1].rev) : since, more: rows.length > limit };
+}
+
+/** The newest history entry a person made on each of these leads (its id: ids only grow), for the leads that have one:
+ *  a reader that only needs people's entries reads a lead's history again only when this number changed. One read for
+ *  the page, through the history's lead index. Ids, not times: two entries can carry one time. */
+async function personMarks(db: Db, tenantId: string, ids: string[]): Promise<Map<string, number>> {
+  if (!ids.length) return new Map();
+  const rows = await db
+    .select({ id: leadCells.leadId, n: sql<string>`max(${leadCells.id})` })
+    .from(leadCells)
+    .where(and(eq(leadCells.tenantId, tenantId), inArray(leadCells.leadId, ids), eq(leadCells.actorKind, "person")))
+    .groupBy(leadCells.leadId);
+  return new Map(rows.map((r) => [r.id, Number(r.n)]));
 }
 
 export async function getLead(db: Db, tenantId: string, target: { id?: string }) {
@@ -574,37 +618,55 @@ const cut = (c: AnyPgColumn, n = 160) => sql<string | null>`left(${c}, ${sql.raw
  *  cell, long text cut to its first 160 characters (a draft's to 120), in the board's order. */
 export async function tableOf(db: Db, tenantId: string, userId: string) {
   return db
-    .select({
-      ...boardColumns(userId),
-      location: leads.location,
-      businessEmail: leads.businessEmail,
-      emailCheck: leads.emailCheck,
-      size: leads.size,
-      founderLinkedin: leads.founderLinkedin,
-      linkedinVia: leads.linkedinVia,
-      whatsapp: leads.whatsapp,
-      phone: leads.phone,
-      mapLink: leads.mapLink,
-      painPoint: cut(leads.painPoint),
-      draftEmail: cut(leads.draftEmail, 120),
-      draftWhatsapp: cut(leads.draftWhatsapp, 120),
-      evidence: cut(leads.evidence),
-      sourcePages: cut(leads.sourcePages),
-      toolsOnSite: leads.toolsOnSite,
-      siteHealth: cut(leads.siteHealth),
-      resultDate: leads.resultDate,
-      sentAt: leads.sentAt,
-      foundBy: leads.foundBy,
-      notes: cut(leads.notes),
-      createdAt: leads.createdAt,
-    })
+    .select({ ...boardColumns(userId), ...tableColumns() })
     .from(leads)
     .where(and(eq(leads.tenantId, tenantId), eq(leads.archived, false)))
     .orderBy(sql`${leads.leadScore} desc nulls last`, desc(leads.updatedAt));
 }
 
+/** The Table tab's cells beyond the board's, long text cut. */
+function tableColumns() {
+  return {
+    location: leads.location,
+    businessEmail: leads.businessEmail,
+    emailCheck: leads.emailCheck,
+    size: leads.size,
+    founderLinkedin: leads.founderLinkedin,
+    linkedinVia: leads.linkedinVia,
+    whatsapp: leads.whatsapp,
+    phone: leads.phone,
+    mapLink: leads.mapLink,
+    painPoint: cut(leads.painPoint),
+    draftEmail: cut(leads.draftEmail, 120),
+    draftWhatsapp: cut(leads.draftWhatsapp, 120),
+    evidence: cut(leads.evidence),
+    sourcePages: cut(leads.sourcePages),
+    toolsOnSite: leads.toolsOnSite,
+    siteHealth: cut(leads.siteHealth),
+    resultDate: leads.resultDate,
+    sentAt: leads.sentAt,
+    foundBy: leads.foundBy,
+    notes: cut(leads.notes),
+    createdAt: leads.createdAt,
+  };
+}
+
+/** The columns of a tab that are the same for everyone in the company (all but "Mine"): the shared copy of the board
+ *  (lib/board-shared.ts) reads these, with the row's rev and archived mark. */
+export function sharedColumns(tab: "board" | "table") {
+  return { ...sameForAll(), ...(tab === "table" ? tableColumns() : {}), rev: leads.rev, archived: leads.archived };
+}
+
 /** The board's list columns, shared by the Board and Table tabs. */
 function boardColumns(userId: string) {
+  return {
+    ...sameForAll(),
+    mine: sql<boolean>`exists (select 1 from ${claims} c where c.tenant_id = "leads"."tenant_id" and c.page_id = "leads"."id"::text and c.user_id = ${userId})
+      or exists (select 1 from ${leadCells} m where m.lead_id = "leads"."id" and m.actor_user_id = ${userId} and m.outcome = 'applied')`,
+  };
+}
+
+function sameForAll() {
   return {
     id: leads.id,
     business: leads.business,
@@ -625,8 +687,6 @@ function boardColumns(userId: string) {
     hasWhatsapp: sql<boolean>`coalesce(trim(${leads.whatsapp}), '') <> ''`,
     updatedAt: leads.updatedAt,
     takenBy: sql<string | null>`(select coalesce(nullif(trim(u.name), ''), split_part(u.email, '@', 1)) from ${claims} c join ${users} u on u.id = c.user_id where c.tenant_id = "leads"."tenant_id" and c.page_id = "leads"."id"::text)`,
-    mine: sql<boolean>`exists (select 1 from ${claims} c where c.tenant_id = "leads"."tenant_id" and c.page_id = "leads"."id"::text and c.user_id = ${userId})
-      or exists (select 1 from ${leadCells} m where m.lead_id = "leads"."id" and m.actor_user_id = ${userId} and m.outcome = 'applied')`,
     openFlags: sql<number>`(select count(*)::int from ${leadFlags} f where f.lead_id = "leads"."id" and f.status = 'open')`,
     corrected: sql<boolean>`exists (select 1 from ${leadCells} p where p.lead_id = "leads"."id" and p.actor_kind = 'person' and p.outcome = 'applied'
       and exists (select 1 from ${leadCells} b where b.lead_id = p.lead_id and b."column" = p."column" and b.actor_kind = 'bot' and b.outcome = 'applied' and b.id < p.id))`,
@@ -686,11 +746,15 @@ export async function clearStatus(db: Db, tenantId: string, leadId: string, fiel
   return out;
 }
 
+/** Every live lead's id, name and trade. */
+export type Names = { id: string; business: string; industry: string | null }[];
+
 /** What to ask a person before saving these fields on this lead (lib/pain-point-check.ts saveWarning,
  *  against the board's other live leads' names), or "". */
-export async function leadSaveWarning(db: Db, tenantId: string, leadId: string, fields: Record<string, unknown>): Promise<string> {
+export async function leadSaveWarning(db: Db, tenantId: string, leadId: string, fields: Record<string, unknown>, live?: Names | null): Promise<string> {
   if (!/^[0-9a-f-]{36}$/i.test(leadId)) return "";
-  const rows = await db.select({ id: leads.id, business: leads.business, industry: leads.industry }).from(leads).where(and(eq(leads.tenantId, tenantId), eq(leads.archived, false)));
+  // the names from the board's shared copy when given (lib/board-cache.ts liveNames), else every live lead's from the database
+  const rows = live?.some((r) => r.id === leadId) ? live : await db.select({ id: leads.id, business: leads.business, industry: leads.industry }).from(leads).where(and(eq(leads.tenantId, tenantId), eq(leads.archived, false)));
   const own = rows.find((r) => r.id === leadId);
   if (!own) return "";
   // the row's own trade is never another business (as the Validator passes ld.industry)

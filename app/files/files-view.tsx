@@ -2,16 +2,19 @@
 // The Files page: drop or pick PDFs (and PNG/JPG for logos), up to 25 MB each; they go straight to
 // the bucket. The list: name, tag (a package from the board, or any word), size, who uploaded it and when, and how many
 // leads it is attached to; preview, download, rename, retag and delete (the owner, managers, or the uploader).
+import { EmptyNote } from "@/app/_ui/empty-note";
+import { useDismiss } from "@/app/_ui/use-dismiss";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { btnOutline, btnPrimary, btnText, control } from "@/lib/ui-classes";
+import { fileSize } from "@/lib/format";
+import { PageHeader } from "@/app/_ui/page-header";
 
 export type FileItem = { id: string; name: string; size: number; type: string; tag: string; uploader: string; at: string; attachedTo: number; canChange: boolean; pending?: string };
 type Upload = { key: string; name: string; progress: number; error: string; done: boolean };
 
 const ACCEPT = "application/pdf,image/png,image/jpeg";
 const MAX = 25 * 1024 * 1024;
-const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 
 async function api(url: string, body: object): Promise<{ ok: boolean; error?: string; id?: string; upload?: { url: string; headers: Record<string, string> } }> {
@@ -65,7 +68,7 @@ export default function FilesView({ files, packages, ready }: { files: FileItem[
         continue;
       }
       if (f.size > MAX) {
-        patch(key, { error: `${size(f.size)}: the limit is 25 MB.` });
+        patch(key, { error: `${fileSize(f.size)}: the limit is 25 MB.` });
         continue;
       }
       const start = await api("/api/files", { name: f.name, size: f.size, type: f.type, tag });
@@ -87,8 +90,7 @@ export default function FilesView({ files, packages, ready }: { files: FileItem[
   const shown = files.filter((f) => !q || `${f.name} ${f.tag} ${f.uploader}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Files</h1>
-      <p className="mt-1 text-[0.9375rem] text-muted">PDFs and logos to attach to the emails. Attach them to a lead from its drawer on the Leads page; &quot;Copy draft&quot; then names them.</p>
+      <PageHeader title="Files" lead={'PDFs and logos to attach to the emails. Attach them to a lead from its drawer on the Leads page; "Copy draft" then names them.'} />
 
       {!ready ? (
         <p role="status" className="mt-6 rounded-2xl border border-accent bg-accent-tint p-4 text-sm">
@@ -145,7 +147,7 @@ export default function FilesView({ files, packages, ready }: { files: FileItem[
         {files.length > 5 ? <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="name, tag, who" aria-label="Search files" className={`${control} max-w-64`} /> : null}
       </div>
       {!files.length ? (
-        <p className="mt-3 rounded-2xl border border-line bg-panel p-6 text-sm text-muted">No files yet. {ready ? "Drop the first PDF above." : ""}</p>
+        <EmptyNote pad="p-6" round="rounded-2xl" border className="mt-3">No files yet. {ready ? "Drop the first PDF above." : ""}</EmptyNote>
       ) : (
         <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-panel">
           {shown.map((f) => (
@@ -198,7 +200,7 @@ function FileRowView({ f, onPreview }: { f: FileItem; onPreview: () => void }) {
             <p className="truncate font-medium">{f.name}</p>
             <p className="text-xs text-muted">
               {f.tag ? <span className="mr-2 rounded-full bg-accent-tint px-2 py-0.5 text-accent-ink">{f.tag}</span> : null}
-              {size(f.size)} · {f.uploader || "someone"} · {when(f.at)}
+              {fileSize(f.size)} · {f.uploader || "someone"} · {when(f.at)}
               {f.attachedTo ? ` · on ${f.attachedTo} ${f.attachedTo === 1 ? "lead" : "leads"}` : ""}
             </p>
             {f.pending ? <p className="text-xs font-medium text-sys-orange">Stored on {f.pending}, copy pending: it opens here once copied.</p> : null}
@@ -238,11 +240,7 @@ function FileRowView({ f, onPreview }: { f: FileItem; onPreview: () => void }) {
 }
 
 function Preview({ f, onClose }: { f: FileItem; onClose: () => void }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useDismiss(true, onClose);
   const src = `/api/files/${f.id}/download?inline=1`;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

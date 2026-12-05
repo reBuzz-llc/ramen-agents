@@ -19,12 +19,15 @@ import { CHECK, checkList, heldSendList, sendList } from "@/lib/whatsapp-pack";
 import { followUpsDue, sentWaiting } from "@/lib/follow-up";
 import { db } from "@/lib/db";
 import { can } from "@/lib/roles";
+import { waitingFor } from "@/lib/cross-channel";
 import { allPacks, heldPack, PACK, packOf } from "@/lib/send-pack";
 import { displayName, namesOf } from "@/lib/display-name";
 import { todayOf } from "@/lib/send-goals-db";
 import { goalLine, goalsChanged, goalsOf } from "@/lib/send-goals";
 import { getViewPrefs } from "@/lib/view-prefs-db";
 import GoalsBanner from "./goals-banner";
+import TeamNoteCard from "./team-note-card";
+import { teamNote } from "@/lib/team-note";
 
 export const metadata = { title: "Clock · Productive Peek" };
 
@@ -41,9 +44,13 @@ export default async function Home(props: { searchParams: Promise<Record<string,
   const work = can(who.role, "queue.work");
   const changed = work ? goalsChanged(who.settings, view?.goals_seen) : null;
   // the clock's own day first, so Clock in does not queue behind the long lists; as JSON, the shape /api/clock answers
-  const first = await clockDay(await db(), who.tenantId, who.userId, who.settings)
-    .then((day) => JSON.parse(JSON.stringify({ ...day, canDeleteAny: who.role !== "member" })) as Day)
-    .catch(() => undefined);
+  const d = await db();
+  const [first, note] = await Promise.all([
+    clockDay(d, who.tenantId, who.userId, who.settings)
+      .then((day) => JSON.parse(JSON.stringify({ ...day, canDeleteAny: who.role !== "member" })) as Day)
+      .catch(() => undefined),
+    teamNote(d, who.tenantId, who.settings.timezone).catch(() => null),
+  ]);
   return (
     <>
       <GoalsNudge role={who.role} keyResults={who.settings.keyResults} className="mb-6" />
@@ -51,6 +58,7 @@ export default async function Home(props: { searchParams: Promise<Record<string,
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="min-w-0">
           <ClockView first={first} />
+          {note ? <TeamNoteCard note={note} tz={who.settings.timezone} /> : null}
           {work ? (
             <Suspense fallback={<div className="mt-6"><PixelLoader active label="Loading your send pack…" /></div>}>
               <WorkSections who={who} />
@@ -75,7 +83,7 @@ async function WorkSections({ who }: { who: Me }) {
   const todayP = todayOf(d, who.tenantId, who.userId, new Date(), who.settings);
   // the same list as the Follow up tab, and the waiting list leaves out what it holds
   const dueP = followUpsDue(d, who.tenantId, namesOf(who.name, who.email));
-  const [pack, others, due, waiting, checks, waSend, samples, today, packHeld, waHeld] = await Promise.all([
+  const [pack, others, due, waiting, checks, waSend, samples, today, packHeld, waHeld, emailLater, waLater] = await Promise.all([
     packOf(d, who.tenantId, who.userId),
     who.role === "owner" ? allPacks(d, who.tenantId) : null,
     dueP,
@@ -87,21 +95,24 @@ async function WorkSections({ who }: { who: Me }) {
     // leads off the send lists, each with the reason
     heldPack(d, who.tenantId, who.userId),
     heldSendList(d, who.tenantId, who.userId),
+    // sent on one channel, silent: when each may be tried on the other
+    waitingFor(d, who.tenantId, "email"),
+    waitingFor(d, who.tenantId, "whatsapp"),
   ]);
   return (
     <>
       <PackTabs
-        email={<SendPack pack={pack} held={packHeld} size={PACK} me={myName} others={others} today={today.email} />}
+        email={<SendPack pack={pack} held={packHeld} waiting={emailLater} size={PACK} me={myName} others={others} today={today.email} />}
         whatsapp={
           <section aria-label="WhatsApp">
-            <WhatsAppPack checks={checks} send={waSend} held={waHeld} size={CHECK} today={today.whatsapp} />
+            <WhatsAppPack checks={checks} send={waSend} held={waHeld} waiting={waLater} size={CHECK} today={today.whatsapp} />
           </section>
         }
         waCount={waSend.filter((l) => l.draft).length}
       />
       {/* the goal, from the live settings, for everyone */}
       <p data-goal-line className="mt-3 text-sm text-muted">
-        {goalLine(goalsOf(who.settings))}
+        {goalLine(goalsOf(who.settings, who.userId))}
       </p>
       <SamplesToMake rows={samples} />
       <FollowUps due={due} waiting={waiting} replyPoints={weightsOf(who.settings.points).replies} />

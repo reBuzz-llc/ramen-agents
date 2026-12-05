@@ -6,9 +6,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import type { Db } from "./db";
-import { claims, leadFlags, leads } from "./db/schema";
-import { boardOf, tableOf } from "./leads";
+import { claims, leadCells, leadFlags, leads } from "./db/schema";
+import { boardOf, tableOf, type Names } from "./leads";
 import { heldFingerprint } from "./board-fp";
+import { sharedOn, sharedRows } from "./board-shared";
 
 export type RowsTab = "board" | "table";
 /** The Table's long cells (cut already): its first rows on the page leave them out, the full rows bring them. */
@@ -45,7 +46,8 @@ export function toClientRow(r: Record<string, unknown>): ClientRow {
 export async function boardFingerprint(db: Db, tenantId: string): Promise<string> {
   const [r] = await db
     .select({
-      rev: sql<string>`(select coalesce(max(${leads.rev}), 0)::text from ${leads} where ${leads.tenantId} = ${tenantId})`,
+      // the newest rev and how many live rows: a row that leaves without a rev (a hard delete, an archive by hand) changes the count
+      rev: sql<string>`(select coalesce(max(${leads.rev}), 0)::text || ':' || (count(*) filter (where not ${leads.archived}))::text from ${leads} where ${leads.tenantId} = ${tenantId})`,
       claims: sql<string>`(select count(*)::text || ':' || coalesce(extract(epoch from max(${claims.at}))::text, '0') from ${claims} where ${claims.tenantId} = ${tenantId})`,
       flags: sql<string>`(select count(*) filter (where ${leadFlags.status} = 'open')::text || ':' || coalesce(extract(epoch from max(greatest(${leadFlags.firstSeen}, coalesce(${leadFlags.resolvedAt}, ${leadFlags.firstSeen}))))::text, '0') from ${leadFlags} where ${leadFlags.tenantId} = ${tenantId})`,
     })
@@ -62,12 +64,37 @@ export async function cachedRows(db: Db, tenantId: string, userId: string, tab: 
   const key = `${tenantId}:${userId}:${tab}`;
   const got = cache.get(key);
   if (got && got.fp === print) return { fp: print, rows: got.rows, hit: true };
-  const raw = tab === "table" ? await tableOf(db, tenantId, userId) : await boardOf(db, tenantId, userId);
-  const rows = raw.map((r) => toClientRow(r as Record<string, unknown>));
+  let rows: ClientRow[];
+  if (sharedOn()) {
+    // the company's one copy of the tab (lib/board-shared.ts), with this person's "Mine" from a small read
+    const [shared, mine] = await Promise.all([sharedRows(db, tenantId, tab, print, () => boardFingerprint(db, tenantId)), mineOf(db, tenantId, userId)]);
+    rows = shared.map((r) => toClientRow({ ...r, mine: mine.has(r.id) }));
+  } else {
+    const raw = tab === "table" ? await tableOf(db, tenantId, userId) : await boardOf(db, tenantId, userId);
+    rows = raw.map((r) => toClientRow(r as Record<string, unknown>));
+  }
   cache.delete(key);
   cache.set(key, { fp: print, rows });
   while (cache.size > KEEP) cache.delete(cache.keys().next().value!);
   return { fp: print, rows, hit: false };
+}
+
+/** Every live lead's id, name and trade from the company's shared board copy, brought up to date first (the save
+ *  warning's names, instead of reading every lead again); null when the copy is switched off. */
+export async function liveNames(db: Db, tenantId: string): Promise<Names | null> {
+  if (!sharedOn()) return null;
+  const fp = await boardFingerprint(db, tenantId);
+  const rows = await sharedRows(db, tenantId, "board", fp, () => boardFingerprint(db, tenantId));
+  return rows.map((r) => ({ id: r.id, business: String(r.business ?? ""), industry: (r.industry as string | null) ?? null }));
+}
+
+/** The leads a person took or changed ("Mine" on the board): their claims and their applied writes. */
+export async function mineOf(db: Db, tenantId: string, userId: string): Promise<Set<string>> {
+  const [took, wrote] = await Promise.all([
+    db.select({ id: claims.pageId }).from(claims).where(and(eq(claims.tenantId, tenantId), eq(claims.userId, userId))),
+    db.selectDistinct({ id: leadCells.leadId }).from(leadCells).where(and(eq(leadCells.tenantId, tenantId), eq(leadCells.actorUserId, userId), eq(leadCells.outcome, "applied"))),
+  ]);
+  return new Set([...took.map((r) => r.id), ...wrote.map((r) => String(r.id))]);
 }
 
 /** The rows as gzipped JSON ({rows}), made once per cached copy: 5,930 rows are about 2.7 MB as text, a tenth gzipped. */

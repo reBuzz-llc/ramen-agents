@@ -41,15 +41,16 @@ export function summaryOf(items: TakenItem[]): TakenSummary {
   };
 }
 
-/** The leads `person` holds now (oldest take first) and the ones they sent since `from` (newest first), each with its
- *  history, oldest change first. */
-export async function takenView(db: Db, tenantId: string, person: Person, people: Person[], from: Date, now = new Date()): Promise<TakenItem[]> {
+/** The leads `person` holds now (oldest take first) and the ones they sent from `from` up to `until` (newest first), each
+ *  with its history, oldest change first. */
+export async function takenView(db: Db, tenantId: string, person: Person, people: Person[], from: Date, now = new Date(), until?: Date): Promise<TakenItem[]> {
   const [held, facts] = await Promise.all([takenLeads(db, tenantId, person.id), scoreFacts(db, tenantId, from).then((f) => f.leads, () => [])]);
-  // sent this week by this person, as This week counts them: an email by Sent by, a WhatsApp message by who pressed it
+  // sent in the period by this person, as the Leaderboard counts them: an email by Sent by, a WhatsApp message by who pressed it
+  const inside = (at: Date | null | undefined): at is Date => !!at && at >= from && (!until || at < until);
   const sentAt = new Map<string, { at: Date; kind: "Email" | "WhatsApp" }>();
   for (const l of facts) {
-    const email = l.emailStatus === "Email Sent" && l.sentAt && l.sentAt >= from && l.sentBy.some((n) => personNamed(people, n)?.id === person.id);
-    const wa = l.whatsappStatus === "WhatsApp msg sent" && l.waSentBy === person.id && l.waSentAt && l.waSentAt >= from;
+    const email = l.emailStatus === "Email Sent" && inside(l.sentAt) && l.sentBy.some((n) => personNamed(people, n)?.id === person.id);
+    const wa = l.whatsappStatus === "WhatsApp msg sent" && l.waSentBy === person.id && inside(l.waSentAt);
     if (wa) sentAt.set(l.id, { at: l.waSentAt!, kind: "WhatsApp" });
     else if (email) sentAt.set(l.id, { at: l.sentAt!, kind: "Email" });
   }

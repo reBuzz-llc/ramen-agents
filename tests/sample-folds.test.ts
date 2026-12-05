@@ -25,7 +25,7 @@ describe("692: one open row on a sample", () => {
   it("the sample renders with Why this design open and the other rows closed", async () => {
     const { default: SampleDetail } = await import("@/app/samples/sample-cards");
     const card = {
-      id: "11111111-2222-4333-8444-555555555556", leadId: "l", business: "Ssam Tong BBQ", area: "Flushing, NY", trade: "Restaurant", template: "eat", status: "draft", version: 20, draftedAt: "2026-11-20T16:42:00Z",
+      id: "11111111-2222-4333-8444-555555555556", leadId: "l", business: "Dal Tong BBQ", area: "Flushing, NY", trade: "Restaurant", template: "eat", status: "draft", version: 20, draftedAt: "2026-11-20T16:42:00Z",
       draftedBy: "Site Builder", reviewedBy: "", url: "", hold: false, frozen: false, note: "", leadHref: "/leads/l", kind: "page", changes: "Bigger opening hours line", designReason: "Dark grill tones for a BBQ house",
       sources: [], open: "/samples/x/preview", pages: [], guestPhotos: [], approvedVersion: 19,
       requests: [{ id: "r1", text: "Bigger hours", by: "Owner", at: "2026-11-20T16:48:00Z", madeOn: 19, status: "answered", answeredVersion: 20, pictures: [] }],

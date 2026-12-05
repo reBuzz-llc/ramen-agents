@@ -101,8 +101,8 @@ describe("a sample's photos, end to end", () => {
     expect(item.html).toContain('src="assets/2.jpg"');
     expect(item.html).not.toContain("photos/");
     expect(item.assets).toEqual([
-      { path: "assets/1.webp", url: `https://bucket.example/samples/${s.id}/photos/bulgogi.webp?sig=1` },
-      { path: "assets/2.jpg", url: `https://bucket.example/samples/${s.id}/photos/galbi.jpg?sig=1` },
+      { path: "assets/1.webp", url: `/v1/samples/${s.id}/photos/bulgogi.webp` },
+      { path: "assets/2.jpg", url: `/v1/samples/${s.id}/photos/galbi.jpg` },
     ]);
     // a deleted sample's photo files go with it
     await reviewSample(db, t, s.id, "takedown", { name: "Olu" });

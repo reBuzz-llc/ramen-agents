@@ -4,12 +4,15 @@
 // it. The owner and managers edit one package at a time, in place -- its own Edit button turns
 // only that card into a form with Save and Cancel; opening another with unsaved changes asks "Save or discard"; a dot marks
 // unsaved changes; Esc cancels; a save sends only the changed fields of that one package (PUT /api/assets/package/<id>).
+import { EmptyNote } from "@/app/_ui/empty-note";
 import { agentName } from "@/lib/agent-names";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Package, PackageStatus } from "@/lib/assets";
-import { btnOutline, btnPrimary, btnText, control, fieldLabel, helper, pageLead, pageTitle, sectionTitle } from "@/lib/ui-classes";
-import { Updated, day, newKey } from "../asset/list-tools";
+import { btnOutline, btnPrimary, btnText, control, fieldLabel, helper, sectionTitle } from "@/lib/ui-classes";
+import { Updated, newKey } from "../asset/list-tools";
+import { formatDay } from "@/lib/format";
+import { PageHeader } from "@/app/_ui/page-header";
 
 type PackageDraft = { key: string; id?: string; name: string; price: string; offer: string; buyer: string; deliverables: string; status: PackageStatus; email: string; why: string; sources: string; solves: string; competitors: string };
 
@@ -96,7 +99,7 @@ function ProposalBox({ p }: { p: Package }) {
   return (
     <section data-proposal className="mt-3 rounded-xl border border-accent bg-accent-tint p-3 text-sm">
       <p className="font-semibold">
-        {agentName(pr.by)} proposes a change <span className="font-normal text-muted">· {day(pr.at)}</span>
+        {agentName(pr.by)} proposes a change <span className="font-normal text-muted">· {formatDay(pr.at)}</span>
       </p>
       <dl className="mt-2 space-y-2">
         {Object.entries(pr.fields).map(([k, v]) => (
@@ -173,17 +176,17 @@ function Handover({ p }: { p: Package }) {
       <div className="rounded-xl bg-bg px-3 py-2 text-xs text-muted">
         {p.status === "draft" ? (
           <p className="font-medium text-ink">
-            Handed over by {agentName(p.handedOverBy)}, {day(p.handedOverAt)}. Check the price, then publish it.
+            Handed over by {agentName(p.handedOverBy)}, {formatDay(p.handedOverAt)}. Check the price, then publish it.
           </p>
         ) : (
           <p>
-            First handed over by {agentName(p.handedOverBy)}, {day(p.handedOverAt)}.
+            First handed over by {agentName(p.handedOverBy)}, {formatDay(p.handedOverAt)}.
           </p>
         )}
         {p.status === "draft" && why ? <p className="mt-1">Why: {why}</p> : null}
         {p.status === "draft" && p.reviewedBy && p.reviewedAt ? (
           <p data-review={p.reviewVerdict ?? ""} className={`mt-1 ${p.reviewVerdict === "revise" ? "text-bad" : "text-ink"}`}>
-            Reviewed by {agentName(p.reviewedBy)}, {day(p.reviewedAt)}: <span className="font-semibold">{p.reviewVerdict === "approve" ? "approve" : "revise"}</span>
+            Reviewed by {agentName(p.reviewedBy)}, {formatDay(p.reviewedAt)}: <span className="font-semibold">{p.reviewVerdict === "approve" ? "approve" : "revise"}</span>
             {p.reviewNote ? <span> · {p.reviewNote}</span> : null}
           </p>
         ) : null}
@@ -272,7 +275,7 @@ function PublishAll({ drafts, onDone }: { drafts: Package[]; onDone: () => void 
               <span className="min-w-0">
                 <span className="font-semibold">{d.name}</span>
                 <span className="block text-sm">{d.price || "no price yet"}</span>
-                {d.handedOverBy ? <span className="block text-xs text-muted">handed over by {agentName(d.handedOverBy)}{d.handedOverAt ? `, ${day(d.handedOverAt)}` : ""}: tick to include</span> : null}
+                {d.handedOverBy ? <span className="block text-xs text-muted">handed over by {agentName(d.handedOverBy)}{d.handedOverAt ? `, ${formatDay(d.handedOverAt)}` : ""}: tick to include</span> : null}
               </span>
             </label>
           </li>
@@ -641,7 +644,7 @@ function PackagesSection({ packages, canEdit, isOwner }: { packages: Package[]; 
           <Updated rows={packages} />
         </>
       ) : (
-        <p className="mt-4 rounded-2xl border border-line bg-panel p-4 text-sm text-muted">No packages yet.{canEdit ? " Add the first with + Add a package." : ""}</p>
+        <EmptyNote round="rounded-2xl" border className="mt-4">No packages yet.{canEdit ? " Add the first with + Add a package." : ""}</EmptyNote>
       )}
       {ask && open ? (
         <SwitchAsk
@@ -670,11 +673,15 @@ type SetAsideRow = Package & { setAsideAt: string; setAsideBy: string };
 export default function PackagesView({ packages, setAside = [], canEdit, isOwner = false }: { packages: Package[]; setAside?: SetAsideRow[]; canEdit: boolean; isOwner?: boolean }) {
   return (
     <>
-      <h1 className={pageTitle}>Packages</h1>
-      <p className={pageLead}>
-        What we offer, ready to pitch: the price, who buys it and what they get. The {agentName("Outreach Writer")} builds a lead&rsquo;s first email on a published package.{" "}
-        {canEdit ? "You and the other managers edit them; the owner publishes." : "The owner and managers keep them up to date."}
-      </p>
+      <PageHeader
+        title="Packages"
+        lead={
+          <>
+            What we offer, ready to pitch: the price, who buys it and what they get. The {agentName("Outreach Writer")} builds a lead&rsquo;s first email on a published package.{" "}
+            {canEdit ? "You and the other managers edit them; the owner publishes." : "The owner and managers keep them up to date."}
+          </>
+        }
+      />
       <PackagesSection packages={packages} canEdit={canEdit} isOwner={isOwner} />
       {canEdit && setAside.length ? <SetAsideList rows={setAside} /> : null}
     </>
@@ -710,7 +717,7 @@ function SetAsideList({ rows }: { rows: SetAsideRow[] }) {
               <span className="font-medium">{r.name}</span>
               {r.price ? <span className="text-muted"> · {r.price}</span> : null}
               <span className="block text-xs text-muted">
-                Set aside {day(r.setAsideAt)} by {agentName(r.setAsideBy) || "someone"}
+                Set aside {formatDay(r.setAsideAt)} by {agentName(r.setAsideBy) || "someone"}
               </span>
             </span>
             <button type="button" className={btnOutline} disabled={busy === r.id} onClick={() => void restore(r)}>

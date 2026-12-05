@@ -1,5 +1,5 @@
 "use client";
-// The top bar: the daily work on the left (Clock, Leads; To-do removed), everything else (the leaderboard, this week,
+// The top bar: the daily work on the left (Clock, Leads; To-do removed), everything else (the leaderboard,
 // settings) in the profile menu on the right. The page you are on is marked: accent text, the brand orange underline and aria-current="page" in the bar; a
 // filled row in the menu, and a ring on the profile button while you are on one of its pages. Below 380 px the wordmark
 // steps aside (Clock is home) and, with large text, the links scroll inside the bar, so the page never scrolls sideways.
@@ -7,7 +7,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useFollowUpCount } from "./use-follow-up-count";
 import { useEffect, useRef, useState } from "react";
+import { useDismiss } from "@/app/_ui/use-dismiss";
+import Bell from "./bell";
+import { OWN_OWNER_MENU } from "./own-slots";
 import SignOut from "./sign-out";
+import { SETTINGS_LINKS } from "@/lib/settings-nav";
 import { displayName } from "@/lib/display-name";
 
 /** The bar: the work people do every day. */
@@ -25,13 +29,12 @@ export const NAV_WORK = 2;
 export const REVIEW_NAV = { href: "/samples", label: "Sample" } as const;
 /** The profile menu: looking back and setting up. */
 export const MENU = [
-  { href: "/leaderboard", label: "Leaderboard" },
-  { href: "/week", label: "This week" },
-  { href: "/guide", label: "Guide" }, // the team's step-by-step guide
-  { href: "/family", label: "Team" }, // the agents (the Team): what they did today and this week
+  { href: "/week", label: "Leaderboard" }, // with This week's columns; /leaderboard opens it too
   { href: "/settings", label: "Settings" },
-  { href: "/privacy", label: "Privacy" },
 ] as const;
+
+/** Listed in the Settings menu (lib/settings-nav.ts), at their own addresses: they belong to Settings. */
+const UNDER_SETTINGS = SETTINGS_LINKS.map((l) => l.href);
 
 /** What only the owner can say yes to, in the owner's menu. */
 export const OWNER_MENU = { href: "/approvals", label: "Approvals" } as const;
@@ -39,11 +42,13 @@ export const OWNER_MENU = { href: "/approvals", label: "Approvals" } as const;
 /** The nav item a path belongs to: "/" only for home itself, the others for their pages and everything under them. */
 export function currentNav(path: string): string | null {
   if (path === "/" || path === "/clock" || path.startsWith("/projects/")) return "/";
-  const hit = [...NAV, REVIEW_NAV, ...MENU, OWNER_MENU].filter((n) => n.href !== "/").find((n) => path === n.href || path.startsWith(`${n.href}/`));
+  if (path === "/leaderboard") return "/week";
+  if (UNDER_SETTINGS.some((h) => path === h || path.startsWith(`${h}/`))) return "/settings";
+  const hit = [...NAV, REVIEW_NAV, ...MENU, OWNER_MENU, ...OWN_OWNER_MENU].filter((n) => n.href !== "/").find((n) => path === n.href || path.startsWith(`${n.href}/`));
   return hit ? hit.href : null;
 }
 
-export default function NavLinks({ who, samples }: { who: { name: string; email: string; role: string; tenantName: string }; samples?: number | null }) {
+export default function NavLinks({ who, samples, unread = 0 }: { who: { name: string; email: string; role: string; tenantName: string }; samples?: number | null; unread?: number }) {
   const current = currentNav(usePathname() ?? "/");
   const links = useRef<HTMLDivElement>(null);
   const followUps = useFollowUpCount();
@@ -78,6 +83,8 @@ export default function NavLinks({ who, samples }: { who: { name: string; email:
         <span aria-hidden data-nav-divider className="mx-0.5 h-5 w-px shrink-0 bg-line sm:mx-1.5" />
         {NAV.slice(NAV_WORK).map(link)}
       </div>
+      {/* the bell, then the profile menu at the far right */}
+      <Bell unread={unread} />
       <ProfileMenu who={who} current={current} />
     </>
   );
@@ -94,26 +101,11 @@ function ProfileMenu({ who, current }: { who: { name: string; email: string; rol
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
-  const menu = who.role === "owner" ? [OWNER_MENU, ...MENU] : MENU;
+  const menu = who.role === "owner" ? [OWNER_MENU, ...OWN_OWNER_MENU, ...MENU] : MENU;
   const inMenu = menu.some((m) => m.href === current);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        button.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), { ref: box, refocus: button, keyOn: "document" });
   return (
-    <div ref={box} className="relative ml-auto shrink-0">
+    <div ref={box} className="relative shrink-0">
       <button
         ref={button}
         type="button"

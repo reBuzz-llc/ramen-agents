@@ -15,10 +15,10 @@ describe("the Taken page (layout B)", () => {
     const jas = await addUser(db, tenant.id, "mina@acme.example", "Mina");
     const son = await addUser(db, tenant.id, "kai@acme.example", "Kai");
     const make = async (business: string) => (await writeLead(db, tenant.id, {}, { business }, WRITER, { create: true })) as { ok: true; lead: { id: string } };
-    const a = (await make("Amerco Construction")).lead.id;
+    const a = (await make("Norbeck Construction")).lead.id;
     const b = (await make("Beta Shoes")).lead.id;
     const c = (await make("Corner Bakery")).lead.id;
-    await writeLead(db, tenant.id, { id: a }, { draft_whatsapp: "Hello Amerco, we noticed you have no website." }, WRITER);
+    await writeLead(db, tenant.id, { id: a }, { draft_whatsapp: "Hello Norbeck, we noticed you have no website." }, WRITER);
     await accept(db, tenant.id, a, jas.id, "whatsapp");
     await accept(db, tenant.id, b, jas.id);
     await writeLead(db, tenant.id, { id: a }, { contact_person: "Mark Ruiz" }, { kind: "person", name: "Mina", userId: jas.id });
@@ -29,7 +29,7 @@ describe("the Taken page (layout B)", () => {
     const people = await db.select({ id: users.id, name: users.name, email: users.email, role: users.role }).from(users);
     const items = await takenView(db, tenant.id, people.find((p) => p.id === jas.id)!, people, new Date(Date.now() - 86400e3));
     expect(items.map((i) => [i.business, i.kind, i.sent])).toEqual([
-      ["Amerco Construction", "WhatsApp", false],
+      ["Norbeck Construction", "WhatsApp", false],
       ["Beta Shoes", "Email", false],
       ["Corner Bakery", "Email", true],
     ]);
@@ -37,11 +37,15 @@ describe("the Taken page (layout B)", () => {
     const contact = amerco.find((x) => x.field === "Contact person" || x.after === "Mark Ruiz")!;
     expect([contact.who, contact.person, contact.other, contact.before, contact.after]).toEqual(["Mina", true, false, "", "Mark Ruiz"]);
     const rewrite = amerco.filter((x) => x.after.startsWith("Hi Mark"))[0];
-    expect([rewrite.who, rewrite.other, rewrite.long, rewrite.before]).toEqual(["Kai", true, true, "Hello Amerco, we noticed you have no website."]);
+    expect([rewrite.who, rewrite.other, rewrite.long, rewrite.before]).toEqual(["Kai", true, true, "Hello Norbeck, we noticed you have no website."]);
     const agent = amerco.find((x) => !x.person)!;
     expect(agent.who).toBe("Outreach Writer");
     expect(amerco.map((x) => x.id)).toEqual([...amerco.map((x) => x.id)].sort((p, q) => p - q)); // oldest first
     expect(summaryOf(items)).toEqual({ held: 2, sent: 1, changedToday: 2, bySomeoneElse: 1 });
+
+    // a period that ended before the send lists it no more; the held leads stay
+    const before = await takenView(db, tenant.id, people.find((p) => p.id === jas.id)!, people, new Date(Date.now() - 2 * 86400e3), new Date(), new Date(Date.now() - 86400e3));
+    expect(before.map((i) => [i.business, i.sent])).toEqual([["Norbeck Construction", false], ["Beta Shoes", false]]);
 
     // the second member's own page: she holds nothing and sent nothing, even though she changed a lead
     expect(await takenView(db, tenant.id, people.find((p) => p.id === son.id)!, people, new Date(Date.now() - 86400e3))).toEqual([]);

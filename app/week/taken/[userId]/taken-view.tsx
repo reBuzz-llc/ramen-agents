@@ -1,54 +1,33 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { EmptyNote } from "@/app/_ui/empty-note";
+import { FilterSelect } from "@/app/_ui/filter-select";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { control, Field } from "@/app/ui";
-import { NO_TAKEN_FILTERS, TAKEN_FILTER_KEYS, takenMatches, takenOptions, type TakenFilterKey, type TakenFilters, type TakenOption } from "@/lib/taken-filters";
+import { NO_TAKEN_FILTERS, TAKEN_FILTER_KEYS, takenMatches, takenOptions, type TakenFilterKey, type TakenFilters } from "@/lib/taken-filters";
 import { agentName } from "@/lib/agent-names";
 import type { TakenChange, TakenItem, TakenSummary } from "@/lib/taken-view";
-import type { ViewPrefs } from "@/lib/view-prefs";
-
-// The board's own side panel, loaded the first time a lead is opened here, so the page itself stays light.
-const loadPanel = () => import("@/app/leads/leads-view");
-const LeadPanel = dynamic(() => loadPanel().then((m) => m.LeadPanel), {
-  ssr: false,
-  loading: () => <p role="status" className="fixed inset-x-4 top-20 z-40 mx-auto max-w-xs rounded-xl border border-line bg-panel px-4 py-3 text-center text-sm shadow-lg">Opening the lead…</p>,
-});
-
-function Pick({ label, value, options, onChange }: { label: string; value: string; options: TakenOption[]; onChange: (v: string) => void }) {
-  return (
-    <Field label={label} className="min-w-0">
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`${control} ${value ? "border-accent" : ""}`}>
-        <option value="">Any</option>
-        {options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
-    </Field>
-  );
-}
+import { useLeadPanelPage, useOpenLead, useOpenLeadId } from "@/app/_ui/lead-panel/host";
+import { panel as panelShell } from "@/lib/ui-classes";
 
 /** The list on the left, the chosen lead's changes on the right; on a phone the list, and a lead
  *  opens its changes full screen with a way back. Up and down arrows move through the list. Filters over the
  *  list, and Open lead shows the board's side panel on this page. Both are kept in the address. */
-export default function TakenView({ items, summary, title, holder, me, view, openId, filters }: { items: TakenItem[]; summary: TakenSummary; title: string; holder: string; me: { userId: string; name: string }; view: ViewPrefs | null; openId: string | null; filters: TakenFilters }) {
+/** `span`: the period the sends are from, as words ("this week", "this month", "2026-11-01 to 2026-11-30"); `back`: the
+ *  Leaderboard at that period. */
+export default function TakenView({ items, summary, title, holder, openId, filters, span = "this week", back = "/week" }: { items: TakenItem[]; summary: TakenSummary; title: string; holder: string; openId: string | null; filters: TakenFilters; span?: string; back?: string }) {
   const [chosen, setChosen] = useState<string | null>(openId);
   const [agents, setAgents] = useState(false);
   const [f, setF] = useState<TakenFilters>(filters);
-  const [panel, setPanel] = useState<string | null>(openId);
-  // the arrows walk the list as filtered when the lead was opened
-  const [trail, setTrail] = useState<string[] | null>(null);
-  const closePanel = useCallback(() => {
-    setPanel(null);
-    setTrail(null);
-  }, []);
-  const stepPanel = useCallback((id: string) => {
-    setPanel(id);
-    setChosen(id);
-  }, []);
+  const open = useOpenLead();
+  const panel = useOpenLeadId();
+  // a lead the arrows or a link moved to becomes the chosen one
+  const [seenPanel, setSeenPanel] = useState(panel);
+  if (panel !== seenPanel) {
+    setSeenPanel(panel);
+    if (panel && items.some((i) => i.id === panel)) setChosen(panel);
+  }
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const toggleAgents = setAgents;
   useEffect(() => {
@@ -58,14 +37,15 @@ export default function TakenView({ items, summary, title, holder, me, view, ope
         if (f[k]) u.searchParams.set(k, f[k]);
         else u.searchParams.delete(k);
       }
-      if (panel) u.searchParams.set("lead", panel);
-      else u.searchParams.delete("lead");
       if (u.href !== window.location.href) window.history.replaceState(window.history.state, "", u);
     } catch {
-      /* an address the browser will not rewrite: the filters and the panel still work */
+      /* an address the browser will not rewrite: the filters still work */
     }
-  }, [f, panel]);
+  }, [f]);
   const shown = useMemo(() => items.filter((i) => takenMatches(i, f)), [items, f]);
+  // the panel opens only this person's leads on this page, and its arrows walk the list as filtered when a lead was opened
+  const ids = useMemo(() => new Set(items.map((i) => i.id)), [items]);
+  useLeadPanelPage(useMemo(() => ({ order: shown.map((i) => i.id), allow: (id: string) => ids.has(id) }), [shown, ids]));
   const options = useMemo(() => takenOptions(items, f), [items, f]);
   const filtering = TAKEN_FILTER_KEYS.some((k) => f[k]);
   const picksOn = TAKEN_FILTER_KEYS.filter((k) => k !== "q" && f[k]).length;
@@ -118,12 +98,12 @@ export default function TakenView({ items, summary, title, holder, me, view, ope
   };
   return (
     <div data-wide className="mx-auto max-w-[90rem]">
-      <Link href="/week" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-ink hover:underline">
-        ← This week
+      <Link href={back} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-ink hover:underline">
+        ← Leaderboard
       </Link>
       <h1 className="mt-2 text-2xl font-bold tracking-tight">{title}</h1>
       <p data-taken-summary className="mt-1 text-sm text-muted">
-        {summary.held} held · {summary.sent} sent this week · {summary.changedToday} changed today · {summary.bySomeoneElse} changed by someone else
+        {summary.held} held · {summary.sent} sent {span} · {summary.changedToday} changed today · {summary.bySomeoneElse} changed by someone else
         <span className="ml-1 inline-block h-2 w-2 rounded-full bg-accent align-middle" aria-hidden />
       </p>
       {items.length ? (
@@ -136,11 +116,11 @@ export default function TakenView({ items, summary, title, holder, me, view, ope
               Filters{picksOn ? ` (${picksOn})` : ""}
             </button>
             <div className={unfolded ? "contents" : "hidden md:contents"}>
-              <Pick label="Show" value={f.show} options={options.show} onChange={set("show")} />
-              <Pick label="Channel" value={f.channel} options={options.channel} onChange={set("channel")} />
-              <Pick label="Place" value={f.place} options={options.place} onChange={set("place")} />
-              <Pick label="Industry" value={f.industry} options={options.industry} onChange={set("industry")} />
-              <Pick label="Changes" value={f.changes} options={options.changes} onChange={set("changes")} />
+              <FilterSelect label="Show" value={f.show} options={options.show} onChange={set("show")} />
+              <FilterSelect label="Channel" value={f.channel} options={options.channel} onChange={set("channel")} />
+              <FilterSelect label="Place" value={f.place} options={options.place} onChange={set("place")} />
+              <FilterSelect label="Industry" value={f.industry} options={options.industry} onChange={set("industry")} />
+              <FilterSelect label="Changes" value={f.changes} options={options.changes} onChange={set("changes")} />
             </div>
           </div>
           {filtering ? (
@@ -154,34 +134,30 @@ export default function TakenView({ items, summary, title, holder, me, view, ope
         </div>
       ) : null}
       {items.length && !shown.length ? (
-        <p className="mt-4 rounded-lg bg-panel p-3 text-sm text-muted">No leads match these filters.</p>
+        <EmptyNote pad="p-3" round="rounded-lg" className="mt-4">No leads match these filters.</EmptyNote>
       ) : items.length ? (
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(18rem,26rem)_1fr] lg:items-start">
-          <nav aria-label="Leads" className={`overflow-hidden rounded-xl border border-line bg-panel ${picked ? "hidden lg:block" : ""}`}>
+          <nav aria-label="Leads" className={`overflow-hidden ${panelShell} ${picked ? "hidden lg:block" : ""}`}>
             {held.length ? <ul data-taken-list className="divide-y divide-line">{held.map(row)}</ul> : filtering ? null : <p className="p-3 text-sm text-muted">Nothing held right now.</p>}
             {sent.length ? (
               <>
-                <p className={`${held.length || !filtering ? "border-t border-line " : ""}bg-bg px-3 py-1.5 text-xs font-semibold text-muted`}>Sent this week ({sent.length})</p>
+                <p className={`${held.length || !filtering ? "border-t border-line " : ""}bg-bg px-3 py-1.5 text-xs font-semibold text-muted`}>Sent {span} ({sent.length})</p>
                 <ul className="divide-y divide-line">{sent.map(row)}</ul>
               </>
             ) : null}
           </nav>
           {current ? (
-            <section aria-label={`Changes on ${current.business}`} className={`rounded-xl border border-line bg-panel p-4 lg:sticky lg:top-20 ${picked ? "" : "hidden lg:block"}`}>
+            <section aria-label={`Changes on ${current.business}`} className={`${panelShell} p-4 lg:sticky lg:top-20 ${picked ? "" : "hidden lg:block"}`}>
               <button type="button" onClick={() => setPicked(null)} className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-accent-ink lg:hidden">
                 ← All leads
               </button>
-              <Details item={current} agents={agents} onAgents={toggleAgents} holder={holder} onOpen={() => {
-                  setTrail(shown.map((i) => i.id));
-                  setPanel(current.id);
-                }} />
+              <Details item={current} agents={agents} onAgents={toggleAgents} holder={holder} onOpen={() => open(current.id, { order: shown.map((i) => i.id) })} />
             </section>
           ) : null}
         </div>
       ) : (
-        <p className="mt-4 rounded-lg bg-panel p-3 text-sm text-muted">Nothing taken right now, and nothing sent this week.</p>
+        <EmptyNote pad="p-3" round="rounded-lg" className="mt-4">Nothing taken right now, and nothing sent {span}.</EmptyNote>
       )}
-      {panel ? <LeadPanel id={panel} me={me} view={view} onClose={closePanel} order={trail ?? shown.map((i) => i.id)} onStep={stepPanel} /> : null}
     </div>
   );
 }
@@ -196,7 +172,7 @@ function Details({ item, agents, onAgents, holder, onOpen }: { item: TakenItem; 
           <h2 className="break-words text-lg font-semibold text-ink">{item.business}</h2>
           <p className="text-xs text-muted">{[item.where, item.kind, `${item.sent ? "sent" : "taken"} ${item.when}`].filter(Boolean).join(" · ")}</p>
         </div>
-        <button type="button" onClick={onOpen} onPointerEnter={() => void loadPanel()} onFocus={() => void loadPanel()} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">
+        <button type="button" onClick={onOpen} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">
           Open lead
         </button>
       </div>

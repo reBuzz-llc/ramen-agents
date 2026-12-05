@@ -2,7 +2,7 @@
 // The bytes live in storage (lib/storage.ts); these rows are the app's record. Everyone on the team uploads and attaches;
 // renaming, retagging and deleting are for the owner and managers, and for the uploader on their own file.
 import { storeName } from "./storage";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
 import { files, filesHistory, leadFiles, leads, users } from "./db/schema";
@@ -52,6 +52,34 @@ export async function finishUpload(db: Db, tenantId: string, id: string, who: Wh
   const [ready] = await db.update(files).set({ status: "ready", size: storedSize }).where(eq(files.id, f.id)).returning();
   await log(db, tenantId, f.id, "upload", who, { name: f.name, size: storedSize, tag: f.tag });
   return { ok: true as const, file: ready };
+}
+
+/** The same file again (its name, type and size) for a row kept on this computer: when that row's bytes are not here, the
+ *  upload becomes its bytes, so the leads it is attached to have it back; when they are here and equal, the upload is
+ *  dropped. Either way the older row stays the one file. Null: no such row, an ordinary upload. `bytes` reads, writes and
+ *  removes by key. */
+export async function refillFile(db: Db, tenantId: string, id: string, who: Who, bytes: { read: (key: string) => Promise<Uint8Array | null>; write: (key: string, b: Uint8Array) => Promise<void>; remove: (key: string) => Promise<void> }) {
+  const [f] = await db.select().from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, id)));
+  if (!f || f.status !== "pending" || f.uploadedBy !== who.userId) return null;
+  const got = await bytes.read(f.key);
+  if (!got?.length) return null;
+  const same = await db
+    .select()
+    .from(files)
+    .where(and(eq(files.tenantId, tenantId), eq(files.status, "ready"), isNull(files.deletedAt), sql`lower(${files.name}) = lower(${f.name})`, eq(files.contentType, f.contentType), eq(files.size, got.length)))
+    .orderBy(asc(files.createdAt));
+  for (const old of same) {
+    const had = await bytes.read(old.key);
+    if (had && !Buffer.from(had).equals(Buffer.from(got))) continue; // another file under the same name
+    if (!had) {
+      await bytes.write(old.key, got);
+      await log(db, tenantId, old.id, "upload", who, { name: old.name, size: got.length, again: true });
+    }
+    await db.delete(files).where(eq(files.id, f.id));
+    await bytes.remove(f.key);
+    return old;
+  }
+  return null;
 }
 
 /** The company's ready files, newest first, with the uploader's name and how many leads each is attached to. */

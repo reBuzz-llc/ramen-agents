@@ -1,6 +1,6 @@
 // The clock as home: the routes, the nav's current page, the picker's default, and fixing a
 // shift's project.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { currentNav, MENU, NAV } from "@/app/nav-links";
@@ -13,24 +13,28 @@ const src = (f: string) => readFileSync(path.join(process.cwd(), f), "utf8");
 const P = (id: string, name: string, active = true) => ({ id, name, client: "", active });
 
 describe("routes", () => {
-  it("home is the clock, /clock redirects home, the leaderboard has its own page; the bar is the daily work, the rest in the profile menu", () => {
+  it("home is the clock, /clock redirects home, the Leaderboard is one page with This week; the bar is the daily work, the rest in the profile menu", () => {
     expect(src("app/page.tsx")).toMatch(/import ClockView from "\.\/clock\/clock-view"/);
     expect(src("app/clock/page.tsx")).toMatch(/redirect\("\/"\)/);
-    expect(src("app/leaderboard/page.tsx")).toMatch(/standings\(/);
+    expect(src("app/leaderboard/page.tsx")).toMatch(/redirect\(leaderboardHref\(/);
+    expect(src("app/week/page.tsx")).toMatch(/standings\(/);
     expect(NAV.map((n) => n.label)).toEqual(["Clock", "Lead", "Package", "Asset", "File"]);
-    expect(MENU.map((n) => n.label)).toEqual(["Leaderboard", "This week", "Guide", "Team", "Settings", "Privacy"]);
-    expect(src("app/settings/layout.tsx")).toMatch(/Projects are managed on the/);
+    expect(MENU.map((n) => n.label)).toEqual(["Leaderboard", "Settings"]);
+    expect(src("app/settings/settings-frame.tsx")).toMatch(/Projects are managed on the/);
   });
   it("the nav marks the page you are on", () => {
-    expect([currentNav("/"), currentNav("/clock"), currentNav("/leaderboard"), currentNav("/leads"), currentNav("/week/statement/x"), currentNav("/settings"), currentNav("/projects/general"), currentNav("/privacy"), currentNav("/help/x")]).toEqual([
+    expect([currentNav("/"), currentNav("/clock"), currentNav("/leaderboard"), currentNav("/leads"), currentNav("/week/statement/x"), currentNav("/settings"), currentNav("/projects/general"), currentNav("/settings/privacy"), currentNav("/settings/guide"), currentNav("/settings/team"), currentNav("/email-review"), currentNav("/help/x")]).toEqual([
       "/",
       "/",
-      "/leaderboard",
+      "/week",
       "/leads",
       "/week",
       "/settings",
       "/",
-      "/privacy",
+      "/settings",
+      "/settings",
+      "/settings",
+      existsSync("app/email-review/page.tsx") ? "/email-review" : null, // a page the public copy leaves out is in no menu there
       null,
     ]);
   });

@@ -3,8 +3,8 @@
 // list as edited, moving a row, a row's tools and the "last changed" line.
 import { agentName } from "@/lib/agent-names";
 import { btnDanger, btnOutline } from "@/lib/ui-classes";
+import { formatDay } from "@/lib/format";
 
-export const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 let seq = 0;
 export const newKey = () => `n${++seq}`;
 
@@ -47,7 +47,7 @@ export function Updated({ rows }: { rows: { updatedAt: string; updatedBy: string
   const last = rows.reduce<{ updatedAt: string; updatedBy: string } | null>((m, r) => (!m || r.updatedAt > m.updatedAt ? r : m), null);
   return last ? (
     <p className="mt-3 text-xs text-muted">
-      Last changed {day(last.updatedAt)}
+      Last changed {formatDay(last.updatedAt)}
       {last.updatedBy ? ` by ${agentName(last.updatedBy)}` : ""}.
     </p>
   ) : null;

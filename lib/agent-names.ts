@@ -1,6 +1,6 @@
 // An agent's name on screen can carry its nickname (e.g. "Site Builder (abcA)"), so anyone can tell which one is meant.
 // The nicknames are each team's own: NEXT_PUBLIC_PEEK_AGENT_NICKNAMES lists them as "Name=nick" pairs split by ";"
-// ("Site Builder=abcA;Validator=valB"), set at build time so the browser side sees them too. Without it an agent shows by
+// ("Site Builder=abcA;Validator=xyzB"), set at build time so the browser side sees them too. Without it an agent shows by
 // its plain name. Display only: what is stored, compared and sent to the agents stays the plain name.
 
 /** "Name=nick;Name=nick" as a map from the lower-cased name to "Name (nick)". */

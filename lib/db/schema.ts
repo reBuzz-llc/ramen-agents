@@ -16,6 +16,8 @@ export const tenants = pgTable("tenants", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
 
+/** One person's own send goals (Settings → Rates); a missing one is the company's. */
+export type PersonGoals = { email?: number; whatsapp?: number; weeklyEmail?: number; weeklyWhatsapp?: number };
 export type TenantSettings = {
   /** This week's key results, e.g. { sent: 30, replies: 3 }. */
   keyResults?: { sent?: number; replies?: number; meetings?: number };
@@ -24,7 +26,20 @@ export type TenantSettings = {
   /** The company's time zone (IANA name): where its day starts for the daily send goals. Unset: the server's clock. */
   timezone?: string;
   /** Daily send goals per person: first emails and WhatsApp messages a day; unset means 5 and 3. */
-  sendGoals?: { email?: number; whatsapp?: number; changedAt?: string };
+  /** daily goals per person; the weekly ones are optional (none: a week is the daily goal × its working days) */
+  /** the three follow-up texts offered when a lead's sample goes live (lib/sample-followups.ts); unset: the defaults */
+  sampleFollowUps?: string[];
+  sendGoals?: {
+    email?: number;
+    whatsapp?: number;
+    weeklyEmail?: number;
+    weeklyWhatsapp?: number;
+    changedAt?: string;
+    /** when the owner last saved each person's limits (Settings → Rates) */
+    limitsChangedAt?: string;
+    /** a person's own goals by user id, each one in place of the company's where set */
+    people?: Record<string, PersonGoals>;
+  };
   /** The live world's address: the owner's Tailscale Funnel address; empty means no frame on Family. */
   worldUrl?: string;
   /** Sample sites: approve a draft as soon as its copy passes the checks (default off: a person approves). */
@@ -44,6 +59,8 @@ export type TenantSettings = {
   points?: { sent?: number; replies?: number; meetings?: number; clients?: number; followUps?: number; fixed?: number; goalDays?: number; bounced?: number; didPer?: number };
   /** The team notice at the top of every page until each person presses Seen (lib/team-notice.ts); set by a script. */
   teamNotice?: { id: string; text: string; link?: string; setAt: string };
+  /** To-do notices: one person's, at the top of their pages until they tick it (lib/todo-notice.ts); set by a script. */
+  todoNotices?: { id: string; text: string; link?: string; lead?: string; toUser: string; toName: string; setAt: string; doneAt?: string; doneBy?: string }[];
   /** Settings → Time & updates: the default update cadence (with history), rounding of shift times for pay and totals,
    *  the week's first day (0 Sunday … 6; default 1, Monday) and idle handling (a placeholder, off). */
   updates?: {
@@ -379,6 +396,8 @@ export const leadCells = pgTable(
     /** "applied", or "refused" with the reason: person_wins, human_only, filled, research_first. */
     outcome: text("outcome").notNull().default("applied"),
     reason: text("reason"),
+    /** The model that wrote a draft cell, as the engine names it (lib/leads.ts modelName); null when not sent or not a draft. */
+    model: text("model"),
   },
   (t) => [index("lead_cells_lead").on(t.leadId, t.column, t.id), index("lead_cells_tenant").on(t.tenantId, t.id)],
 ).enableRLS();
@@ -1038,6 +1057,26 @@ export const billingBenches = pgTable(
     clearedRole: text("cleared_role"),
   },
   (t) => [uniqueIndex("billing_benches_one").on(t.tenantId, t.host, t.itemId)],
+).enableRLS();
+
+/** A person's notices, shown under the bell: feedback on a message they wrote, a to-do given to them, and for the owner a to-do
+ *  ticked (lib/notifications.ts). Read only by the person they are to; no agent key reads or writes them. `key` names what a notice is
+ *  about, so a change updates it rather than adding one. Kept 90 days. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // "feedback" | "todo" | "todo_done"
+    title: text("title").notNull(),
+    text: text("text").notNull().default(""),
+    link: text("link"),
+    key: text("key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("notifications_one").on(t.userId, t.key), index("notifications_person").on(t.userId, t.createdAt)],
 ).enableRLS();
 
 /** Each follow-up a person marked sent, at most three a lead. Peek never sends; the engine does not write this. */

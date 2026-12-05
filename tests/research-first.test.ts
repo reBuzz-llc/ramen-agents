@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { memoryDb } from "@/lib/db";
-import { leads } from "@/lib/db/schema";
+import { leadFlags, leads } from "@/lib/db/schema";
 import { historyOf, writeLead, type Actor } from "@/lib/leads";
 import { isListed, listProblem, parseList, researchFirst, waiting } from "@/lib/research-first";
 import { saveList } from "@/lib/send-next";
@@ -92,6 +92,66 @@ describe("the fence and who is still waiting", () => {
     const since = new Date(Date.now() + 1000).toISOString(); // listed after that write
     await saveList(db, t, "research-first", { generated_at: since, next: [{ id: a, since }] }, "validator");
     expect(await isListed(db, t, a)).toBe(true);
+  });
+});
+
+describe("a held draft on a listed lead may be rewritten by the Outreach Writer alone", () => {
+  const VALIDATOR: Actor = { kind: "bot", name: "validator", via: "validator", validator: true };
+  async function listedLead(note: string | null, status = "open") {
+    const s = await setup();
+    const id = await s.mk("Alder Spa");
+    const first = await writeLead(s.db, s.t, { id }, { draft_email: "Old email", draft_whatsapp: "Old message" }, WRITER);
+    expect(first.ok && first.refused).toEqual([]);
+    const since = new Date(Date.now() - 1000).toISOString();
+    await saveList(s.db, s.t, "research-first", { generated_at: since, bar: 35, next: [{ id, since }] }, "validator");
+    if (note) await s.db.insert(leadFlags).values({ tenantId: s.t, leadId: id, rule: "OW32", detail: note, status });
+    const write = async (fields: Record<string, unknown>, who: Actor = WRITER) => {
+      const r = await writeLead(s.db, s.t, { id }, fields, who);
+      if (!r.ok) throw new Error(r.message);
+      return { written: r.written, refused: r.refused.map((x) => [x.field, x.reason]) };
+    };
+    return { ...s, id, write };
+  }
+  const refusedBoth = { written: [], refused: [["draft_email", "research_first"], ["draft_whatsapp", "research_first"]] };
+  const BOTH = { draft_email: "New email", draft_whatsapp: "New message" };
+
+  it("the note's channel is written, the other one is not, and the lead stays listed", async () => {
+    const e = await listedLead("email: fails greeting, price");
+    expect(await e.write(BOTH)).toEqual({ written: ["draft_email"], refused: [["draft_whatsapp", "research_first"]] });
+    expect(await isListed(e.db, e.t, e.id)).toBe(true);
+    // until the note closes it may be rewritten again
+    expect((await e.write({ draft_email: "Newer email" })).written).toEqual(["draft_email"]);
+    const w = await listedLead("whatsapp: fails length");
+    expect(await w.write(BOTH)).toEqual({ written: ["draft_whatsapp"], refused: [["draft_email", "research_first"]] });
+  });
+
+  it("no note, a closed note, another rule's note or a note with no known check: refused", async () => {
+    expect(await (await listedLead(null)).write(BOTH)).toEqual(refusedBoth);
+    expect(await (await listedLead("email: fails greeting", "resolved")).write(BOTH)).toEqual(refusedBoth);
+    expect(await (await listedLead("email: fails nothing we know")).write(BOTH)).toEqual(refusedBoth);
+    const other = await listedLead(null);
+    await other.db.insert(leadFlags).values({ tenantId: other.t, leadId: other.id, rule: "OW27", detail: "email: fails greeting", status: "open" });
+    expect(await other.write(BOTH)).toEqual(refusedBoth);
+  });
+
+  it("a draft a person wrote last is refused and kept", async () => {
+    const s = await listedLead("email: fails greeting");
+    await s.write({ draft_email: "Olu's own email" }, s.OLU);
+    expect((await s.write({ draft_email: "New email" })).refused).toEqual([["draft_email", "research_first"]]);
+    expect((await s.db.select().from(leads).where(eq(leads.id, s.id)))[0].draftEmail).toBe("Olu's own email");
+  });
+
+  it("the pain point in the same write stays refused, and so does emptying the draft", async () => {
+    const s = await listedLead("email: fails pain point");
+    expect(await s.write({ pain_point: "Pain point: x", draft_email: "New email" })).toEqual({ written: ["draft_email"], refused: [["pain_point", "research_first"]] });
+    expect(await s.write({ draft_email: null })).toEqual({ written: [], refused: [["draft_email", "research_first"]] });
+    expect(await s.write({ draft_email: "" })).toEqual({ written: [], refused: [["draft_email", "research_first"]] });
+  });
+
+  it("every other key and member is refused, whatever name it gives", async () => {
+    const s = await listedLead("email: fails greeting");
+    for (const who of [ENRICHER, VALIDATOR, { ...VALIDATOR, name: "Outreach Writer" }, { kind: "bot", name: "Outreach Writer", via: "backfill" }] as Actor[])
+      expect((await s.write({ draft_email: "New email" }, who)).refused).toEqual([["draft_email", "research_first"]]);
   });
 });
 

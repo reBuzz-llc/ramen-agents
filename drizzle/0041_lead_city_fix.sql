@@ -1,5 +1,5 @@
--- Rows whose city column holds a street ("276 Fifth Avenue", "3009 Ocean Parkway", "36-18 Main St",
--- "1001 Irving Ave #7": an older placeOf took a full address's first part as the city). Only a city that starts
+-- Rows whose city column holds a street ("410 Maple Avenue", "2200 Cedar Parkway", "44-10 Main St",
+-- "75 Birch Ave #7": an older placeOf took a full address's first part as the city). Only a city that starts
 -- with a house number is touched; it is worked out again from the location as lib/lead-filters.ts placeOf does now: the
 -- place-like part nearest before the last part that reads as a state, else the first place-like part, else nothing.
 -- "Bay Terrace" and "St. Albans" (no number) stay. Each change is in the row's history (lead_cells, reason "derived") and

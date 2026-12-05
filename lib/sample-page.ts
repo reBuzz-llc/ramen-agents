@@ -48,9 +48,14 @@ const OPEN_SCRIPT_MAX = RULES.open_script_max;
 const BAD_OPEN = new RegExp(`\\b(${RULES.open_script_banned.join("|")})\\b`);
 /** The engine's own review slider, a fixed script, allowed by its exact text (the sha256 of its
  *  body, UTF-8, in the shared rules' engine_slider_script_sha256): a third inline script, at most one. The
- *  version before it stays allowed too (engine_slider_script_sha256_previous), since live pages still carry it. */
-const SLIDER_HASHES = new Set([RULES.engine_slider_script_sha256, RULES.engine_slider_script_sha256_previous].filter((h) => typeof h === "string" && h.length === 64));
+ *  versions before it stay allowed too (engine_slider_script_sha256_previous and the _older list), since live pages still carry them. */
+const SLIDER_HASHES = new Set([RULES.engine_slider_script_sha256, RULES.engine_slider_script_sha256_previous, ...((RULES as { engine_slider_script_sha256_older?: unknown[] }).engine_slider_script_sha256_older ?? [])].filter((h) => typeof h === "string" && h.length === 64));
 export const isSliderScript = (body: string) => SLIDER_HASHES.has(createHash("sha256").update(body, "utf8").digest("hex"));
+/** The engine's photo viewer (tap a photo to enlarge it), a fixed script allowed the same way: a fourth inline script, at
+ *  most one; a version before it stays allowed under engine_zoom_script_sha256_previous. */
+const ZOOM_HASHES = new Set([RULES.engine_zoom_script_sha256, (RULES as { engine_zoom_script_sha256_previous?: unknown }).engine_zoom_script_sha256_previous].flat().filter((h) => typeof h === "string" && h.length === 64));
+export const isZoomScript = (body: string) => ZOOM_HASHES.has(createHash("sha256").update(body, "utf8").digest("hex"));
+const isEngineScript = (body: string) => isSliderScript(body) || isZoomScript(body);
 export const isOpenScript = (body: string) => /\b(Date|Intl\.DateTimeFormat)\b/.test(body) && /data-hours|dataset\.hours/.test(body);
 /** Every time of day a text names, as minutes after midnight (12AM, midnight and 24:00 as 0; noon 720). */
 export function clockMinutes(text: string): Set<number> {
@@ -210,15 +215,16 @@ export function checkPage(raw: unknown, lead: PageLead, sources: Source[] = [], 
   if (scheme) return { ok: false, error: `no ${scheme[1].toLowerCase()} links` };
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   const sliders = scripts.filter(([, , body]) => isSliderScript(body));
-  const opens = scripts.filter(([, , body]) => !isSliderScript(body) && isOpenScript(body));
-  const menus = scripts.length - opens.length - sliders.length;
-  if (scripts.length > 3 || menus > 1 || opens.length > 1 || sliders.length > 1)
-    return { ok: false, error: `the page has ${scripts.length} scripts: at most three inline, the menu toggle, the open-now badge and the engine's review slider, one of each` };
+  const zooms = scripts.filter(([, , body]) => isZoomScript(body));
+  const opens = scripts.filter(([, , body]) => !isEngineScript(body) && isOpenScript(body));
+  const menus = scripts.length - opens.length - sliders.length - zooms.length;
+  if (scripts.length > 4 || menus > 1 || opens.length > 1 || sliders.length > 1 || zooms.length > 1)
+    return { ok: false, error: `the page has ${scripts.length} scripts: at most four inline, the menu toggle, the open-now badge, the engine's review slider and its photo viewer, one of each` };
   if ((html.match(/<script\b/gi) ?? []).length !== scripts.length) return { ok: false, error: "every <script> is closed with </script>" };
   const sf = (lead.siteFacts && typeof lead.siteFacts === "object" ? lead.siteFacts : {}) as { hours?: unknown; quotes?: unknown; name?: unknown };
   for (const [, attrs, body] of scripts) {
     if (/\bsrc\s*=/i.test(attrs)) return { ok: false, error: "no <script src>: the scripts are inline" };
-    if (isSliderScript(body)) continue; // the engine's fixed text, nothing else to check
+    if (isEngineScript(body)) continue; // the engine's fixed text, nothing else to check
     if (isOpenScript(body)) {
       if (body.length > OPEN_SCRIPT_MAX) return { ok: false, error: `the open-now script is ${body.length} characters: at most ${OPEN_SCRIPT_MAX}` };
       const bad = BAD_OPEN.exec(body);
@@ -274,7 +280,7 @@ export function checkPage(raw: unknown, lead: PageLead, sources: Source[] = [], 
   const cp = contactProblems(html, { phone: phones, phoneWhere: checkedFactsPhone(lead.siteFacts) ? "checked in its site facts" : undefined, street: streetsOf(lead), maps: [lead.mapLink ?? ""], socials: [lead.instagramUrl ?? "", lead.facebookUrl ?? ""], headerCall });
   // the contact and WhatsApp reasons together, as the engine lists every reason at once
   if (cp.length || wa) return { ok: false, error: [cp[0], wa].filter(Boolean).join("; ") };
-  // words in another script (a name like 쌈통, menu names) only as the facts or the row's map link print them
+  // words in another script (a name like 달통, menu names) only as the facts or the row's map link print them
   let map = "";
   try {
     map = decodeURIComponent((lead.mapLink ?? "").replace(/\+/g, " "));

@@ -5,6 +5,8 @@ import { sampleTestResults } from "@/lib/lead-sends";
 import { pageMe } from "@/lib/page-me";
 import { can } from "@/lib/roles";
 import { countAndPercent, METHOD, MIN_SENDS, VARIANT_LABEL, verdict, type Bucket, type Variant, type Verdict } from "@/lib/send-test";
+import { PageHeader } from "@/app/_ui/page-header";
+import { panel } from "@/lib/ui-classes";
 
 export const metadata = { title: "Sample link test · Productive Peek" };
 
@@ -28,7 +30,7 @@ function VerdictLine({ what, v }: { what: string; v: Verdict }) {
 
 function Card({ variant, b, note }: { variant: Variant; b: Bucket; note?: string }) {
   return (
-    <section className="rounded-xl border border-line bg-panel p-4" data-variant={variant}>
+    <section className={`${panel} p-4`} data-variant={variant}>
       <h3 className="font-semibold">{VARIANT_LABEL[variant]}</h3>
       {note ? <p className="text-xs text-muted">{note}</p> : null}
       <dl className="mt-3 space-y-1.5 text-sm tabular-nums">
@@ -57,8 +59,7 @@ export default async function SampleTestPage() {
       <p className="text-sm">
         <Link href="/leads" className="inline-flex min-h-11 items-center text-accent-ink hover:underline">← Leads</Link>
       </p>
-      <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-[1.75rem]">Sample link test</h1>
-      <p className="mt-1 text-[0.9375rem] text-muted">Does the sample link work better in the first email, or after a reply? Peek picks the group for each lead, alternating.</p>
+      <PageHeader className="mt-2" title="Sample link test" lead="Does the sample link work better in the first email, or after a reply? Peek picks the group for each lead, alternating." />
       <p className="mt-3 rounded-lg border-l-4 border-accent bg-accent-tint px-3 py-2 text-sm font-semibold">Replies count only when someone marks them.</p>
       {!leadsInTest ? <p className="mt-3 text-sm text-muted">No public sample links yet, so every send is logged as no sample. The test starts when samples go public.</p> : null}
 

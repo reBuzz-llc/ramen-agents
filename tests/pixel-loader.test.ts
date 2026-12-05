@@ -42,7 +42,7 @@ describe("the loading orb", () => {
     expect(read("app/leads/loading.tsx")).toMatch(/Loading the leads from the database/);
     const v = read("app/leads/leads-view.tsx");
     expect(v).toMatch(/pendingTab === "table" \? "Loading every cell of every lead…"/);
-    expect(v).toMatch(/PixelLoader inline active=\{busy\} label="Saving to the database…"/);
+    expect(read("app/_ui/lead-panel/lead-panel.tsx")).toMatch(/PixelLoader inline active=\{busy\} label="Saving to the database…"/);
     expect(v).toMatch(/PixelLoader inline active=\{!!busy\}/);
   });
 });

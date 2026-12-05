@@ -12,7 +12,8 @@ export async function GET(req: Request, ctx: Ctx) {
   return lead ? metered(k.d, k.key, { lead }) : fail(404, "not_found", `no lead ${id}`);
 }
 
-// PATCH {actor, fields, fill_only?, source_url?}: the given fields; answers the row as stored with what was written
+// PATCH {actor, fields, fill_only?, source_url?, model?}: the given fields (model: the engine's name for the model that wrote
+// the drafts in it, kept on the draft cells' history; ignored when not a short plain name); answers the row as stored with what was written
 // and what was refused (person_wins, human_only, filled, research_first; derived for domain, city and state, worked out from website and
 // location: write location instead) and why.
 export async function PATCH(req: Request, ctx: Ctx) {
@@ -25,6 +26,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
       await writeLead(k.d, k.key.tenantId, { id: (await ctx.params).id }, b.fields as Record<string, unknown>, botActor(k.key, b.actor), {
         fillOnly: b.fill_only === true,
         sourceUrl: typeof b.source_url === "string" ? b.source_url : null,
+        model: b.model,
       }),
     );
   } catch (err) {

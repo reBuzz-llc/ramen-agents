@@ -5,9 +5,10 @@
 // a live page comes down after 30 days or when a person takes it down. Hold keeps it off the web (owner and
 // manager), Handover downloads the page with facts.md for the person who makes the final site, the version list previews
 // an earlier one, and a frozen sample (the lead answered) takes a note as the next version while it stays up.
+import { StatusNote } from "@/app/_ui/status-note";
 import { agentName } from "@/lib/agent-names";
 import { useEffect, useState } from "react";
-import { btnDanger, btnOutline, btnPrimary, control } from "@/lib/ui-classes";
+import { btnDanger, btnOutline, btnPrimary, control, panel } from "@/lib/ui-classes";
 
 type Sample = { id: string; slug: string; template: string; status: string; version: number; note: string; draftedBy: string; reviewedBy: string; url: string; updatedAt: string;
   hold?: boolean; frozenAt?: string | null; changesNote?: string };
@@ -70,7 +71,7 @@ export function SampleBox({ leadId, noSite }: { leadId: string; noSite: boolean 
     }
   };
   return (
-    <div className="mt-4 rounded-xl border border-line bg-panel p-3">
+    <div className={`mt-4 ${panel} p-3`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold text-ink">Sample site</h3>
         {s ? (
@@ -179,9 +180,9 @@ export function SampleBox({ leadId, noSite }: { leadId: string; noSite: boolean 
         </>
       )}
       {msg ? (
-        <p role="status" className="mt-2 text-sm">
+        <StatusNote className="mt-2">
           {msg}
-        </p>
+        </StatusNote>
       ) : null}
     </div>
   );

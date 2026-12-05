@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/app/_ui/empty-note";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { latestReports, type Stored } from "@/lib/family";
@@ -7,6 +8,7 @@ import { checkWeekLink, weekLinkOk } from "@/lib/week-link";
 import { worldBase, worldLink } from "@/lib/world-share";
 import LiveWorld from "./live-world";
 import { WeekCard } from "./week-card";
+import { pageTitle } from "@/lib/ui-classes";
 
 export const metadata = { title: "Team · Productive Peek" };
 
@@ -27,9 +29,9 @@ export default async function FamilyPage() {
   const world = worldLink(base, process.env.WORLD_SHARE_SECRET, displayName(who.name, who.email));
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Team</h1>
+      <h1 className={pageTitle}>Team</h1>
       <p className="mt-1 text-sm text-muted">The agents at work, live and read-only, and their week. Businesses show by first word and initial; no addresses or numbers.</p>
-      {world ? <LiveWorld src={world} /> : <p data-world="unset" className="mt-6 rounded-lg bg-panel p-4 text-sm text-muted">The live world appears here once the owner connects it.</p>}
+      {world ? <LiveWorld src={world} /> : <EmptyNote round="rounded-lg" className="mt-6" data-world="unset">The live world appears here once the owner connects it.</EmptyNote>}
 
       <section aria-labelledby="family-week" className="mt-8">
         <h2 id="family-week" className="text-lg font-semibold">
@@ -38,7 +40,7 @@ export default async function FamilyPage() {
         {week ? (
           <WeekCard week={week.week} available={weekLinkOk(week.week.url)} />
         ) : (
-          <p className="mt-3 rounded-lg bg-panel p-4 text-sm text-muted">No week written yet: the agents post one each Sunday.</p>
+          <EmptyNote round="rounded-lg" className="mt-3">No week written yet: the agents post one each Sunday.</EmptyNote>
         )}
       </section>
     </div>

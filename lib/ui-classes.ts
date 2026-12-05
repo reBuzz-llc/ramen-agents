@@ -25,3 +25,6 @@ export const pageLead = "mt-1 text-[0.9375rem] text-muted";
 /** A section title inside a page, and its helper line. */
 export const sectionTitle = "text-lg font-semibold";
 export const helper = "mt-1 text-sm text-muted";
+
+/** The bordered card shell: rounded, one-pixel line, panel background. Add padding and text size at the call site. */
+export const panel = "rounded-xl border border-line bg-panel";

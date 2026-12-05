@@ -4,16 +4,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MENU } from "@/app/nav-links";
+import { SETTINGS_LINKS } from "@/lib/settings-nav";
 
-const src = readFileSync(path.join(__dirname, "..", "app", "guide", "page.tsx"), "utf8");
+const src = readFileSync(path.join(__dirname, "..", "app", "settings", "guide", "page.tsx"), "utf8");
 
 describe("the Guide page", () => {
-  it("sits in the profile menu after This week, then Family, then Settings", () => {
-    const labels = MENU.map((m) => m.label);
-    expect(labels.indexOf("Guide")).toBe(labels.indexOf("This week") + 1);
-    // the Team page (the agents) sits between the Guide and Settings
-    expect(labels.indexOf("Team")).toBe(labels.indexOf("Guide") + 1);
-    expect(labels.indexOf("Settings")).toBe(labels.indexOf("Team") + 1);
+  it("is in the Settings menu for everyone, with Team (the agents) and Privacy, and no longer in the profile menu", () => {
+    expect(SETTINGS_LINKS).toEqual([{ href: "/settings/guide", label: "Guide" }, { href: "/settings/team", label: "Team" }, { href: "/settings/privacy", label: "Privacy" }]);
+    const labels: string[] = MENU.map((m) => m.label);
+    for (const l of ["Guide", "Team", "Privacy"]) expect(labels).not.toContain(l);
     expect(src).not.toContain("pageMe("); // open to anyone, like Privacy: the sign-in page links it
   });
 
@@ -40,8 +39,8 @@ describe("the Guide page", () => {
   it("links every page a step names, and the WhatsApp step links the board filtered to verified numbers", () => {
     for (const href of ["/leads", "/leads/already-sent", "/", "/files", "/packages", "/asset", "/settings/people"]) expect(src).toContain(`<P href="${href}">`);
     expect(src).toContain('const WA_VERIFIED = "/leads?tab=board&whatsapp=WhatsApp%20Verified";');
-    for (const name of ["Message sent", "WhatsApp msg sent", "Draft WhatsApp message", "Give back", "No website, has WhatsApp", "site=none"]) expect(src).toContain(name);
-    expect(readFileSync(path.join(__dirname, "..", "app", "leads", "leads-view.tsx"), "utf8")).toContain('href="/guide#whatsapp-send"');
+    for (const name of ["Mark WhatsApp sent", "WhatsApp msg sent", "Draft WhatsApp message", "Give back", "No website, has WhatsApp", "site=none"]) expect(src).toContain(name);
+    expect(readFileSync(path.join(__dirname, "..", "app", "_ui", "lead-panel", "lead-panel.tsx"), "utf8")).toContain('href="/settings/guide#whatsapp-send"');
   });
 
   it("names the cells and buttons the team presses, and nothing personal", () => {
@@ -55,10 +54,10 @@ describe("the Guide page", () => {
 describe("where a new person lands, the guide is linked", () => {
   const read = (f: string) => readFileSync(path.join(__dirname, "..", f), "utf8");
   it("Send next's empty state (once Our queue's), the sign-in page, and the Leads drawer's first-open hint", () => {
-    expect(read("app/leads/leads-view.tsx")).toMatch(/Nothing to send yet[\s\S]*href="\/guide#pick"/);
-    expect(read("app/sign-in/page.tsx")).toMatch(/New here\?[\s\S]*href="\/guide"/);
-    const drawer = read("app/leads/leads-view.tsx");
-    expect(drawer).toMatch(/href="\/guide#send"/);
+    expect(read("app/leads/leads-view.tsx")).toMatch(/Nothing to send yet[\s\S]*href="\/settings\/guide#pick"/);
+    expect(read("app/sign-in/page.tsx")).toMatch(/New here\?[\s\S]*href="\/settings\/guide"/);
+    const drawer = read("app/_ui/lead-panel/lead-panel.tsx");
+    expect(drawer).toMatch(/href="\/settings\/guide#send"/);
     expect(drawer).toMatch(/try \{\s*if \(localStorage\.getItem\(GUIDE_HINT_KEY\)\) return;\s*localStorage\.setItem\(GUIDE_HINT_KEY/);
   });
 

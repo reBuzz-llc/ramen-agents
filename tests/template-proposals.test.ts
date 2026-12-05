@@ -31,10 +31,10 @@ async function setup() {
 describe("the offer and the person's answer", () => {
   it("offers a real rewrite for the group's untouched drafts; Yes approves it; a second answer is refused", async () => {
     const { db, t, owner, mk, edit } = await setup();
-    const a = await mk("Candy Cloud"), b = await mk("Luna Bakes"), c = await mk("Pretty Nails");
+    const a = await mk("Sugar Nimbus"), b = await mk("Luna Bakes"), c = await mk("Pretty Nails");
     await mk("Other Pack", "SMB Website Care Retainer"); // another group: not counted
     await edit(c, "my own words for this one only, nothing like the draft at all, a completely new letter"); // touched: not counted
-    const e = await edit(a, REWRITE("Candy Cloud"));
+    const e = await edit(a, REWRITE("Sugar Nimbus"));
     const offer = await offerFor(db, t, a, e, owner.id);
     expect(offer).toMatchObject({ channel: "email", group: "Starter Website", count: 1, words: "the other 1 no-website leads" });
     expect(await offerFor(db, t, a, e, "00000000-0000-0000-0000-000000000000")).toBeNull(); // only the person who saved
@@ -49,13 +49,13 @@ describe("the offer and the person's answer", () => {
 
   it("no offer for a small fix, or for a text kept one-off before", async () => {
     const { db, t, owner, mk, edit } = await setup();
-    const a = await mk("Candy Cloud");
+    const a = await mk("Sugar Nimbus");
     await mk("Luna Bakes");
-    const small = await edit(a, DRAFT("Candy Cloud").replace("Hello", "Hi"));
+    const small = await edit(a, DRAFT("Sugar Nimbus").replace("Hello", "Hi"));
     expect(await offerFor(db, t, a, small, owner.id)).toBeNull();
-    const e = await edit(a, REWRITE("Candy Cloud"));
+    const e = await edit(a, REWRITE("Sugar Nimbus"));
     await answerOnPeek(db, t, a, e, false, "Olu");
-    const again = await edit(a, REWRITE("Candy Cloud").replace("Hi there", "Hi  there")); // the same text again (spacing aside)
+    const again = await edit(a, REWRITE("Sugar Nimbus").replace("Hi there", "Hi  there")); // the same text again (spacing aside)
     expect(await offerFor(db, t, a, again, owner.id)).toBeNull();
   });
 });
@@ -63,9 +63,9 @@ describe("the offer and the person's answer", () => {
 describe("the Validator's side", () => {
   it("opens one for an unanswered edit, fills its checks, takes the owner's answer once, and an approval replaces the earlier", async () => {
     const { db, t, mk, edit } = await setup();
-    const a = await mk("Candy Cloud"), b = await mk("Luna Bakes");
+    const a = await mk("Sugar Nimbus"), b = await mk("Luna Bakes");
     await mk("Pretty Nails");
-    const first = await answerOnPeek(db, t, a, await edit(a, REWRITE("Candy Cloud")), true, "Olu");
+    const first = await answerOnPeek(db, t, a, await edit(a, REWRITE("Sugar Nimbus")), true, "Olu");
     const e2 = await edit(b, `Good day ${"Luna Bakes"}, a different approach: a short note about a free page we prepared for you to see.`);
     const open = await openProposal(db, t, b, e2);
     expect(open).toMatchObject({ status: "open", opened_by: "validator" });
@@ -86,9 +86,9 @@ describe("uplifting an open proposal's text", () => {
   const NEW = "Hi <business> team,\n\nA better letter for <business>.\n\nBest,\nAnna";
   async function open() {
     const s = await setup();
-    const a = await s.mk("Candy Cloud");
+    const a = await s.mk("Sugar Nimbus");
     await s.mk("Luna Bakes");
-    const e = await s.edit(a, REWRITE("Candy Cloud"));
+    const e = await s.edit(a, REWRITE("Sugar Nimbus"));
     return { ...s, p: await openProposal(s.db, s.t, a, e) };
   }
 

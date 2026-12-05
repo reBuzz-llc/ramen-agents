@@ -3,7 +3,7 @@ import { NO_TAKEN_FILTERS as NONE, readTakenFilters, takenMatches, takenOptions 
 import type { TakenChange, TakenItem } from "@/lib/taken-view";
 
 const change = (over: Partial<TakenChange>): TakenChange => ({ id: 1, field: "Notes", before: "", after: "x", long: false, who: "Mina", person: true, other: false, at: "2026-11-23T08:00:00.000Z", when: "Mon 13:45", today: false, ...over });
-const item = (over: Partial<TakenItem>): TakenItem => ({ id: "a", business: "Amerco Construction", where: "Brooklyn, NY", industry: "Construction", kind: "Email", sent: false, at: "2026-11-23T08:00:00.000Z", when: "Mon 13:45", changes: [], ...over });
+const item = (over: Partial<TakenItem>): TakenItem => ({ id: "a", business: "Norbeck Construction", where: "Brooklyn, NY", industry: "Construction", kind: "Email", sent: false, at: "2026-11-23T08:00:00.000Z", when: "Mon 13:45", changes: [], ...over });
 
 const ITEMS = [
   item({ id: "a", changes: [change({ today: true })] }),
@@ -41,7 +41,7 @@ describe("the Taken page's filters", () => {
   it("counts each choice under the other filters and keeps a chosen value listed", () => {
     const o = takenOptions(ITEMS, { ...NONE, show: "held" });
     expect(o.channel).toEqual([["Email", "Email (1)"], ["WhatsApp", "WhatsApp (1)"]]);
-    expect(o.show).toEqual([["held", "Held (2)"], ["sent", "Sent this week (1)"]]);
+    expect(o.show).toEqual([["held", "Held (2)"], ["sent", "Sent (1)"]]);
     expect(o.place.map(([v]) => v)).toEqual(["Brooklyn, NY", "Queens, NY"]);
     expect(takenOptions(ITEMS, { ...NONE, show: "sent", place: "Queens, NY" }).place).toContainEqual(["Queens, NY", "Queens, NY (0)"]);
   });

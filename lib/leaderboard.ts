@@ -49,7 +49,7 @@ export function pointsLines(r: PersonWeek, w: Weights, x: Extra = NO_EXTRA): { k
     { key: "sent", label: "First messages sent (emails and WhatsApp)", count: r.sent + wa, each: `${w.sent}`, points: (r.sent + wa) * w.sent },
     { key: "followUps", label: "Follow-ups sent", count: x.followUps, each: `${w.followUps}`, points: x.followUps * w.followUps },
     { key: "fixed", label: "Agent drafts fixed", count: x.fixed, each: `${w.fixed}`, points: x.fixed * w.fixed },
-    { key: "goalDays", label: "Days the send goal was met (emails, WhatsApp)", count: goal, each: `${w.goalDays}`, points: goal * w.goalDays },
+    { key: "goalDays", label: "Days the send limit was reached (emails, WhatsApp)", count: goal, each: `${w.goalDays}`, points: goal * w.goalDays },
     { key: "replies", label: "Replies", count: r.replies, each: `${w.replies}`, points: r.replies * w.replies },
     { key: "meetings", label: "Meetings", count: r.meetings, each: `${w.meetings}`, points: r.meetings * w.meetings },
     { key: "clients", label: "Clients", count: r.clients, each: `${w.clients}`, points: r.clients * w.clients },

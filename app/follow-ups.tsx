@@ -1,17 +1,23 @@
 "use client";
 
+import { StatusNote } from "@/app/_ui/status-note";
+import { EmptyNote } from "@/app/_ui/empty-note";
+import { copyAndSay } from "@/app/_ui/copy-text";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SentLead, WaitingLead } from "@/lib/follow-up";
 import { FOLLOW_UP_LIMIT } from "@/lib/follow-up-limit";
+import { panel } from "@/lib/ui-classes";
+import { OpenLead } from "@/app/_ui/lead-panel/host";
 
-/** The result chips: the drawer's steps (Replied, Meeting booked, Lost, Bounced) as one click. */
-const RESULTS: { result: string; label: string; tone: string }[] = [
+/** The result chips: the drawer's steps (Replied, Meeting booked, Paid, Lost, Bounced) as one click; Bounced on an email only. */
+const RESULTS: { result: string; label: string; tone: string; emailOnly?: boolean }[] = [
   { result: "Replied", label: "Replied", tone: "border-accent" },
   { result: "Meeting", label: "Meeting booked", tone: "border-accent" },
+  { result: "Client", label: "Paid", tone: "border-accent" },
   { result: "Not interested", label: "Not interested", tone: "border-line" },
-  { result: "Bounced", label: "Bounced", tone: "border-line" },
+  { result: "Bounced", label: "Bounced", tone: "border-line", emailOnly: true },
 ];
 
 const today = () => {
@@ -33,10 +39,10 @@ export async function call(url: string, method: string, body: unknown): Promise<
   }
 }
 
-export function ResultChips({ l, busy, act }: { l: Pick<SentLead, "id" | "business">; busy: string; act: (id: string, fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => void }) {
+export function ResultChips({ l, busy, act }: { l: Pick<SentLead, "id" | "business"> & { channel?: SentLead["channel"] }; busy: string; act: (id: string, fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => void }) {
   return (
-    <span className="inline-flex flex-wrap gap-1.5">
-      {RESULTS.map((r) => (
+    <span className="inline-flex flex-wrap gap-1.5" data-result-chips>
+      {RESULTS.filter((r) => !(r.emailOnly && l.channel === "whatsapp")).map((r) => (
         <button
           key={r.result}
           type="button"
@@ -66,12 +72,7 @@ export default function FollowUps({ due, waiting, replyPoints }: { due: SentLead
     router.refresh();
   };
   const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setNote("Follow-up copied.");
-    } catch {
-      setNote("Copy failed: select the text and copy it.");
-    }
+    await copyAndSay(text, setNote, "Follow-up copied.", "Copy failed: select the text and copy it.");
   };
 
   return (
@@ -84,19 +85,19 @@ export default function FollowUps({ due, waiting, replyPoints }: { due: SentLead
         Follow-up sent. Got an answer? Press what it was.
       </p>
       {note ? (
-        <p role="status" className="mt-2 text-sm">
+        <StatusNote className="mt-2">
           {note}
-        </p>
+        </StatusNote>
       ) : null}
       {due.length === 0 ? (
-        <p className="mt-3 rounded-xl border border-line bg-panel p-4 text-sm text-muted">No follow-ups due. They appear here 2 days after you send.</p>
+        <EmptyNote border className="mt-3">No follow-ups due. They appear here 2 days after you send.</EmptyNote>
       ) : (
         <ol className="mt-3 space-y-2">
           {due.slice(0, FOLLOW_UP_LIMIT).map((l) => {
             const expanded = open === l.id;
             const text = texts[l.id] ?? l.followUp;
             return (
-              <li key={l.id} className="rounded-xl border border-line bg-panel text-sm">
+              <li key={l.id} className={`${panel} text-sm`}>
                 <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : l.id)} className="flex w-full flex-wrap items-baseline justify-between gap-2 p-3 text-left">
                   <span className="font-semibold">{l.business}</span>
                   <span className="text-xs text-muted">
@@ -131,9 +132,9 @@ export default function FollowUps({ due, waiting, replyPoints }: { due: SentLead
                       >
                         Follow-up sent
                       </button>
-                      <Link href={`/leads?tab=board&lead=${l.id}`} className="inline-flex min-h-11 items-center text-sm text-accent-ink hover:underline">
+                      <OpenLead id={l.id} className="inline-flex min-h-11 items-center text-sm text-accent-ink hover:underline">
                         Open the lead
-                      </Link>
+                      </OpenLead>
                     </div>
                     <div className="mt-3">
                       <ResultChips l={l} busy={busy} act={act} />
@@ -163,9 +164,9 @@ export default function FollowUps({ due, waiting, replyPoints }: { due: SentLead
             {waiting.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <span className="min-w-0">
-                  <Link href={`/leads?tab=board&lead=${l.id}`} className="font-medium hover:underline">
+                  <OpenLead id={l.id} className="font-medium hover:underline">
                     {l.business}
-                  </Link>
+                  </OpenLead>
                   <span className="text-xs text-muted"> · sent {ago(l.sentAt)}</span>
                 </span>
                 <ResultChips l={l} busy={busy} act={act} />

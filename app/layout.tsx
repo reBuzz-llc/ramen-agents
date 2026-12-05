@@ -1,3 +1,6 @@
+import { LeadPanelHost } from "@/app/_ui/lead-panel/host";
+import type { Role } from "@/lib/roles";
+import { displayName } from "@/lib/display-name";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -6,11 +9,14 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/roles";
 import { draftCount } from "@/lib/samples";
 import { readsWith } from "@/lib/session-hint";
+import { unreadCount } from "@/lib/notifications";
 import { noticeForPerson } from "@/lib/team-notice";
+import { todosFor } from "@/lib/todo-notice";
 import { htmlAttrs, TEXT_COOKIE, THEME_COOKIE } from "@/lib/appearance";
 import FreshPages from "./fresh-pages";
 import NavLinks from "./nav-links";
 import TeamNoticeBanner from "./team-notice-banner";
+import TodoNotice from "./todo-notice";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -38,16 +44,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [got, jar] = await Promise.all([
     readsWith(await sessionHint(), me, async (t) => {
       const d = await db();
-      return Promise.all([draftCount(d, t.tenantId).catch(() => 0), noticeForPerson(d, t.tenantId, t.userId).catch(() => null)]);
+      return Promise.all([draftCount(d, t.tenantId).catch(() => 0), noticeForPerson(d, t.tenantId, t.userId).catch(() => null), unreadCount(d, t.tenantId, t.userId).catch(() => 0)]);
     }),
     cookies(),
   ]);
   const who = got?.who ?? null;
   const samples = who && who.acked && can(who.role, "samples.review") ? got!.data[0] : null;
   const teamNotice = who && who.acked ? got!.data[1] : null;
+  const todos = who && who.acked ? todosFor(who.settings, who.userId) : [];
   return (
     <html lang="en" {...htmlAttrs(jar.get(THEME_COOKIE)?.value, jar.get(TEXT_COOKIE)?.value)}>
       <body className="min-h-screen">
+      <WithLeadPanel who={who && who.acked ? who : null}>
         {who ? <FreshPages /> : null}
         <header className="border-b border-line bg-panel pt-[env(safe-area-inset-top)]">
           <nav className="mx-auto flex max-w-5xl items-center gap-x-3 max-[379px]:gap-x-1 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-sm sm:gap-x-5 sm:px-5">
@@ -56,9 +64,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <span className="hidden sm:inline">Productive Peek</span>
             </Link>
             {who ? (
-              <NavLinks who={{ name: who.name, email: who.email, role: who.role, tenantName: who.tenantName }} samples={samples} />
+              <NavLinks who={{ name: who.name, email: who.email, role: who.role, tenantName: who.tenantName }} samples={samples} unread={who.acked ? got!.data[2] : 0} />
             ) : (
-              <Link href="/privacy" className="ml-auto inline-flex min-h-12 items-center text-muted hover:text-ink">
+              <Link href="/settings/privacy" className="ml-auto inline-flex min-h-12 items-center text-muted hover:text-ink">
                 Privacy
               </Link>
             )}
@@ -69,8 +77,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <TeamNoticeBanner key={teamNotice.id} id={teamNotice.id} text={teamNotice.text} link={teamNotice.link} />
           </div>
         ) : null}
+        {todos.length ? (
+          <div className="mx-auto grid max-w-5xl gap-3 px-5 pt-4">
+            {todos.map((t) => (
+              <TodoNotice key={t.id} id={t.id} text={t.text} link={t.link} lead={t.lead} />
+            ))}
+          </div>
+        ) : null}
         <main className="mx-auto max-w-5xl px-5 pt-8 has-[[data-wide]]:max-w-none pb-[max(2rem,env(safe-area-inset-bottom))]">{children}</main>
+      </WithLeadPanel>
       </body>
     </html>
   );
+}
+
+/** A lead opens over any page for a signed-in person, the bell's lead links too (app/_ui/lead-panel/host.tsx). */
+function WithLeadPanel({ who, children }: { who: { userId: string; name: string; email: string; role: Role } | null; children: React.ReactNode }) {
+  if (!who) return <>{children}</>;
+  return <LeadPanelHost me={{ userId: who.userId, name: displayName(who.name, who.email), manages: can(who.role, "week.team") }}>{children}</LeadPanelHost>;
 }

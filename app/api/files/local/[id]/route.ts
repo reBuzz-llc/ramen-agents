@@ -30,7 +30,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const f = await getFile(await db(), g.who.tenantId, (await ctx.params).id);
   if (!f || f.status !== "ready") return NextResponse.json({ error: "not found" }, { status: 404 });
   const inline = new URL(req.url).searchParams.get("inline") === "1";
-  return new NextResponse(new Uint8Array(await readLocal(f.key)), {
+  const bytes = await readLocal(f.key).catch(() => null);
+  if (!bytes) return NextResponse.json({ error: "not on this computer yet" }, { status: 404 });
+  return new NextResponse(new Uint8Array(bytes), {
     headers: { "Content-Type": f.contentType, "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(f.name)}` },
   });
 }

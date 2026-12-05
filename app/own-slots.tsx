@@ -8,3 +8,6 @@ export function LeadDrawerExtra(_: { leadId: string; lead: Record<string, unknow
 export function CompanySettingsExtra(_: { settings: Record<string, unknown>; owner: boolean }) {
   return null;
 }
+
+/** More of the owner's profile menu: none in this copy. */
+export const OWN_OWNER_MENU: readonly { href: string; label: string }[] = [];

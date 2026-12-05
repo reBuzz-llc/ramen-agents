@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { defaultProject, dropdownOptions } from "@/lib/project-picker";
 import { hhmm } from "@/lib/timesheet";
-import { labelText } from "@/lib/ui-classes";
+import { labelText, pageTitle } from "@/lib/ui-classes";
 import { Busy, Spinner } from "../ui";
+import { formatDayTime, formatTime } from "@/lib/format";
 
 type Shift = { id: string; startedAt: string; endedAt: string | null; minutes: number; open: boolean; note: string; projectId: string | null; notes: { id: string; at: string; text: string }[]; updates: { expected: number; met: number } };
 type Gap = { from: string; to: string; minutes: number; note: string };
@@ -26,7 +27,6 @@ export type Day = {
 };
 type Forgotten = { id: string; startedAt: string; projectId: string | null };
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const NEW = "__new";
 const GENERAL = "";
 // One primary action at a time, in the brand colour; everything else is an outline or a text button.
@@ -124,7 +124,7 @@ export default function ClockView({ first }: { first?: Day }) {
   const dueIn = u?.dueAt ? Math.ceil((new Date(u.dueAt).getTime() - now) / 60000) : 0;
   const overdueSince = u ? (u.overdueSince ?? (!u.postedThisWindow && dueIn <= 0 ? u.dueAt : null)) : null;
   const clock = `${String(Math.floor(running / 3600)).padStart(2, "0")}:${String(Math.floor((running % 3600) / 60)).padStart(2, "0")}:${String(running % 60).padStart(2, "0")}`;
-  const at = () => time(new Date().toISOString());
+  const at = () => formatTime(new Date().toISOString());
 
   const clockIn = async () => {
     if (making && !newName.trim()) return setError("Name the new project first.");
@@ -168,12 +168,12 @@ export default function ClockView({ first }: { first?: Day }) {
 
   return (
     <div className="max-w-xl">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Clock</h1>
+      <h1 className={pageTitle}>Clock</h1>
       <p className="mt-1 text-sm text-muted">Clock in to a project and out. Only the times, the project and your notes are recorded: no screenshots, no keystrokes.</p>
       {/* a clock an owner or manager closed or corrected for this person */}
       {(dayData?.closedForYou ?? []).map((e) => (
         <p key={e.shiftId} data-closed-for-you className="mt-3 rounded-lg border border-line bg-panel p-3 text-sm">
-          Your clock from {new Date(e.startedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} was {e.action === "close" ? "closed" : "corrected"} to end at {new Date(e.endedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} by {e.by}. If that time is wrong, ask an owner or manager to correct it.
+          Your clock from {formatDayTime(e.startedAt)} was {e.action === "close" ? "closed" : "corrected"} to end at {formatDayTime(e.endedAt)} by {e.by}. If that time is wrong, ask an owner or manager to correct it.
         </p>
       ))}
 
@@ -187,7 +187,7 @@ export default function ClockView({ first }: { first?: Day }) {
         ) : open ? (
           <>
             <p className="text-sm text-muted">
-              Clocked in on {nameOf(open.projectId)} since {time(open.startedAt)}
+              Clocked in on {nameOf(open.projectId)} since {formatTime(open.startedAt)}
             </p>
             <p className="mt-1 text-5xl font-semibold tracking-tight tabular-nums">{clock}</p>
             <p className="mt-1 text-sm text-muted">Today {hhmm(closed + Math.floor(running / 60))}</p>
@@ -240,11 +240,11 @@ export default function ClockView({ first }: { first?: Day }) {
             {u ? (
               overdueSince ? (
                 <p role="status" className="mt-3 rounded-lg border border-accent bg-bg px-3 py-2 text-sm">
-                  An update is due (since {time(overdueSince)}): press &quot;Post an update&quot;. It is a reminder for the client&apos;s log; nothing is deducted.
+                  An update is due (since {formatTime(overdueSince)}): press &quot;Post an update&quot;. It is a reminder for the client&apos;s log; nothing is deducted.
                 </p>
               ) : (
                 <p className="mt-3 text-sm text-muted">
-                  {u.postedThisWindow ? `Update posted; the next is due by ${time(new Date(new Date(u.dueAt!).getTime() + u.cadence * 60000).toISOString())}` : `Next update due by ${time(u.dueAt!)} (in ${Math.max(1, dueIn)} min)`}
+                  {u.postedThisWindow ? `Update posted; the next is due by ${formatTime(new Date(new Date(u.dueAt!).getTime() + u.cadence * 60000).toISOString())}` : `Next update due by ${formatTime(u.dueAt!)} (in ${Math.max(1, dueIn)} min)`}
                   {" · "}this project asks for one {u.cadence === 60 ? "every hour" : `every ${u.cadence} minutes`}.
                 </p>
               )
@@ -351,7 +351,7 @@ function ShiftRow(p: { s: Shift; projects: Project[]; nameOf: (id: string | null
     <li className="py-2 text-sm">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 tabular-nums">
         <span>
-          {time(s.startedAt)} – {s.endedAt ? time(s.endedAt) : "now"} <span className="text-muted">· {p.nameOf(s.projectId)}</span>
+          {formatTime(s.startedAt)} – {s.endedAt ? formatTime(s.endedAt) : "now"} <span className="text-muted">· {p.nameOf(s.projectId)}</span>
         </span>
         <span className="flex items-center gap-3">
           <span className="text-muted">{hhmm(s.minutes)}</span>
@@ -398,7 +398,7 @@ function ShiftRow(p: { s: Shift; projects: Project[]; nameOf: (id: string | null
           {s.notes.map((n) => (
             <li key={n.id} className="flex items-baseline gap-2">
               <span>
-                <span className="tabular-nums">{time(n.at)}</span> {n.text}
+                <span className="tabular-nums">{formatTime(n.at)}</span> {n.text}
               </span>
               {p.canDeleteAny || p.now - new Date(n.at).getTime() < 10 * 60_000 ? (
                 <button type="button" disabled={p.pending} onClick={() => void p.post({ action: "deleteNote", noteId: n.id })} className="text-accent-ink hover:underline disabled:opacity-40">
@@ -418,7 +418,7 @@ function GapRow({ gap, onSave }: { gap: Gap; onSave: (note: string) => void }) {
   return (
     <li className="flex flex-wrap items-center gap-2 text-sm">
       <span className="text-muted tabular-nums">
-        {time(gap.from)} – {time(gap.to)} ({hhmm(gap.minutes)})
+        {formatTime(gap.from)} – {formatTime(gap.to)} ({hhmm(gap.minutes)})
       </span>
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="what this was (optional)" aria-label="What this gap was" className="h-11 w-full min-w-0 rounded-xl border border-line bg-panel px-3 text-sm sm:h-10 sm:w-auto sm:flex-1" />
       <button
@@ -469,7 +469,7 @@ function ForgottenShift(p: { f: Forgotten; project: string; now: number; pending
   const submit = async () => {
     if (!end || bad || minutes === null) return;
     if (await p.post({ action: "closeForgotten", shiftId: p.f.id, at: end.toISOString(), note }))
-      p.done(`Closed your ${day} shift at ${time(end.toISOString())} (${hhmm(minutes)}). You can clock in now.`);
+      p.done(`Closed your ${day} shift at ${formatTime(end.toISOString())} (${hhmm(minutes)}). You can clock in now.`);
   };
   return (
     <form
@@ -480,7 +480,7 @@ function ForgottenShift(p: { f: Forgotten; project: string; now: number; pending
       }}
     >
       <p className="font-semibold">
-        You are still clocked in since {day}, {time(p.f.startedAt)}
+        You are still clocked in since {day}, {formatTime(p.f.startedAt)}
       </p>
       <p className="text-sm text-muted">On {p.project}. When did you stop? The shift closes at that time, and then you can clock in.</p>
       <div className="grid grid-cols-2 gap-3">

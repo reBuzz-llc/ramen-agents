@@ -37,7 +37,7 @@ describe("the control", () => {
     expect(html).not.toContain("Take it");
   });
   it("sits to the left of the copy icons, and the old button under the steps is gone", () => {
-    const src = readFileSync(path.join(process.cwd(), "app/leads/leads-view.tsx"), "utf8");
+    const src = readFileSync(path.join(process.cwd(), "app/_ui/lead-panel/lead-panel.tsx"), "utf8");
     expect(src.indexOf("<TakeControl")).toBeGreaterThan(-1);
     expect(src.indexOf("<TakeControl")).toBeLessThan(src.indexOf("<CopyLink id={id} />"));
     expect(src).not.toContain('{taken ? "Give back" : "Take it"}');

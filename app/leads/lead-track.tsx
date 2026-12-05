@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Track, TrackClear, TrackNode } from "@/lib/lead-track";
 import type { Step } from "@/lib/lead-workflow";
+import { panel } from "@/lib/ui-classes";
 
 const DOT: Record<TrackNode["state"], string> = {
   done: "bg-accent text-on-accent",
@@ -10,6 +11,7 @@ const DOT: Record<TrackNode["state"], string> = {
   next: "border-2 border-accent bg-panel group-hover/node:bg-accent-tint",
   later: "border-2 border-line bg-panel",
   stopped: "bg-bad text-white",
+  skipped: "border-2 border-dashed border-line bg-panel",
 };
 const WORD: Record<TrackNode["state"], string> = {
   done: "text-ink",
@@ -17,8 +19,9 @@ const WORD: Record<TrackNode["state"], string> = {
   next: "font-medium text-accent-ink",
   later: "text-muted",
   stopped: "font-semibold text-bad",
+  skipped: "text-muted",
 };
-const SAID: Partial<Record<TrackNode["state"], string>> = { done: "done", current: "current", stopped: "ended here", later: "not yet" };
+const SAID: Partial<Record<TrackNode["state"], string>> = { done: "done", current: "current", stopped: "ended here", later: "not yet", skipped: "skipped" };
 
 function Dot({ state }: { state: TrackNode["state"] }) {
   return (
@@ -86,7 +89,7 @@ function More({ track, busy, onStep, onClear }: { track: Track; busy: boolean; o
         </svg>
       </button>
       {open ? (
-        <div data-track-menu className="absolute top-full right-0 z-20 min-w-44 overflow-hidden rounded-xl border border-line bg-panel py-1 shadow-lg">
+        <div data-track-menu className={`absolute top-full right-0 z-20 min-w-44 overflow-hidden ${panel} py-1 shadow-lg`}>
           {track.more.map((s) => (
             <button
               key={s.key}
@@ -125,7 +128,7 @@ function More({ track, busy, onStep, onClear }: { track: Track; busy: boolean; o
 /** One labelled progress line per channel: filled steps are done, the outlined orange ones can be pressed next. */
 export default function LeadTracks({ tracks, busy, onStep, onClear }: { tracks: Track[]; busy: boolean; onStep: (s: Step) => void; onClear: (c: TrackClear) => void }) {
   return (
-    <section aria-label="Status" data-lead-status className="mt-4 space-y-2 rounded-xl border border-line bg-panel px-3 py-2">
+    <section aria-label="Status" data-lead-status className={`mt-4 space-y-2 ${panel} px-3 py-2`}>
       {tracks.map((t) => (
         <div key={t.channel} data-track={t.channel} className="flex flex-wrap items-center">
           <h3 className="w-auto text-xs font-semibold text-muted sm:w-20 sm:shrink-0">{t.label}</h3>

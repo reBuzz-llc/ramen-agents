@@ -21,7 +21,7 @@ describe("the × on a status chip", () => {
     await writeLead(db, tenantId, { id }, emailSteps({ email_status: "Ready to Send Email" })[0].fields, OLU); // Mark email sent
     const sent = await getLead(db, tenantId, { id });
     expect(sent).toMatchObject({ email_status: "Email Sent", result: "Emailed", sent_by: ["Olu"] });
-    expect(emailSteps(sent!).map((s) => s.label)).toEqual(["Replied", "Won", "Lost", "Bounced"]);
+    expect(emailSteps(sent!).map((s) => s.label)).toEqual(["Replied", "Meeting booked", "Paid", "Lost", "Bounced"]);
     const before = (await historyOf(db, tenantId, id)).length;
     const r = await clearStatus(db, tenantId, id, "email_status", OLU);
     expect(r.ok && r.cleared.sort()).toEqual(["email_status", "result", "result_date", "sent_at", "sent_by"]);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, type RefObject } from "react";
+import { copyText } from "@/app/_ui/copy-text";
 import { hasPictures, isDocsPaste, PICTURES_NOTE } from "@/lib/rich-text";
 
 /** The cleaner loads on the first paste, so the board does not carry it. */
@@ -65,11 +66,6 @@ export async function copyRich(html: string, plain: string): Promise<boolean> {
     await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([plain], { type: "text/plain" }) })]);
     return true;
   } catch {
-    try {
-      await navigator.clipboard.writeText(plain);
-      return true;
-    } catch {
-      return false;
-    }
+    return copyText(plain);
   }
 }

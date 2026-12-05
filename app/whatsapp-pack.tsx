@@ -1,14 +1,21 @@
 "use client";
 
+import { StatusNote } from "@/app/_ui/status-note";
+import { EmptyNote } from "@/app/_ui/empty-note";
+import { copyAndSay } from "@/app/_ui/copy-text";
 import { withSample } from "@/lib/sample-site";
 import { SampleHeld, SampleLine } from "./send-pack";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { HELD_LINE, type HeldLead } from "@/lib/held-drafts";
+import type { HeldLead } from "@/lib/held-drafts";
+import type { WaitingOther } from "@/lib/cross-channel";
+import CheckNote from "./check-note";
+import WaitingOtherList from "./waiting-other";
 import type { WaLead } from "@/lib/whatsapp-pack";
 import { doneLine, type Budget } from "@/lib/send-goals";
 import DraftBox from "./draft-box";
+import { panel } from "@/lib/ui-classes";
+import { OpenLead } from "@/app/_ui/lead-panel/host";
 
 async function post(body: Record<string, unknown>): Promise<{ ok: boolean; error?: string; added?: number }> {
   try {
@@ -28,7 +35,7 @@ const shownNumber = (l: WaLead) => {
 const btn = "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold disabled:opacity-50";
 
 /** The pack's WhatsApp tab: check numbers, then send to the verified ones. */
-export default function WhatsAppPack({ checks, send, held = [], size, today }: { checks: WaLead[]; send: WaLead[]; held?: HeldLead[]; size: number; today: Budget }) {
+export default function WhatsAppPack({ checks, send, held = [], waiting = [], size, today }: { checks: WaLead[]; send: WaLead[]; held?: HeldLead[]; waiting?: WaitingOther[]; size: number; today: Budget }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
@@ -43,12 +50,7 @@ export default function WhatsAppPack({ checks, send, held = [], size, today }: {
     router.refresh();
   };
   const copy = async (l: WaLead) => {
-    try {
-      await navigator.clipboard.writeText(withSample(msgOf(l) ?? "", l.sample));
-      setNote(`${l.business}: message copied.`);
-    } catch {
-      setNote("Copy failed: open the lead and select the message.");
-    }
+    await copyAndSay(withSample(msgOf(l) ?? "", l.sample), setNote, `${l.business}: message copied.`, "Copy failed: open the lead and select the message.");
   };
   const ready = send.filter((l) => l.draft);
   const coming = send.filter((l) => !l.draft);
@@ -56,38 +58,39 @@ export default function WhatsAppPack({ checks, send, held = [], size, today }: {
   return (
     <div>
       {note ? (
-        <p role="status" className="mt-2 text-sm">
+        <StatusNote className="mt-2">
           {note}
-        </p>
+        </StatusNote>
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-3">
         <h3 className="font-semibold">
           Send on WhatsApp{" "}
           <span data-sent-today className="text-sm font-normal text-muted tabular-nums">
-            · {today.sent} of {today.goal} sent today
+            · {today.sent} of {today.goal} sent today (your limit)
           </span>
         </h3>
       </div>
       <p className="mt-1 text-sm text-muted">
-        Verified numbers with a message ready. Copy it, open the chat, send it from WhatsApp, then Mark WhatsApp sent. Today&apos;s goal: {today.goal} each.
+        Verified numbers with a message ready. Copy it, open the chat, send it from WhatsApp, then Mark WhatsApp sent. Your limit: {today.goal} a day{today.week ? `, ${today.week.goal} a week` : ""}.
       </p>
       {today.left <= 0 ? (
         <p data-goal-done className="mt-3 rounded-lg bg-good/10 px-3 py-2 text-sm font-semibold">
-          {doneLine(today.goal)}
+          {today.week && today.week.sent >= today.week.goal && today.sent < today.goal ? `This week's limit of ${today.week.goal} is reached. Send no more this week.` : doneLine(today.goal)}
         </p>
       ) : null}
-      {ready.length === 0 ? (
-        <p className="mt-3 rounded-xl border border-line bg-panel p-4 text-sm text-muted">Nothing ready to send yet: check numbers below, and the agents draft for the verified ones.</p>
+      {today.left <= 0 ? null : ready.length === 0 ? (
+        <EmptyNote border className="mt-3">Nothing ready to send yet: check numbers below, and the agents draft for the verified ones.</EmptyNote>
       ) : (
         <ol className="mt-3 space-y-2">
           {ready.map((l) => (
-            <li key={l.id} className="rounded-xl border border-line bg-panel p-3 text-sm">
+            <li key={l.id} className={`${panel} p-3 text-sm`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold">{l.business}</span>
                 <span className="text-xs text-muted tabular-nums">{shownNumber(l)}</span>
               </div>
               {l.sample ? <SampleLine url={l.sample} /> : l.sampleHeld ? <SampleHeld /> : null}
+              <CheckNote words={edited[l.id] === undefined ? l.checks : []} />
               <DraftBox
                 leadId={l.id}
                 field="draft_whatsapp"
@@ -110,9 +113,9 @@ export default function WhatsAppPack({ checks, send, held = [], size, today }: {
                 <button type="button" disabled={busy === l.id} onClick={() => act(l.id, { action: "sent", id: l.id }, `${l.business}: WhatsApp sent.`)} className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>
                   Mark WhatsApp sent
                 </button>
-                <Link href={`/leads?tab=board&lead=${l.id}`} className="text-sm text-accent-ink hover:underline">
+                <OpenLead id={l.id} className="text-sm text-accent-ink hover:underline">
                   Open the lead
-                </Link>
+                </OpenLead>
               </div>
             </li>
           ))}
@@ -121,15 +124,16 @@ export default function WhatsAppPack({ checks, send, held = [], size, today }: {
       {held.length ? (
         <ul className="mt-3 space-y-2" aria-label="Held drafts" data-held-drafts>
           {held.map((l) => (
-            <li key={l.id} className="rounded-xl border border-line bg-panel p-3 text-sm">
-              <Link href={`/leads?tab=board&lead=${l.id}`} className="font-semibold hover:underline">
+            <li key={l.id} className={`${panel} p-3 text-sm`}>
+              <OpenLead id={l.id} className="font-semibold hover:underline">
                 {l.business}
-              </Link>
-              <p className="mt-1 text-muted">{HELD_LINE}</p>
+              </OpenLead>
+              <p className="mt-1 text-muted">{l.reason}</p>
             </li>
           ))}
         </ul>
       ) : null}
+      <WaitingOtherList rows={waiting} channel="whatsapp" />
       {coming.length ? (
         <p className="mt-2 text-sm text-muted">
           Verified, draft coming: {coming.map((l) => l.business).join(" · ")}. The agents write these next.
@@ -151,7 +155,7 @@ export default function WhatsAppPack({ checks, send, held = [], size, today }: {
         WhatsApp: False number. Nobody else gets these numbers while you hold them.
       </p>
       {checks.length === 0 ? (
-        <p className="mt-3 rounded-xl border border-line bg-panel p-4 text-sm text-muted">No numbers to check. Take some to start.</p>
+        <EmptyNote border className="mt-3">No numbers to check. Take some to start.</EmptyNote>
       ) : (
         <ul className="mt-3 divide-y divide-line rounded-xl border border-line text-sm">
           {checks.map((l) => (

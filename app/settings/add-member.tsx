@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { copyText, signInLink } from "@/lib/team-text";
 import { PendingButton } from "../ui";
+import { copyText as copyToClipboard } from "@/app/_ui/copy-text";
 import { control, fieldLabel, helper, sectionTitle } from "@/lib/ui-classes";
 
 async function post(body: object): Promise<{ ok: boolean; error?: string; member?: { email: string } }> {
@@ -84,12 +85,7 @@ export default function AddMember({ canAddManager, ownerName = "" }: { canAddMan
 export function CopySignIn({ email, name = "", ownerName = "" }: { email: string; name?: string; ownerName?: string }) {
   const [done, setDone] = useState<"" | "invite" | "link" | "failed">("");
   const copy = async (what: "invite" | "link") => {
-    try {
-      await navigator.clipboard.writeText(what === "invite" ? copyText(window.location.origin, { email, name, ownerName }) : signInLink(window.location.origin));
-      setDone(what);
-    } catch {
-      setDone("failed");
-    }
+    setDone((await copyToClipboard(what === "invite" ? copyText(window.location.origin, { email, name, ownerName }) : signInLink(window.location.origin))) ? what : "failed");
     setTimeout(() => setDone(""), 2500);
   };
   const icon = (

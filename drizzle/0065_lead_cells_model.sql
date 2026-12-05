@@ -1,0 +1,1 @@
+ALTER TABLE "lead_cells" ADD COLUMN "model" text;

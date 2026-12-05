@@ -16,15 +16,22 @@ export const fail = (status: number, code: string, message: string, extra: objec
 export async function metered(d: Db, key: ApiKey, payload: unknown, headers: Record<string, string> = {}): Promise<NextResponse> {
   const text = JSON.stringify(payload);
   const bytes = Buffer.byteLength(text);
-  await countRead(d, key.id, bytes, false, key.route);
+  await counted(countRead(d, key.id, bytes, false, key.route));
   return new NextResponse(text, { status: 200, headers: { "content-type": "application/json", "x-peek-bytes": String(bytes), ...headers } });
 }
 
 /** 304 Not Modified for a reader whose If-None-Match is the board's current ETag: nothing travels. */
 export async function notModified(d: Db, key: ApiKey, etag: string): Promise<NextResponse> {
-  await countRead(d, key.id, 0, true, key.route);
+  await counted(countRead(d, key.id, 0, true, key.route));
   return new NextResponse(null, { status: 304, headers: { etag, "x-peek-bytes": "0" } });
 }
+
+/** A count never slows an answer where the server lives on (the Mac): it is not waited for. Where a process may end with its
+ *  answer (Vercel), and in the tests, it is. */
+const counted = async (count: Promise<void>): Promise<void> => {
+  if (process.env.VERCEL || process.env.NODE_ENV === "test") await count;
+  else void count.catch(() => undefined);
+};
 
 /** A request's route as counted: the method and the path, ids and numbers as :id and :n, a photo's name as :name. */
 export function routeOf(req: Request): string {
@@ -35,17 +42,24 @@ export function routeOf(req: Request): string {
   return `${req.method} ${p}`.slice(0, 120);
 }
 
+/** Add to a key's count for one route today: each request is counted once, at the key check (reads and writes), and a
+ *  metered answer adds its bytes and 304s. A failed count never fails the request. */
+export async function countRoute(d: Db, keyId: string, route: string, add: { requests?: number; notModified?: number; bytes?: number }) {
+  const day = new Date().toISOString().slice(0, 10);
+  const r = add.requests ?? 0, n = add.notModified ?? 0, b = add.bytes ?? 0;
+  await d
+    .insert(apiKeyRoutes)
+    .values({ keyId, day, route, requests: r, notModified: n, bytes: b })
+    .onConflictDoUpdate({
+      target: [apiKeyRoutes.keyId, apiKeyRoutes.day, apiKeyRoutes.route],
+      set: { requests: sql`${apiKeyRoutes.requests} + ${r}`, notModified: sql`${apiKeyRoutes.notModified} + ${n}`, bytes: sql`${apiKeyRoutes.bytes} + ${b}` },
+    })
+    .catch((err) => console.error("[meter]", err instanceof Error ? err.message : err));
+}
+
 export async function countRead(d: Db, keyId: string, bytes: number, notMod: boolean, route?: string) {
   const day = new Date().toISOString().slice(0, 10);
-  if (route)
-    await d
-      .insert(apiKeyRoutes)
-      .values({ keyId, day, route, requests: 1, notModified: notMod ? 1 : 0, bytes })
-      .onConflictDoUpdate({
-        target: [apiKeyRoutes.keyId, apiKeyRoutes.day, apiKeyRoutes.route],
-        set: { requests: sql`${apiKeyRoutes.requests} + 1`, notModified: sql`${apiKeyRoutes.notModified} + ${notMod ? 1 : 0}`, bytes: sql`${apiKeyRoutes.bytes} + ${bytes}` },
-      })
-      .catch((err) => console.error("[meter]", err instanceof Error ? err.message : err));
+  const onRoute = route ? countRoute(d, keyId, route, { notModified: notMod ? 1 : 0, bytes }) : null;
   await d
     .insert(apiKeyDays)
     .values({ keyId, day, requests: 1, notModified: notMod ? 1 : 0, bytes })
@@ -54,6 +68,7 @@ export async function countRead(d: Db, keyId: string, bytes: number, notMod: boo
       set: { requests: sql`${apiKeyDays.requests} + 1`, notModified: sql`${apiKeyDays.notModified} + ${notMod ? 1 : 0}`, bytes: sql`${apiKeyDays.bytes} + ${bytes}` },
     })
     .catch((err) => console.error("[meter]", err instanceof Error ? err.message : err));
+  await onRoute;
 }
 
 export async function keyed(req: Request, scope: Scope): Promise<{ d: Db; key: ApiKey } | { res: NextResponse }> {
@@ -62,7 +77,10 @@ export async function keyed(req: Request, scope: Scope): Promise<{ d: Db; key: A
   const key = await keyFor(d, req.headers.get("authorization"));
   if (!key) return { res: fail(401, "unauthorized", "that key is not active") };
   if (!key.scopes.includes(scope)) return { res: fail(403, "missing_scope", `this key has no ${scope}`) };
-  return { d, key: { ...key, route: routeOf(req) } };
+  const route = routeOf(req);
+  // every request on its route, not awaited: the count never slows or fails the request
+  void countRoute(d, key.id, route, { requests: 1 });
+  return { d, key: { ...key, route } };
 }
 
 /** A key always writes as a bot: the agent named in the write (an engine key writes for many), else the key's name. */

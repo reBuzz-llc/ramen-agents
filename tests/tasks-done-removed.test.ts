@@ -22,7 +22,7 @@ describe("Tasks done is gone", () => {
   });
 
   it("no page, export or setting shows it", () => {
-    for (const f of ["app/settings/company/page.tsx", "app/settings/rates/page.tsx", "app/guide/page.tsx", "app/leaderboard/page.tsx", "app/week/statement/[userId]/page.tsx", "app/api/statement/route.ts", "app/api/settings/route.ts"])
+    for (const f of ["app/settings/company/page.tsx", "app/settings/rates/page.tsx", "app/settings/guide/page.tsx", "app/week/board-parts.tsx", "app/week/page.tsx", "app/week/statement/[userId]/page.tsx", "app/api/statement/route.ts", "app/api/settings/route.ts"])
       expect(read(f)).not.toMatch(/tasksDone|Tasks done|tasks done|Task done/);
   });
 });

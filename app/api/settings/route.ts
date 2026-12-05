@@ -17,7 +17,7 @@ import { sectionOf } from "@/lib/settings-nav";
 import { addDays, canSetRate, dayOf, money, rateLocks, rateOn, rateToWrite } from "@/lib/rates";
 import { displayName } from "@/lib/display-name";
 import { withOffBoard } from "@/lib/team-board";
-import { goalFromForm, goalsOf, validTimeZone } from "@/lib/send-goals";
+import { personGoalsFromForm, validTimeZone } from "@/lib/send-goals";
 import { worldBase } from "@/lib/world-share";
 import { EXTRAS, OUTCOMES } from "@/lib/leaderboard";
 import { settingsAction } from "@/lib/own";
@@ -59,22 +59,14 @@ async function handle(req: Request): Promise<Response> {
     await updateSettings(d, g.who.tenantId, () => ({ keyResults: s.keyResults }));
     return back(req, "This week's key results saved.");
   }
-  if (action === "sendGoals") {
-    // daily send goals per person and the time zone their day starts in: the owner's
+  if (action === "timezone") {
+    // the time zone the company's day starts in (send limits, reports): the owner's
     const g = await guard("settings.rates");
     if ("res" in g) return g.res;
     const tz = String(form.get("timezone") ?? "").trim();
     if (tz && !validTimeZone(tz)) return back(req, `"${tz.slice(0, 60)}" is not a time zone name: pick one from the list, like Europe/Berlin or UTC.`);
-    const s = await settingsOf(d, g.who.tenantId);
-    const before = goalsOf(s);
-    const next = { email: goalFromForm(form.get("daily_email_goal")), whatsapp: goalFromForm(form.get("daily_whatsapp_goal")) };
-    const after = goalsOf({ sendGoals: next });
-    // a change of the numbers (not a re-save) shows each person a banner once
-    const changed = before.email !== after.email || before.whatsapp !== after.whatsapp;
-    s.sendGoals = { ...next, changedAt: changed ? new Date().toISOString() : s.sendGoals?.changedAt };
-    s.timezone = tz || undefined;
-    await updateSettings(d, g.who.tenantId, () => ({ sendGoals: s.sendGoals, timezone: s.timezone }));
-    return back(req, "Daily send goals saved. They apply from the next Fill my pack or Mark sent.");
+    await updateSettings(d, g.who.tenantId, () => ({ timezone: tz || undefined }));
+    return back(req, tz ? `Time zone saved: the day starts at midnight in ${tz}.` : "Time zone cleared: the day follows the server's clock.");
   }
   // the company's own features' Settings (lib/own.ts): their answer, or null when the action is not theirs
   const own = await settingsAction(d, action, form);
@@ -210,7 +202,7 @@ async function handle(req: Request): Promise<Response> {
     const [target] = await d.select({ id: users.id }).from(users).where(and(eq(users.tenantId, g.who.tenantId), eq(users.id, userId)));
     if (!target) return back(req, "No such person.");
     await d.update(users).set({ name }).where(and(eq(users.tenantId, g.who.tenantId), eq(users.id, userId)));
-    return back(req, `Name saved: ${name}. It shows on packs, Sent by, statements and This week from now on.`);
+    return back(req, `Name saved: ${name}. It shows on packs, Sent by, statements and the Leaderboard from now on.`);
   }
   if (action === "role") {
     const g = await guard("users.manage");
@@ -220,6 +212,20 @@ async function handle(req: Request): Promise<Response> {
     if (!target || !["manager", "member"].includes(to) || !canSetRole({ id: g.who.userId, role: g.who.role }, target, to)) return back(req, "That role change is not allowed.");
     await d.update(users).set({ role: to }).where(and(eq(users.tenantId, g.who.tenantId), eq(users.id, target.id)));
     return back(req, "Role changed.");
+  }
+  if (action === "personGoals") {
+    // each person's own send limits, in place of the default where set: the owner's
+    const g = await guard("settings.rates");
+    if ("res" in g) return g.res;
+    const team = await d.select({ id: users.id }).from(users).where(eq(users.tenantId, g.who.tenantId));
+    const people = personGoalsFromForm(form, team.map((u) => u.id));
+    const s = await settingsOf(d, g.who.tenantId);
+    // the agents see when the limits changed (/v1/settings/send-goals limitsChangedAt); a re-save of the same numbers is no change
+    const changed = JSON.stringify(s.sendGoals?.people ?? {}) !== JSON.stringify(people);
+    s.sendGoals = { ...s.sendGoals, people, limitsChangedAt: changed ? new Date().toISOString() : s.sendGoals?.limitsChangedAt };
+    await updateSettings(d, g.who.tenantId, () => ({ sendGoals: s.sendGoals }));
+    const n = Object.keys(people).length;
+    return back(req, n ? `Send limits saved for ${n} ${n === 1 ? "person" : "people"}; an empty box keeps the default.` : "Send limits cleared: everyone has the default.");
   }
   if (action === "memberRate") {
     const g = await guard("rates.members");

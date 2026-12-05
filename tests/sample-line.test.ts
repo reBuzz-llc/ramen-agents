@@ -78,13 +78,13 @@ describe("the line on the database", () => {
   it("the queue in order, a facts change re-rendered at once with the old copy kept as a version, a copy change listed as recopy", async () => {
     const { db, tenant, owner, OLU, mk } = await setup();
     const backlog = await mk("Old Taqueria");
-    const packed = await mk("Packed Tacos");
+    const packed = await mk("Taken Burritos");
     const replied = await mk("Replied Tacos");
     await writeLead(db, tenant.id, { id: replied }, { result: "Replied" }, OLU);
     await accept(db, tenant.id, packed, owner.id);
     await mk("Has Site", { website: "https://hassite.example" });
     const q = await sampleQueue(db, tenant.id, 10, NOMAP);
-    expect(q.map((i) => [i.reason, i.facts.business])).toEqual([["pack", "Packed Tacos"], ["replied", "Replied Tacos"], ["backlog", "Old Taqueria"]]);
+    expect(q.map((i) => [i.reason, i.facts.business])).toEqual([["pack", "Taken Burritos"], ["replied", "Replied Tacos"], ["backlog", "Old Taqueria"]]);
     expect(q[0]).toMatchObject({ family: "eat", sampleId: null, facts: { rating: "4.6", reviews: 212, open: "Open 7 days", kind: "Mexican restaurant" } });
     expect((await sampleQueue(db, tenant.id, 1, NOMAP)).map((i) => i.reason)).toEqual(["pack"]);
 

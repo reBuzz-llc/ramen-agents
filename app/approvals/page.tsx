@@ -3,8 +3,8 @@ import { db } from "@/lib/db";
 import { asksForOwner, listBenches } from "@/lib/owner-asks";
 import { pageMe } from "@/lib/page-me";
 import { can } from "@/lib/roles";
-import { pageLead, pageTitle } from "@/lib/ui-classes";
 import ApprovalsView from "./approvals-view";
+import { PageHeader } from "@/app/_ui/page-header";
 
 export const metadata = { title: "Approvals · Productive Peek", robots: { index: false } };
 
@@ -18,8 +18,7 @@ export default async function ApprovalsPage(props: { searchParams: Promise<Recor
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   return (
     <>
-      <h1 className={pageTitle}>Approvals</h1>
-      <p className={pageLead}>Nothing here happens until you press. A post goes out only with the exact words and place you approved, once.</p>
+      <PageHeader title="Approvals" lead="Nothing here happens until you press. A post goes out only with the exact words and place you approved, once." />
       <ApprovalsView asks={asks} benches={benches} focusAsk={one(sp.ask)} focusBench={one(sp.bench)} />
     </>
   );

@@ -1,13 +1,14 @@
+import { EmptyNote } from "@/app/_ui/empty-note";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageMe } from "@/lib/page-me";
 import { dayBounds, logOf, logProject, shiftDay } from "@/lib/project-log";
 import { hhmm } from "@/lib/timesheet";
+import { formatTime } from "@/lib/format";
+import { pageTitle, panel } from "@/lib/ui-classes";
 
 export const metadata = { title: "Project log · Productive Peek" };
-
-const time = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 // A project's day as a client-readable log: every "Now doing…" update in order, the time on it, and a PDF for the client.
 export default async function ProjectLogPage(props: PageProps<"/projects/[id]">) {
@@ -25,7 +26,7 @@ export default async function ProjectLogPage(props: PageProps<"/projects/[id]">)
         ← Clock
       </Link>
       <p className="text-sm text-muted">Project log</p>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">
+      <h1 className={pageTitle}>
         {project.name} {project.client ? <span className="text-base font-normal text-muted">for {project.client}</span> : null}
       </h1>
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -44,10 +45,10 @@ export default async function ProjectLogPage(props: PageProps<"/projects/[id]">)
         {hhmm(log.minutes)} on this project · {log.lines.length} {log.lines.length === 1 ? "update" : "updates"}. Text only: no pay, no screenshots.
       </p>
       {log.lines.length ? (
-        <ol className="mt-4 divide-y divide-line rounded-xl border border-line bg-panel">
+        <ol className={`mt-4 divide-y divide-line ${panel}`}>
           {log.lines.map((l, i) => (
             <li key={i} className="flex gap-3 px-4 py-2 text-sm">
-              <span className="shrink-0 text-muted tabular-nums">{time(l.at)}</span>
+              <span className="shrink-0 text-muted tabular-nums">{formatTime(l.at)}</span>
               <span>
                 <b className="font-medium">{l.name}</b> {l.text}
               </span>
@@ -55,7 +56,7 @@ export default async function ProjectLogPage(props: PageProps<"/projects/[id]">)
           ))}
         </ol>
       ) : (
-        <p className="mt-4 rounded-xl bg-panel p-4 text-sm text-muted">No updates were posted on this project this day.</p>
+        <EmptyNote className="mt-4">No updates were posted on this project this day.</EmptyNote>
       )}
     </div>
   );

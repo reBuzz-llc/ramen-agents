@@ -12,6 +12,7 @@ import { startDayOf, weekStart } from "@/lib/week";
 import { addDay, clockIn, dayStartOf, stampIn } from "@/lib/periods";
 import { displayName } from "@/lib/display-name";
 import ClockFix from "./clock-fix";
+import { pageTitle } from "@/lib/ui-classes";
 
 export const metadata = { title: "Statement · Productive Peek" };
 
@@ -57,7 +58,7 @@ export default async function StatementPage(props: PageProps<"/week/statement/[u
       <Link href="/week" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-ink hover:underline">
         ← Back to the period view
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Statement: {displayName(person.name, person.email)}</h1>
+      <h1 className={pageTitle}>Statement: {displayName(person.name, person.email)}</h1>
       <p className="mt-1 text-sm text-muted">Week of {week} · {s.approved ? `approved by ${s.approved.by} on ${s.approved.at.slice(0, 10)} (frozen)` : "draft: it changes until approved"}</p>
       <table className="mt-6 w-full text-sm">
         <tbody className="divide-y divide-line">

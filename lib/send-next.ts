@@ -9,7 +9,9 @@ import { withFirstLink } from "./lead-sends";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import { claims, leadLists, leads, users } from "./db/schema";
-import { HELD_LINE, heldIds } from "./held-drafts";
+import { listData } from "./row-cache";
+import { lastSendSql, otherChannel, WAIT_DAYS } from "./cross-channel";
+import { heldIds } from "./held-drafts";
 import { attachmentNames } from "./lead-queue";
 
 export type SendNextRow = {
@@ -50,8 +52,9 @@ export async function saveList(db: Db, tenantId: string, name: string, data: Rec
 }
 
 async function pushed(db: Db, tenantId: string): Promise<{ source: SendNext["source"]; data: Record<string, unknown> } | null> {
-  const [l] = await db.select().from(leadLists).where(and(eq(leadLists.tenantId, tenantId), eq(leadLists.name, "send-next")));
-  if (l) return { source: "validator", data: l.data };
+  // read in full only when it changed (lib/row-cache.ts)
+  const data = await listData(db, tenantId, "send-next");
+  if (data) return { source: "validator", data };
   const file = process.env.SEND_NEXT_FILE?.trim();
   if (!file) return null;
   try {
@@ -73,6 +76,9 @@ const columns = {
   draft: leads.draftEmail,
   sample: leads.sampleUrl,
   emailStatus: leads.emailStatus,
+  whatsappStatus: leads.whatsappStatus,
+  result: leads.result,
+  lastSend: lastSendSql,
   takenId: claims.userId,
   takenName: sql<string | null>`coalesce(nullif(trim(${users.name}), ''), split_part(${users.email}, '@', 1))`,
 };
@@ -127,18 +133,34 @@ async function sendNextRows(db: Db, tenantId: string): Promise<SendNext> {
       .map((x) => ({ r: byKey.get(idOf(x)), note: String(x.note ?? "") }))
       .filter((x) => x.r && x.r.emailStatus !== "Email Sent")
       .map((x) => shape(x.r!, x.note));
-    const onHold = await heldIds(db, tenantId, open.map((r) => r.id));
-    const shown = open.filter((r) => !onHold.has(r.id));
+    // a lead messaged on WhatsApp in the last days waits before an email, and says when it becomes free
+    const waits = new Map<string, string>();
+    for (const x of next) {
+      const r = byKey.get(idOf(x));
+      const o = r && otherChannel({ emailStatus: r.emailStatus, whatsappStatus: r.whatsappStatus, result: r.result, lastSend: r.lastSend, hasEmail: true, hasNumber: true });
+      if (r && o?.channel === "email" && !o.free) waits.set(r.id, o.freeAt ? `WhatsApp message sent: free to email from ${o.freeAt.slice(0, 10)} (${WAIT_DAYS} days after the last send).` : "WhatsApp message sent on an unknown date: not free to email.");
+    }
+    const onHold = await heldIds(db, tenantId, open.map((r) => r.id), "email");
+    const shown = open.filter((r) => !onHold.has(r.id) && !waits.has(r.id));
     return {
       source: list.source,
       generatedAt: typeof list.data.generated_at === "string" ? list.data.generated_at : null,
       rows: shown,
-      held: [...open.filter((r) => onHold.has(r.id)).map((r) => ({ business: r.business, reason: HELD_LINE })), ...held.map((h) => ({ business: String(h.name ?? h.id ?? ""), reason: String(h.reason ?? "") })).filter((h) => h.business)],
+      held: [...open.filter((r) => onHold.has(r.id)).map((r) => ({ business: r.business, reason: onHold.get(r.id)! })), ...open.filter((r) => waits.has(r.id) && !onHold.has(r.id)).map((r) => ({ business: r.business, reason: waits.get(r.id)! })), ...held.map((h) => ({ business: String(h.name ?? h.id ?? ""), reason: String(h.reason ?? "") })).filter((h) => h.business)],
       missing: next.filter((x) => !byKey.has(idOf(x))).length,
     };
   }
 
   return { source: "none", generatedAt: null, rows: [], held: [], missing: 0 };
+}
+
+/** Send next as it was pushed: its lead ids in order, its own generated_at, and when it was pushed (null from the file). */
+export async function sendNextSource(db: Db, tenantId: string): Promise<{ ids: string[]; generatedAt: string | null; pushedAt: Date | null } | null> {
+  const list = await pushed(db, tenantId);
+  if (!list) return null;
+  const [l] = list.source === "validator" ? await db.select({ at: leadLists.updatedAt }).from(leadLists).where(and(eq(leadLists.tenantId, tenantId), eq(leadLists.name, "send-next"))) : [];
+  const next = (Array.isArray(list.data.next) ? list.data.next : []) as Item[];
+  return { ids: next.map(idOf).filter(isUuid).map(UUID_DASHED), generatedAt: typeof list.data.generated_at === "string" ? list.data.generated_at : null, pushedAt: l?.at ?? null };
 }
 
 /** The leads Send next names, best first, as Peek ids: the order other queues borrow. */

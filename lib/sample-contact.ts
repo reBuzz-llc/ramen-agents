@@ -106,7 +106,11 @@ export function contactProblems(page: string, c: Contact): string[] {
   let body = page.slice(0, cut);
   const contact = page.slice(cut);
   const phones = new Set([c.phone ?? []].flat().map(digits).filter((d) => d.length >= 7));
-  const notOurs = `the page shows a phone number that is not the business's (only the one ${c.phoneWhere ?? "on its row"})`;
+  // the refusal says what to do: with no number Peek can trust, how one gets there; with one, which number it is
+  const allowed = [c.phone ?? []].flat().map((x) => x.trim()).filter((x) => digits(x).length >= 7);
+  const notOurs = allowed.length
+    ? `the page shows a phone number that is not the business's: use only ${allowed[0]} (the one ${c.phoneWhere ?? "on its row"})`
+    : "the page shows a phone number Peek cannot confirm: a person fills the lead's Phone cell first, or the Validator records the number as checked in site_facts.phone_checked; until then the page shows no phone";
   if (c.headerCall) {
     const hdr = /<header\b[\s\S]*?<\/header>/i.exec(body);
     if (hdr) {

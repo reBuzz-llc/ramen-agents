@@ -141,7 +141,7 @@ function Editor({ p, today, onClose, ownerName }: { p: Person; today: string; on
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="hidden" name="offBoardTouched" value="1" />
             <input type="checkbox" name="offBoard" value="1" defaultChecked={!!p.offBoard} className="size-5" />
-            Not on the team board: left off This week&apos;s lists, its totals and the leaderboard (their statement and queue stay)
+            Not on the team board: left off the Leaderboard and its totals (their statement and queue stay)
           </label>
         ) : null}
         {p.may.rate && cur ? (
@@ -257,7 +257,7 @@ export default function PeopleList({ people, today, ownerName }: { people: Perso
             </div>
             {p.nameMissing && p.active && !isOpen ? (
               <p data-name-missing className="mt-2 rounded-lg border-l-4 border-accent bg-bg px-3 py-2 text-sm">
-                <span className="font-semibold">Name missing:</span> shows as &ldquo;{p.label}&rdquo; on packs, Sent by, statements and This week.{p.isMe ? " This is you." : ""}
+                <span className="font-semibold">Name missing:</span> shows as &ldquo;{p.label}&rdquo; on packs, Sent by, statements and the Leaderboard.{p.isMe ? " This is you." : ""}
                 {editable ? " Edit to add it." : ""}
               </p>
             ) : null}

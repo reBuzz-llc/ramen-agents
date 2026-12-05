@@ -5,15 +5,15 @@
   {
    "name": "only the lead's own words changed",
    "row": {
-    "business": "Little Scholars Child Development Center",
-    "contact": "Maria Lopez",
-    "city": "Brooklyn",
+    "business": "Acorn Steps Child Development Center",
+    "contact": "Mirelle Sandoz",
+    "city": "Northfield",
     "website": "",
     "package": "Starter Website",
     "pain_point": "Pain point: no website of its own; parents find only the Google listing.\nThey can try: ...\nWe propose: Starter Website."
    },
-   "before": "Hello Little Scholars Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
-   "after": "Hello Maria,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
+   "before": "Hello Acorn Steps Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
+   "after": "Hello Mirelle,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
    "ratio": 0.0071,
    "small_fix": true,
    "group": "Starter Website",
@@ -23,20 +23,20 @@
    "placeholders": [
     "<contact>"
    ],
-   "text_key": "569ad4c3633ea9e992db7e0064a82843d7a22aa8845d7be3b48d50ac4ddac7ed"
+   "text_key": "d92e819df1da0680e18d1b28f45349ff13938956692acf8c242b051043f1770f"
   },
   {
    "name": "one word changed is a small fix",
    "row": {
-    "business": "Little Scholars Child Development Center",
-    "contact": "Maria Lopez",
-    "city": "Brooklyn",
+    "business": "Acorn Steps Child Development Center",
+    "contact": "Mirelle Sandoz",
+    "city": "Northfield",
     "website": "",
     "package": "Starter Website",
     "pain_point": "Pain point: no website of its own; parents find only the Google listing.\nThey can try: ...\nWe propose: Starter Website."
    },
-   "before": "Hello Little Scholars Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
-   "after": "Hello Little Scholars Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a quick online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
+   "before": "Hello Acorn Steps Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
+   "after": "Hello Acorn Steps Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a quick online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
    "ratio": 0.0141,
    "small_fix": true,
    "group": "Starter Website",
@@ -46,20 +46,20 @@
    "placeholders": [
     "<business>"
    ],
-   "text_key": "bc615c74e39dd047ff487cdeb67de9bc2b92a122f3773a8cebd01202df0a8fd6"
+   "text_key": "e38348dad7b234fef1c9a0dbb12ba5cbfaedd2f43d98b70f9ec19e32a37a8d9a"
   },
   {
    "name": "a rewrite is a proposal; its template carries placeholders",
    "row": {
-    "business": "Little Scholars Child Development Center",
-    "contact": "Maria Lopez",
-    "city": "Brooklyn",
+    "business": "Acorn Steps Child Development Center",
+    "contact": "Mirelle Sandoz",
+    "city": "Northfield",
     "website": "",
     "package": "Starter Website",
     "pain_point": "Pain point: no website of its own; parents find only the Google listing.\nThey can try: ...\nWe propose: Starter Website."
    },
-   "before": "Hello Little Scholars Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
-   "after": "Hi Maria,\nI'm Rosa from Acme Sites. Parents in Brooklyn searching for Little Scholars Child Development Center only find your Google listing, no website of its own; parents find only the Google listing.\nWe build free sample websites for child-care centers: we make yours first, show it to you in a 15-minute online meeting, and you decide.\nWould Tuesday or Thursday afternoon suit you?\nRegards,\nAnna\n-- Acme Sites",
+   "before": "Hello Acorn Steps Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
+   "after": "Hi Mirelle,\nI'm Rosa from Acme Sites. Parents in Northfield searching for Acorn Steps Child Development Center only find your Google listing, no website of its own; parents find only the Google listing.\nWe build free sample websites for child-care centers: we make yours first, show it to you in a 15-minute online meeting, and you decide.\nWould Tuesday or Thursday afternoon suit you?\nRegards,\nAnna\n-- Acme Sites",
    "ratio": 0.5188,
    "small_fix": false,
    "group": "Starter Website",
@@ -72,20 +72,20 @@
     "<city>",
     "<contact>"
    ],
-   "text_key": "10824a8b7b99d109c25f4c5f900c1112a72b77b0598e69ff2e8c53f36ca96e3a"
+   "text_key": "0e9677e2ce6fedb128553323f5f5bddf09d95e01baa6c3f4231bef6a6f5e7511"
   },
   {
    "name": "another package is its own group",
    "row": {
-    "business": "Little Scholars Child Development Center",
-    "contact": "Maria Lopez",
-    "city": "Brooklyn",
-    "website": "https://littlescholars.example",
+    "business": "Acorn Steps Child Development Center",
+    "contact": "Mirelle Sandoz",
+    "city": "Northfield",
+    "website": "https://acornsteps.example",
     "package": "SMB Website Care Retainer",
     "pain_point": "Pain point: no website of its own; parents find only the Google listing.\nThey can try: ...\nWe propose: Starter Website."
    },
-   "before": "Hello Little Scholars Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
-   "after": "Hi Maria,\nI'm Rosa from Acme Sites. Parents in Brooklyn searching for Little Scholars Child Development Center only find your Google listing, no website of its own; parents find only the Google listing.\nWe build free sample websites for child-care centers: we make yours first, show it to you in a 15-minute online meeting, and you decide.\nWould Tuesday or Thursday afternoon suit you?\nRegards,\nAnna\n-- Acme Sites",
+   "before": "Hello Acorn Steps Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
+   "after": "Hi Mirelle,\nI'm Rosa from Acme Sites. Parents in Northfield searching for Acorn Steps Child Development Center only find your Google listing, no website of its own; parents find only the Google listing.\nWe build free sample websites for child-care centers: we make yours first, show it to you in a 15-minute online meeting, and you decide.\nWould Tuesday or Thursday afternoon suit you?\nRegards,\nAnna\n-- Acme Sites",
    "ratio": 0.5188,
    "small_fix": false,
    "group": "SMB Website Care Retainer",
@@ -98,20 +98,20 @@
     "<city>",
     "<contact>"
    ],
-   "text_key": "10824a8b7b99d109c25f4c5f900c1112a72b77b0598e69ff2e8c53f36ca96e3a"
+   "text_key": "0e9677e2ce6fedb128553323f5f5bddf09d95e01baa6c3f4231bef6a6f5e7511"
   },
   {
    "name": "a row with no package and no website",
    "row": {
-    "business": "Little Scholars Child Development Center",
-    "contact": "Maria Lopez",
-    "city": "Brooklyn",
+    "business": "Acorn Steps Child Development Center",
+    "contact": "Mirelle Sandoz",
+    "city": "Northfield",
     "website": "",
     "package": "",
     "pain_point": "Pain point: no website of its own; parents find only the Google listing.\nThey can try: ...\nWe propose: Starter Website."
    },
-   "before": "Hello Little Scholars Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
-   "after": "Hi Maria,\nI'm Rosa from Acme Sites. Parents in Brooklyn searching for Little Scholars Child Development Center only find your Google listing, no website of its own; parents find only the Google listing.\nWe build free sample websites for child-care centers: we make yours first, show it to you in a 15-minute online meeting, and you decide.\nWould Tuesday or Thursday afternoon suit you?\nRegards,\nAnna\n-- Acme Sites",
+   "before": "Hello Acorn Steps Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
+   "after": "Hi Mirelle,\nI'm Rosa from Acme Sites. Parents in Northfield searching for Acorn Steps Child Development Center only find your Google listing, no website of its own; parents find only the Google listing.\nWe build free sample websites for child-care centers: we make yours first, show it to you in a 15-minute online meeting, and you decide.\nWould Tuesday or Thursday afternoon suit you?\nRegards,\nAnna\n-- Acme Sites",
    "ratio": 0.5188,
    "small_fix": false,
    "group": "no package, no website",
@@ -124,20 +124,20 @@
     "<city>",
     "<contact>"
    ],
-   "text_key": "10824a8b7b99d109c25f4c5f900c1112a72b77b0598e69ff2e8c53f36ca96e3a"
+   "text_key": "0e9677e2ce6fedb128553323f5f5bddf09d95e01baa6c3f4231bef6a6f5e7511"
   },
   {
    "name": "a row with no package and its own website",
    "row": {
-    "business": "Little Scholars Child Development Center",
-    "contact": "Maria Lopez",
-    "city": "Brooklyn",
+    "business": "Acorn Steps Child Development Center",
+    "contact": "Mirelle Sandoz",
+    "city": "Northfield",
     "website": "https://x.example",
     "package": "",
     "pain_point": "Pain point: no website of its own; parents find only the Google listing.\nThey can try: ...\nWe propose: Starter Website."
    },
-   "before": "Hello Little Scholars Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
-   "after": "Hi Maria,\nI'm Rosa from Acme Sites. Parents in Brooklyn searching for Little Scholars Child Development Center only find your Google listing, no website of its own; parents find only the Google listing.\nWe build free sample websites for child-care centers: we make yours first, show it to you in a 15-minute online meeting, and you decide.\nWould Tuesday or Thursday afternoon suit you?\nRegards,\nAnna\n-- Acme Sites",
+   "before": "Hello Acorn Steps Child Development Center team,\nWe noticed you don't have a website of your own, so customers find only your Google listing.\nWe'd like to build you a website for free. If you can join a short online meeting, we'll show you the site we made for you, and you decide whether you want it.\nInterested? If yes, when are you usually free for a 15-minute call this week?\nRegards,\nAnna\n-- Acme Sites",
+   "after": "Hi Mirelle,\nI'm Rosa from Acme Sites. Parents in Northfield searching for Acorn Steps Child Development Center only find your Google listing, no website of its own; parents find only the Google listing.\nWe build free sample websites for child-care centers: we make yours first, show it to you in a 15-minute online meeting, and you decide.\nWould Tuesday or Thursday afternoon suit you?\nRegards,\nAnna\n-- Acme Sites",
    "ratio": 0.5188,
    "small_fix": false,
    "group": "no package, own website",
@@ -150,14 +150,14 @@
     "<city>",
     "<contact>"
    ],
-   "text_key": "10824a8b7b99d109c25f4c5f900c1112a72b77b0598e69ff2e8c53f36ca96e3a"
+   "text_key": "0e9677e2ce6fedb128553323f5f5bddf09d95e01baa6c3f4231bef6a6f5e7511"
   },
   {
    "name": "empty texts are a small fix",
    "row": {
-    "business": "Little Scholars Child Development Center",
-    "contact": "Maria Lopez",
-    "city": "Brooklyn",
+    "business": "Acorn Steps Child Development Center",
+    "contact": "Mirelle Sandoz",
+    "city": "Northfield",
     "website": "",
     "package": "Starter Website",
     "pain_point": "Pain point: no website of its own; parents find only the Google listing.\nThey can try: ...\nWe propose: Starter Website."

@@ -47,7 +47,7 @@ describe("691: the gallery target line", () => {
   it("the card shows the line in plain muted words, not as a warning", async () => {
     const { default: SampleDetail } = await import("@/app/samples/sample-cards");
     const card = {
-      id: "11111111-2222-4333-8444-555555555557", leadId: "l", business: "Ssam Tong BBQ", area: "Flushing, NY", trade: "Restaurant", template: "eat", status: "draft", version: 20, draftedAt: "2026-11-20T16:42:00Z",
+      id: "11111111-2222-4333-8444-555555555557", leadId: "l", business: "Dal Tong BBQ", area: "Flushing, NY", trade: "Restaurant", template: "eat", status: "draft", version: 20, draftedAt: "2026-11-20T16:42:00Z",
       draftedBy: "Site Builder", reviewedBy: "", url: "", hold: false, frozen: false, note: "", leadHref: "/leads/l", kind: "page", changes: "", designReason: "", sources: [], open: "/samples/x/preview",
       pages: [{ name: "gallery", open: "/samples/x/preview?page=gallery" }], guestPhotos: [], approvedVersion: null, requests: [], galleryPhotos: 12,
     } as SampleCard;

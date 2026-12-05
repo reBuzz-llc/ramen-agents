@@ -1,4 +1,5 @@
 import { NOTICE, NOTICE_VERSION } from "@/lib/notice";
+import { pageTitle } from "@/lib/ui-classes";
 
 export const metadata = { title: "Privacy · Productive Peek" };
 
@@ -6,7 +7,7 @@ export const metadata = { title: "Privacy · Productive Peek" };
 export default function Privacy() {
   return (
     <article className="max-w-2xl space-y-4 text-sm leading-relaxed">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Privacy, in plain English</h1>
+      <h1 className={pageTitle}>Privacy, in plain English</h1>
       <p>{NOTICE.intro}</p>
       <h2 className="pt-2 text-lg font-semibold">What it records</h2>
       <ul className="list-disc space-y-1 pl-5">{NOTICE.records.map((r) => <li key={r}>{r}</li>)}</ul>

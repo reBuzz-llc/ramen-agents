@@ -7,7 +7,6 @@ import { settingsTitle } from "@/lib/settings-nav";
 import { btnOutline, btnPrimary, control, fieldLabel, helper, sectionTitle } from "@/lib/ui-classes";
 import { PendingForm } from "../../ui";
 import SectionHead from "../section-head";
-import { DEFAULT_EMAIL_GOAL, DEFAULT_WHATSAPP_GOAL, goalsOf } from "@/lib/send-goals";
 
 export const metadata = { title: settingsTitle("company") };
 
@@ -20,7 +19,6 @@ export default async function Company(props: PageProps<"/settings/company">) {
   const manage = can(who.role, "projects.manage");
   const krs = can(who.role, "settings.keyResults");
   const owner = can(who.role, "settings.rates");
-  const goals = goalsOf(s);
   const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
   return (
     <>
@@ -86,25 +84,15 @@ export default async function Company(props: PageProps<"/settings/company">) {
         </PendingForm>
       </section>
 
-      <section aria-labelledby="send-goals">
-        <h2 id="send-goals" className={sectionTitle}>
-          Daily send goals
+      <section aria-labelledby="time-zone">
+        <h2 id="time-zone" className={sectionTitle}>
+          Time zone
         </h2>
         <p className={helper}>
-          How many first emails and WhatsApp messages each person aims to send a day. A goal is a target, not a limit: the
-          Clock shows each person how far they are, and nobody is stopped past it. The day starts at midnight in the
-          company&apos;s time zone.
+          The company&apos;s day starts at midnight here: the send limits (Settings → Rates), the Clock and the reports follow it.
         </p>
-        <PendingForm action="/api/settings" method="post" className="mt-4 grid gap-4 sm:grid-cols-3">
-          <input type="hidden" name="action" value="sendGoals" />
-          <label className={fieldLabel}>
-            Emails a day, per person
-            <input name="daily_email_goal" type="number" min={0} max={200} inputMode="numeric" defaultValue={goals.email} placeholder={String(DEFAULT_EMAIL_GOAL)} disabled={!owner} className={control} />
-          </label>
-          <label className={fieldLabel}>
-            WhatsApp messages a day, per person
-            <input name="daily_whatsapp_goal" type="number" min={0} max={200} inputMode="numeric" defaultValue={goals.whatsapp} placeholder={String(DEFAULT_WHATSAPP_GOAL)} disabled={!owner} className={control} />
-          </label>
+        <PendingForm action="/api/settings" method="post" className="mt-4 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="action" value="timezone" />
           <label className={fieldLabel}>
             Time zone
             <input name="timezone" list="time-zones" defaultValue={s.timezone ?? ""} placeholder="The server's clock (UTC)" disabled={!owner} className={control} />
@@ -114,13 +102,7 @@ export default async function Company(props: PageProps<"/settings/company">) {
               ))}
             </datalist>
           </label>
-          {owner ? (
-            <div className="sm:col-span-3">
-              <button className={btnOutline}>Save send goals</button>
-            </div>
-          ) : (
-            <p className={`${helper} sm:col-span-3`}>The owner changes these.</p>
-          )}
+          {owner ? <button className={btnOutline}>Save time zone</button> : <p className={helper}>The owner changes this.</p>}
         </PendingForm>
       </section>
 
@@ -181,7 +163,7 @@ export default async function Company(props: PageProps<"/settings/company">) {
         <h2 id="krs" className={sectionTitle}>
           This week&apos;s key results
         </h2>
-        <p className={helper}>The targets the home page and This week measure the team against.</p>
+        <p className={helper}>The targets the home page and the Leaderboard measure the team against.</p>
         <PendingForm action="/api/settings" method="post" className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
           <input type="hidden" name="action" value="keyResults" />
           {(

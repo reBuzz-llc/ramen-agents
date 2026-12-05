@@ -142,10 +142,10 @@
      "Authorization": "Bearer peek_test_leadgen"
     },
     "body": {
-     "title": "Joe's Pizza",
+     "title": "Ned's Pizza",
      "cells": {
       "Location": "Brooklyn, NY, USA",
-      "Evidence": "https://listings.example/joes"
+      "Evidence": "https://listings.example/neds"
      }
     }
    },
@@ -154,8 +154,8 @@
     "body": {
      "error": {
       "code": "duplicate_row",
-      "message": "Joe's Pizza in Brooklyn is already on the board",
-      "existing_id": "row_joes_pizza"
+      "message": "Ned's Pizza in Brooklyn is already on the board",
+      "existing_id": "row_neds_pizza"
      }
     }
    }

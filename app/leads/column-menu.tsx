@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { MenuAction, MenuItem } from "@/lib/table-columns";
+import { panel } from "@/lib/ui-classes";
 
 /** Kept inside the window: opened below its anchor, moved up or left when it would not fit. */
 function usePlaced(x: number, y: number) {
@@ -51,7 +52,7 @@ export default function ColumnMenu({ label, items, x, y, onPick, onClose }: { la
     all[(i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length]?.focus();
   };
   return (
-    <div ref={box} role="menu" tabIndex={-1} aria-label={`${label} column`} onKeyDown={move} data-column-menu style={{ left: at.left, top: at.top }} className="fixed z-40 min-w-48 overflow-hidden rounded-xl border border-line bg-panel py-1 text-sm shadow-lg">
+    <div ref={box} role="menu" tabIndex={-1} aria-label={`${label} column`} onKeyDown={move} data-column-menu style={{ left: at.left, top: at.top }} className={`fixed z-40 min-w-48 overflow-hidden ${panel} py-1 text-sm shadow-lg`}>
       {items.map((m) => (
         <div key={m.action}>
           {m.divider ? <div className="my-1 border-t border-line" /> : null}
@@ -70,7 +71,7 @@ export function FullCell({ x, y, children, onOpen, onClose }: { x: number; y: nu
   const { box, at } = usePlaced(x, y);
   useDismiss(box, onClose);
   return (
-    <div ref={box} role="dialog" aria-label="Full text of this cell" data-full-cell style={{ left: at.left, top: at.top }} className="fixed z-40 w-[min(28rem,calc(100vw-1rem))] rounded-xl border border-line bg-panel p-3 text-sm shadow-lg">
+    <div ref={box} role="dialog" aria-label="Full text of this cell" data-full-cell style={{ left: at.left, top: at.top }} className={`fixed z-40 w-[min(28rem,calc(100vw-1rem))] ${panel} p-3 text-sm shadow-lg`}>
       <div className="max-h-[50vh] overflow-y-auto break-words whitespace-pre-line">{children}</div>
       <div className="mt-2 flex justify-end gap-3 border-t border-line pt-1">
         <button type="button" onClick={onOpen} className="inline-flex min-h-11 items-center font-medium text-accent-ink hover:underline">

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { publicReason } from "@/lib/errors";
-import { changeFile, deleteFile, finishUpload, getFile } from "@/lib/files";
+import { changeFile, deleteFile, finishUpload, getFile, refillFile } from "@/lib/files";
 import { guard } from "@/lib/guard";
 import { sameOrigin } from "@/lib/same-origin";
-import { NOT_SET_UP, storage } from "@/lib/storage";
+import { NOT_SET_UP, readLocal, storage, writeLocal } from "@/lib/storage";
 import { displayName } from "@/lib/display-name";
 
 // POST {action: "done"} after the upload; {action: "rename", name}; {action: "tag", tag}; {action: "delete"}.
@@ -21,6 +21,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   try {
     if (b?.action === "done") {
       const [f] = await Promise.all([getFile(d, g.who.tenantId, id)]);
+      // files on this computer: the same file again fills in the one whose bytes are missing here
+      if (st.kind === "local") {
+        const old = await refillFile(d, g.who.tenantId, id, who, { read: (k) => readLocal(k).then((b) => new Uint8Array(b), () => null), write: writeLocal, remove: (k) => st.remove(k) });
+        if (old) return NextResponse.json({ ok: true, file: old });
+      }
       const r = await finishUpload(d, g.who.tenantId, id, who, f ? await st.size(f.key) : null);
       return NextResponse.json(r, { status: r.ok ? 200 : 400 });
     }

@@ -4,20 +4,22 @@
 // we deliver, what we do not do, contact and legal names; then the brochures and PDFs from Files. The packages have
 // their own page (/packages). Everyone reads it; the owner and managers edit a section in place, and the bots read the
 // same sections (GET /v1/assets/sections) and the rate card (GET /v1/assets/rates).
+import { EmptyNote } from "@/app/_ui/empty-note";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Rate, Section, SectionKind } from "@/lib/assets";
 import { LOGIN_WARNING, looksLikeLogin } from "@/lib/looks-like-login";
-import { btnDanger, btnOutline, btnPrimary, btnText, control, fieldLabel, helper, pageLead, pageTitle, sectionTitle } from "@/lib/ui-classes";
+import { btnDanger, btnOutline, btnPrimary, btnText, control, fieldLabel, helper, panel, sectionTitle } from "@/lib/ui-classes";
 import { linkify, parseBody, type Block, type ListBlock } from "@/lib/what-we-have";
 import { RowTools, Updated, move, newKey, save } from "./list-tools";
+import { fileSize } from "@/lib/format";
+import { PageHeader } from "@/app/_ui/page-header";
 
 type Pdf = { id: string; name: string; tag: string; size: number };
 type RateDraft = { key: string; id?: string; line: string };
 type SectionDraft = { key: string; id?: string; title: string; kind: SectionKind; body: string };
 
-const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 function Linked({ text }: { text: string }) {
   return (
@@ -58,7 +60,7 @@ function Blocks({ blocks }: { blocks: Block[] }) {
         ) : b.kind === "list" ? (
           <List key={i} list={b} />
         ) : (
-          <details key={i} className="group mt-2 rounded-xl border border-line bg-panel">
+          <details key={i} className={`group mt-2 ${panel}`}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 font-semibold [&::-webkit-details-marker]:hidden">
               <span aria-hidden className="inline-block text-muted transition-transform group-open:rotate-90">
                 ▸
@@ -169,7 +171,7 @@ function RatesSection({ rates, canEdit, title, body, tools }: { rates: Rate[]; c
           <Updated rows={rates} />
         </>
       ) : (
-        <p className="mt-4 rounded-2xl border border-line bg-panel p-4 text-sm text-muted">No rates yet.{canEdit ? " Edit rates to add the first line." : " The owner adds them."}</p>
+        <EmptyNote round="rounded-2xl" border className="mt-4">No rates yet.{canEdit ? " Edit rates to add the first line." : " The owner adds them."}</EmptyNote>
       )}
     </section>
   );
@@ -316,15 +318,19 @@ function Sections({ sections, rates, canEdit }: { sections: Section[]; rates: Ra
 export default function AssetView({ sections, rates, pdfs, canEdit }: { sections: Section[]; rates: Rate[]; pdfs: Pdf[]; canEdit: boolean }) {
   return (
     <>
-      <h1 className={pageTitle}>What we have</h1>
-      <p className={pageLead}>
-        What the company has and charges: services, products, the rate card, who does what. It is the truth about us, and it wins over any figure a bot finds.{" "}
-        {canEdit ? "You and the other managers edit it; the team and the bots read it." : "The owner and managers keep it up to date."} The packages have{" "}
-        <Link href="/packages" className="underline">
-          their own page
-        </Link>
-        .
-      </p>
+      <PageHeader
+        title="What we have"
+        lead={
+          <>
+            What the company has and charges: services, products, the rate card, who does what. It is the truth about us, and it wins over any figure a bot finds.{" "}
+            {canEdit ? "You and the other managers edit it; the team and the bots read it." : "The owner and managers keep it up to date."} The packages have{" "}
+            <Link href="/packages" className="underline">
+              their own page
+            </Link>
+            .
+          </>
+        }
+      />
 
       <Sections sections={sections} rates={rates} canEdit={canEdit} />
 
@@ -349,7 +355,7 @@ export default function AssetView({ sections, rates, pdfs, canEdit }: { sections
                   <span className="block truncate text-[0.9375rem]">{f.name}</span>
                   <span className="block text-xs text-muted">
                     {f.tag ? `${f.tag} · ` : ""}
-                    {size(f.size)}
+                    {fileSize(f.size)}
                   </span>
                 </span>
                 <a href={`/api/files/${f.id}/download?inline=1`} target="_blank" rel="noreferrer" className={btnText}>
@@ -362,9 +368,9 @@ export default function AssetView({ sections, rates, pdfs, canEdit }: { sections
             ))}
           </ul>
         ) : (
-          <p className="mt-4 rounded-2xl border border-line bg-panel p-4 text-sm text-muted">
+          <EmptyNote round="rounded-2xl" border className="mt-4">
             No PDFs yet. <Link href="/files" className="underline">Upload one on the Files page</Link>.
-          </p>
+          </EmptyNote>
         )}
       </section>
     </>

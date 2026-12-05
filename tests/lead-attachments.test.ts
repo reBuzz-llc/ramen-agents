@@ -14,7 +14,7 @@ describe("Attachments under the draft email", () => {
   });
 
   it("the drawer places it after the fields up to the draft, and before the rest", () => {
-    const src = readFileSync(`${process.cwd()}/app/leads/leads-view.tsx`, "utf8");
+    const src = readFileSync(`${process.cwd()}/app/_ui/lead-panel/lead-panel.tsx`, "utf8");
     const upTo = src.indexOf("(split?.upTo ?? keys).map(cell)");
     const under = src.indexOf("{split ? attachments : null}");
     const rest = src.indexOf("split.rest.map(cell)");

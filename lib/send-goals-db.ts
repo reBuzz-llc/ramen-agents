@@ -3,7 +3,8 @@ import { and, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "./db";
 import { leadCells, leadFollowUps, leads, type TenantSettings } from "./db/schema";
 import { WHATSAPP_SENT } from "./leads";
-import { ALREADY_SENT_SOURCE, budgetOf, dayStartIn, goalsOf, type Budget, type Channel } from "./send-goals";
+import { ALREADY_SENT_SOURCE, budgetOf, dayStartIn, goalsOf, limitLine, weeklyGoalsOf, type Budget, type Channel } from "./send-goals";
+import { startDayOf, weekStartDate } from "./week";
 import { settingsOf } from "./tenants";
 
 /** Each person's sends today, by channel (userId → counts): the History steps described at the top. */
@@ -46,10 +47,26 @@ export async function sentTodayByPerson(db: Db, tenantId: string, since: Date): 
   return out;
 }
 
-/** The person's day so far: sent, goal and what is left, for email and WhatsApp. */
+/** The person's day so far against their limits: sent, the daily limit and the room left, for email and WhatsApp; with a
+ *  weekly limit set, the week's sends too, and the room is the smaller of the two. */
 export async function todayOf(db: Db, tenantId: string, userId: string, now = new Date(), settings?: TenantSettings): Promise<Record<Channel, Budget>> {
   const s = settings ?? (await settingsOf(db, tenantId));
-  const goals = goalsOf(s);
-  const mine = (await sentTodayByPerson(db, tenantId, dayStartIn(now, s.timezone))).get(userId) ?? { email: 0, whatsapp: 0 };
-  return { email: budgetOf(mine.email, goals.email), whatsapp: budgetOf(mine.whatsapp, goals.whatsapp) };
+  const goals = goalsOf(s, userId);
+  const weekly = weeklyGoalsOf(s, userId);
+  const none = { email: 0, whatsapp: 0 };
+  const [day, week] = await Promise.all([
+    sentTodayByPerson(db, tenantId, dayStartIn(now, s.timezone)).then((m) => m.get(userId) ?? none),
+    weekly.email !== null || weekly.whatsapp !== null ? sentTodayByPerson(db, tenantId, weekStartDate(now, startDayOf(s), s.timezone)).then((m) => m.get(userId) ?? none) : Promise.resolve(none),
+  ]);
+  const of = (c: Channel): Budget => {
+    const b = budgetOf(day[c], goals[c]);
+    const w = weekly[c];
+    return w === null ? b : { ...b, left: Math.min(b.left, Math.max(0, w - week[c])), week: { sent: week[c], goal: w } };
+  };
+  return { email: of("email"), whatsapp: of("whatsapp") };
+}
+
+/** Why `userId` may not record one more send on `channel` now (their day's or week's limit is reached); "" when they may. */
+export async function limitReached(db: Db, tenantId: string, userId: string, channel: Channel, now = new Date(), settings?: TenantSettings): Promise<string> {
+  return limitLine(channel, (await todayOf(db, tenantId, userId, now, settings))[channel]);
 }

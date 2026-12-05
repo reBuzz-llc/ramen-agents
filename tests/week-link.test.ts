@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { POST_UNAVAILABLE, WeekCard } from "@/app/family/week-card";
+import { POST_UNAVAILABLE, WeekCard } from "@/app/settings/team/week-card";
 import { checkWeekLink, weekLinkOk } from "@/lib/week-link";
 
 const URL_A = "https://blog.example.test/family-week/2026-11-22";

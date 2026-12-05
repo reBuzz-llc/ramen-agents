@@ -5,6 +5,7 @@
 // warning: what changed, the guest photos to swap, the Reference mark, the change requests (each its own record
 // with its pictures), why this design and its sources. Which row is open is remembered per sample in this browser only.
 // Before: a grid of flip cards; their decisions and rows are the same here.
+import { StatusNote } from "@/app/_ui/status-note";
 import PhotoViewer from "./photo-viewer";
 import { agentName } from "@/lib/agent-names";
 import { useRouter } from "next/navigation";
@@ -13,7 +14,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { authorLine, canCloseRequest, CARD_LABEL, CARD_TONE as TONE, decisionMessage, FOLD_DEFAULT, foldToggle, foldsFrom, galleryLine, notCompleteLine, openRequestsLine, publisherRunning, requestState, undoMessage } from "@/lib/sample-labels";
 import { REASON_MAX, type TakedownRecord } from "@/lib/sample-takedowns";
 import type { CardRequest, SampleCard } from "@/lib/samples";
-import { btnDanger, btnOutline, btnPrimary, btnText, control } from "@/lib/ui-classes";
+import { btnDanger, btnOutline, btnPrimary, btnText, control, panel } from "@/lib/ui-classes";
+import { formatDayTime } from "@/lib/format";
+import { OpenLead } from "@/app/_ui/lead-panel/host";
 
 /** An owner's Reference mark on a sample, pinned to the version it was set on. */
 export type Mark = { version: number; family: string; setAt: string; setBy: string };
@@ -21,7 +24,7 @@ const FAMILY_LABEL: Record<string, string> = { eat: "Food and drink", shop: "Sho
 
 export const when = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(d.getTime()) ? "" : formatDayTime(iso);
 };
 const hostOf = (u: string) => {
   try {
@@ -303,9 +306,9 @@ export default function SampleDetail({ c, isOwner = false, canMark = false, view
           Open site <span aria-hidden>↗</span>
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
-        <a href={c.leadHref} className={btnOutline} data-lead-link>
+        <OpenLead id={c.leadId} className={btnOutline} data-lead-link>
           Open lead
-        </a>
+        </OpenLead>
       </span>
     </>
   ) : (
@@ -321,9 +324,9 @@ export default function SampleDetail({ c, isOwner = false, canMark = false, view
           Open site <span aria-hidden>↗</span>
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
-        <a href={c.leadHref} className={btnOutline} data-lead-link>
+        <OpenLead id={c.leadId} className={btnOutline} data-lead-link>
           Open lead
-        </a>
+        </OpenLead>
       </span>
       {isOwner ? (
         <button type="button" disabled={busy} onClick={() => void remove()} className={btnDanger} data-delete-sample>
@@ -406,7 +409,7 @@ export default function SampleDetail({ c, isOwner = false, canMark = false, view
           ) : null}
 
           {ask === "changes" ? (
-            <div className="mt-3 flex max-w-xl flex-col gap-2 rounded-xl border border-line bg-panel p-3" data-request-box>
+            <div className={`mt-3 flex max-w-xl flex-col gap-2 ${panel} p-3`} data-request-box>
               <label className="text-xs font-medium text-muted" htmlFor={`sample-note-${c.id}`}>
                 What should change? Each request is kept on its own; the {agentName("Site Builder")} reads the words.
               </label>
@@ -432,7 +435,7 @@ export default function SampleDetail({ c, isOwner = false, canMark = false, view
             </div>
           ) : null}
           {ask === "reject" ? (
-            <div className="mt-3 flex max-w-xl flex-col gap-2 rounded-xl border border-line bg-panel p-3">
+            <div className={`mt-3 flex max-w-xl flex-col gap-2 ${panel} p-3`}>
               <label className="text-xs font-medium text-muted" htmlFor={`sample-reject-${c.id}`}>
                 Why not? (optional) The {agentName("Site Builder")} reads this before its next pages.
               </label>
@@ -443,7 +446,7 @@ export default function SampleDetail({ c, isOwner = false, canMark = false, view
             </div>
           ) : null}
           {ask === "undo" ? (
-            <div className="mt-3 flex max-w-xl flex-col gap-2 rounded-xl border border-line bg-panel p-3 text-sm" data-undo-box>
+            <div className={`mt-3 flex max-w-xl flex-col gap-2 ${panel} p-3 text-sm`} data-undo-box>
               <p className="font-semibold text-ink">Put version {c.approvedVersion} back on the web?</p>
               <p className="text-ink">It becomes public again at the same address on the publisher&apos;s next run. Its versions stay as they are.</p>
               {takedown?.at ? (
@@ -467,9 +470,9 @@ export default function SampleDetail({ c, isOwner = false, canMark = false, view
             </div>
           ) : null}
           {msg ? (
-            <p role="status" className="mt-3 text-sm font-semibold">
+            <StatusNote className="mt-3 font-semibold">
               {msg}
-            </p>
+            </StatusNote>
           ) : null}
           <div className="mt-5">
             {galleryLine(c.galleryPhotos) ? (
@@ -541,7 +544,7 @@ export default function SampleDetail({ c, isOwner = false, canMark = false, view
                   Take down
                 </button>
                 {ask === "takedown" ? (
-            <div className="mt-3 flex max-w-xl flex-col gap-2 rounded-xl border border-line bg-panel p-3" data-takedown-box>
+            <div className={`mt-3 flex max-w-xl flex-col gap-2 ${panel} p-3`} data-takedown-box>
               <p className="text-sm text-ink">{c.url ? "It comes off the web on the publisher's next run." : "It is not on the web now."} You can undo this later.</p>
               <label className="text-xs font-medium text-muted" htmlFor={`sample-takedown-${c.id}`}>
                 Why? (optional)
@@ -924,9 +927,9 @@ function ReferenceRow({ c, canMark, mark, open, onToggle }: { c: SampleCard; can
         </button>
       ) : null}
       {msg ? (
-        <p role="status" className="text-sm text-bad">
+        <StatusNote tone="bad">
           {msg}
-        </p>
+        </StatusNote>
       ) : null}
     </Fold>
   );

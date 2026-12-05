@@ -8,7 +8,7 @@ import { cellOf, domainOf, expandMirror, placeOf, splitRates, toColumn } from ".
 describe("rebuild-load", () => {
   it("derives domain, city and state exactly as Peek does", () => {
     for (const w of ["https://www.fiestalounge.example/menu", "fiestalounge.example", "", "not a url ::"]) expect(domainOf(w)).toBe(peekDomain(w));
-    for (const l of ["Queens, NY 11385, USA", "Bronx, New York", "Brooklyn", "Hoboken, NJ 07030", "Suite 704, Manhattan", "31-15 Steinway St, Astoria, NY 11103", "31-15 Steinway St", "Bay Terrace, NY, USA", "1001 Irving Ave #7, Ridgewood, NY 11385", "123 Court St, Brooklyn, New York, NY 11201", "New York, New York, USA"]) expect(placeOf(l)).toEqual(peekPlace(l));
+    for (const l of ["Queens, NY 11385, USA", "Bronx, New York", "Brooklyn", "Hoboken, NJ 07030", "Suite 704, Manhattan", "31-15 Steinway St, Astoria, NY 11103", "31-15 Steinway St", "Bay Terrace, NY, USA", "75 Birch Ave #7, Ridgewood, NY 11385", "123 Court St, Brooklyn, New York, NY 11201", "New York, New York, USA"]) expect(placeOf(l)).toEqual(peekPlace(l));
   });
 
   it("reads {value, source, at} or a plain value, and stores values as Peek does (empty is null)", () => {

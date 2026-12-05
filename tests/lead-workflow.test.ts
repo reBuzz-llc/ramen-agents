@@ -24,14 +24,14 @@ async function board() {
 }
 
 describe("the status workflow", () => {
-  it("email: New → Ready to send → Email sent → Replied / Meeting / Won / Lost, then nothing", () => {
+  it("email: New → Ready to send → Email sent → Replied / Meeting / Paid / Lost, then nothing", () => {
     const keys = (l: Record<string, unknown>) => emailSteps(l, NOW).map((s) => s.label);
     expect(keys({})).toEqual(["Ready to send"]);
     expect(keys({ email_status: "Ready to Send Email" })).toEqual(["Mark email sent"]);
     expect(emailSteps({ email_status: "Ready to Send Email" }, NOW)[0].fields).toEqual({ email_status: "Email Sent", result: "Emailed", result_date: "2026-11-02" });
-    expect(keys({ email_status: "Email Sent", result: "Emailed" })).toEqual(["Replied", "Won", "Lost", "Bounced"]);
-    expect(keys({ email_status: "Email Sent", result: "Replied" })).toEqual(["Meeting booked", "Won", "Lost"]);
-    expect(keys({ email_status: "Email Sent", result: "Meeting" })).toEqual(["Won", "Lost"]);
+    expect(keys({ email_status: "Email Sent", result: "Emailed" })).toEqual(["Replied", "Meeting booked", "Paid", "Lost", "Bounced"]);
+    expect(keys({ email_status: "Email Sent", result: "Replied" })).toEqual(["Meeting booked", "Paid", "Lost"]);
+    expect(keys({ email_status: "Email Sent", result: "Meeting" })).toEqual(["Paid", "Lost"]);
     expect(emailSteps({ email_status: "Email Sent", result: "Meeting" }, NOW)[0].fields).toEqual({ result: "Client", result_date: "2026-11-02" });
     for (const done of ["Client", "Not interested", "Bounced"]) expect(keys({ email_status: "Email Sent", result: done })).toEqual([]);
   });
@@ -44,6 +44,12 @@ describe("the status workflow", () => {
     expect(keys({ whatsapp: wa, whatsapp_status: "Waiting response for WhatsApp verification" })).toEqual(["Verified", "False number"]);
     expect(keys({ whatsapp: wa, whatsapp_status: "WhatsApp Verified" })).toEqual(["WhatsApp message sent"]);
     expect(keys({ whatsapp: wa, whatsapp_status: "False Whatsapp Number" })).toEqual([]);
+    // sent on WhatsApp only: the answer is recorded here (no Bounced); emailed too, the email track offers it
+    expect(keys({ whatsapp: wa, whatsapp_status: "WhatsApp msg sent" })).toEqual(["Replied", "Meeting booked", "Paid", "Lost"]);
+    expect(keys({ whatsapp: wa, whatsapp_status: "WhatsApp msg sent", result: "Replied" })).toEqual(["Meeting booked", "Paid", "Lost"]);
+    expect(whatsappSteps({ whatsapp: wa, whatsapp_status: "WhatsApp msg sent" }, NOW)[1].fields).toEqual({ result: "Meeting", result_date: "2026-11-02" });
+    expect(keys({ whatsapp: wa, whatsapp_status: "WhatsApp msg sent", result: "Client" })).toEqual([]);
+    expect(keys({ whatsapp: wa, whatsapp_status: "WhatsApp msg sent", email_status: "Email Sent", result: "Emailed" })).toEqual([]);
     expect([tone("Client"), tone("False Whatsapp Number"), tone("Email Sent"), tone("Ready to Send Email"), tone(null)]).toEqual(["good", "bad", "go", "wait", "none"]);
   });
 
@@ -97,16 +103,16 @@ describe("the board's Mine and Corrected filters", () => {
 describe("send next", () => {
   it("shows the Validator's pushed list in its order, by Peek id; drops what was sent since; counts what the board lacks", async () => {
     const { db, tenantId, ANN, make } = await board();
-    const x = await make("Mokbar Kitchen", { draft_email: "Hi Esther", business_email: "pr@mokbar.example", lead_score: 49 });
+    const x = await make("Sunny Bowl Kitchen", { draft_email: "Hi Erin", business_email: "pr@sunnybowl.example", lead_score: 49 });
     const y = await make("Kline Studio", { draft_email: "Hi" });
     await saveList(db, tenantId, "send-next", { generated_at: "2026-11-02T02:31:45", next: [{ id: y }, { id: x.replace(/-/g, ""), note: "chain" }, { id: "f".repeat(32) }], held: [{ id: "x", name: "Echo Eatery", reason: "greeting is a placeholder" }] }, "validator");
     let s = await sendNext(db, tenantId);
     expect(s).toMatchObject({ source: "validator", generatedAt: "2026-11-02T02:31:45", missing: 1, held: [{ business: "Echo Eatery", reason: "greeting is a placeholder" }] });
     expect(s.rows.map((r) => [r.business, r.note])).toEqual([
       ["Kline Studio", ""],
-      ["Mokbar Kitchen", "chain"],
+      ["Sunny Bowl Kitchen", "chain"],
     ]);
-    expect(s.rows[1]).toMatchObject({ email: "pr@mokbar.example", draft: "Hi Esther", score: 49, takenBy: null });
+    expect(s.rows[1]).toMatchObject({ email: "pr@sunnybowl.example", draft: "Hi Erin", score: 49, takenBy: null });
     await writeLead(db, tenantId, { id: y }, { email_status: "Email Sent" }, ANN);
     s = await sendNext(db, tenantId);
     expect(s.rows.map((r) => r.id)).toEqual([x]);

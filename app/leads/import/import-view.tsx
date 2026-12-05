@@ -24,6 +24,7 @@ import {
   type MappedRow,
 } from "@/lib/lead-import-map";
 import { btnOutline, btnPrimary, btnText, control } from "@/lib/ui-classes";
+import { PageHeader } from "@/app/_ui/page-header";
 
 type Past = {
   id: string;
@@ -372,13 +373,17 @@ export default function ImportView({
       <Link href="/leads?tab=board" className={btnText}>
         ← Leads
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Import leads</h1>
-      <p className="mt-1 text-[0.9375rem] text-muted">
-        Businesses you gathered, from a CSV or a spreadsheet (a Google Maps
-        export works as it is). New ones join the board as yours; the {agentName("Lead Enricher")}
-        fills their empty cells and the {agentName("Validator")} checks them like any other
-        row.
-      </p>
+      <PageHeader
+        title="Import leads"
+        lead={
+          <>
+            Businesses you gathered, from a CSV or a spreadsheet (a Google Maps
+            export works as it is). New ones join the board as yours; the {agentName("Lead Enricher")}
+            fills their empty cells and the {agentName("Validator")} checks them like any other
+            row.
+          </>
+        }
+      />
 
       {!table.length ? (
         <div

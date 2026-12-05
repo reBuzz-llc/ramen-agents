@@ -8,6 +8,7 @@ import { can } from "@/lib/roles";
 import { researchFirst } from "@/lib/research-first";
 import { sendNext } from "@/lib/send-next";
 import { leadsExtras } from "@/lib/own";
+import { replyWeeks } from "@/lib/reply-weeks";
 import type { TableRow } from "./lead-table";
 import LeadsView from "./leads-view";
 import { FILTER_KEYS, leadsTab } from "@/lib/lead-filters";
@@ -42,9 +43,10 @@ export default async function LeadsPage(props: { searchParams: Promise<Record<st
       getViewPrefs(d, tenantId, userId).catch(() => null),
       researchFirst(d, tenantId),
       leadsExtras(d, tenantId, true).catch(() => null),
+      replyWeeks(d, tenantId).catch(() => null),
     ]),
   );
-  const { who, data: [first, total, next, toOpen, view, research, extrasAll] } = got!;
+  const { who, data: [first, total, next, toOpen, view, research, extrasAll, replies] } = got!;
   // the Table's first rows without their long cells (about half the first paint's bytes); the full rows bring
   // them a moment later and the view merges the two (leads-view.tsx)
   const board = (first?.rows.slice(0, FIRST_ROWS).map((r) => (tab === "table" ? slimRow(r) : r)) ?? []) as unknown as TableRow[];
@@ -52,5 +54,5 @@ export default async function LeadsPage(props: { searchParams: Promise<Record<st
   // filters in the address (the Guide's links, e.g. ?tab=board&whatsapp=WhatsApp%20Verified): the board opens filtered
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.slice(0, 200) ?? "";
   const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, one(sp[k])]).filter(([, v]) => v));
-  return <LeadsView rows={board} total={total} next={next} research={research} me={{ userId: who.userId, name: displayName(who.name, who.email), manages: can(who.role, "week.team") }} tab={tab} canImport={can(who.role, "leads.import")} canMarkSent={can(who.role, "leads.markSent")} canSampleTest={can(who.role, "week.team")} openId={openId} unavailable={unavailable} filters={filters} view={view} extras={extrasAll && (can(who.role, "week.team") ? extrasAll : { ...extrasAll, links: [], lines: [] })} />;
+  return <LeadsView rows={board} total={total} next={next} research={research} me={{ userId: who.userId, name: displayName(who.name, who.email), manages: can(who.role, "week.team") }} tab={tab} canImport={can(who.role, "leads.import")} canMarkSent={can(who.role, "leads.markSent")} canSampleTest={can(who.role, "week.team")} openId={openId} unavailable={unavailable} filters={filters} view={view} replies={replies} extras={extrasAll && (can(who.role, "week.team") ? extrasAll : { ...extrasAll, links: [], lines: [] })} />;
 }

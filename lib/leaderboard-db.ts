@@ -17,7 +17,7 @@ const dayOf = (at: Date, tz?: string | null) =>
 /** Per person, how many days in [from, until) met the daily goal, emails and WhatsApp apart. A goal of 0 is never met. */
 export async function goalDaysIn(d: Db, tenantId: string, from: Date, until: Date, settings: TenantSettings): Promise<Map<string, { email: number; whatsapp: number }>> {
   const tz = settings.timezone;
-  const goals = goalsOf(settings);
+  // each person's own daily goal where the owner set one, else the company's
   const notBackfill = or(isNull(leadCells.sourceUrl), ne(leadCells.sourceUrl, ALREADY_SENT_SOURCE));
   const [first, more] = await Promise.all([
     d
@@ -57,7 +57,8 @@ export async function goalDaysIn(d: Db, tenantId: string, from: Date, until: Dat
   for (const k of new Set([...leadsOn.keys(), ...extraOn.keys()])) {
     const [userId, , channel] = k.split("|") as [string, string, "email" | "whatsapp"];
     const n = (leadsOn.get(k)?.size ?? 0) + (extraOn.get(k) ?? 0);
-    if (goals[channel] <= 0 || n < goals[channel]) continue;
+    const goal = goalsOf(settings, userId)[channel];
+    if (goal <= 0 || n < goal) continue;
     const c = out.get(userId) ?? { email: 0, whatsapp: 0 };
     c[channel]++;
     out.set(userId, c);

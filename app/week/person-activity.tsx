@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { ACTIVITY_SHOWN, byDay, type ActivityEvent } from "@/lib/person-activity";
+import { OpenLead } from "@/app/_ui/lead-panel/host";
+import { leadInLink } from "@/lib/lead-link";
+import { panel } from "@/lib/ui-classes";
 
 /** One person's actions in the period, under their row on This week: by day, newest first, each line with its time in
  *  the company's zone. A line about a lead or a sample opens that lead. */
 export default function PersonActivity({ name, events, tz }: { name: string; events: ActivityEvent[]; tz?: string | null }) {
   const shown = events.slice(0, ACTIVITY_SHOWN);
   return (
-    <section data-person-activity aria-label={`What ${name} did`} className="mt-1 rounded-xl border border-line bg-panel p-3 text-sm">
+    <section data-person-activity aria-label={`What ${name} did`} className={`mt-1 ${panel} p-3 text-sm`}>
       <p className="font-semibold">What {name} did</p>
       {shown.length ? (
         <ol className="mt-2 space-y-3">
@@ -20,9 +23,15 @@ export default function PersonActivity({ name, events, tz }: { name: string; eve
                   <li key={`${l.at.getTime()}-${i}`} data-kind={l.kind} className="flex gap-3">
                     <span className="w-12 shrink-0 text-muted tabular-nums">{l.time}</span>
                     {l.href ? (
-                      <Link href={l.href} className="min-w-0 break-words text-accent-ink hover:underline">
-                        {l.text}
-                      </Link>
+                      leadInLink(l.href) ? (
+                        <OpenLead id={leadInLink(l.href)!} className="min-w-0 break-words text-accent-ink hover:underline">
+                          {l.text}
+                        </OpenLead>
+                      ) : (
+                        <Link href={l.href} className="min-w-0 break-words text-accent-ink hover:underline">
+                          {l.text}
+                        </Link>
+                      )
                     ) : (
                       <span className="min-w-0 break-words">{l.text}</span>
                     )}

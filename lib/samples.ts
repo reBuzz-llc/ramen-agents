@@ -15,6 +15,7 @@ import { agentName } from "./agent-names";
 // phone, WhatsApp, website, social links, map, listing) re-renders the page with the same copy at once, no model call; a
 // change of the name, pain point or listing kind lists the lead as "recopy" in the Site Builder's queue. At Replied or
 // Meeting the sample is frozen (frozen_at): no automatic rebuild after that, and a person's note asks for the next version.
+import { byHash } from "./row-cache";
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "./db";
@@ -31,6 +32,7 @@ import { samePicture } from "./photo-same-picture";
 import { guestPhotos, inlinePhotos, photoAssets, photoAssetsForPage, photoRefs, sniff, uploadProblem, type SamplePhoto } from "./sample-photos";
 import { readLocal, storage, StoreRefused } from "./storage";
 import { updateSettings } from "./tenants";
+import { noticeSample } from "./sample-notice";
 
 async function defaultAssetStore(): Promise<AssetStore | null> {
   const st = await storage();
@@ -546,6 +548,8 @@ export async function saveDraft(d: Db, tenantId: string, leadId: string, templat
   const [row] = shell
     ? await d.update(samples).set({ status: "draft", ...first, version: 1, createdAt: now, updatedAt: now }).where(eq(samples.id, shell.id)).returning()
     : await d.insert(samples).values(first).returning();
+  // the first version: a bell notice to the people who messaged the lead (lib/sample-notice.ts); a later one makes none
+  if (row.status !== "changes_requested") await noticeSample(d, tenantId, row.id, row.status === "approved" ? "approved" : "draft");
   return { ...strip(row), ...waits, answered: [] };
 }
 
@@ -952,6 +956,8 @@ export async function reviewSample(d: Db, tenantId: string, id: string, action: 
   // a take-down keeps who, when, the optional reason and the mark it removed, so it can be undone
   if (row.status === "taken_down") await recordTakedown(d, tenantId, id, { reason: note, asked: !!opts.asked, by: who.name, at: row.reviewedAt ?? new Date() });
   else if (row.status === "rejected") await dropReference(d, tenantId, id);
+  // the sample's first approval: the senders' notice says so (a later version's approval leaves it as it is)
+  else if (action === "approve" && s.approvedVersion === null) await noticeSample(d, tenantId, id, "approved");
   return strip(row);
 }
 
@@ -1215,6 +1221,14 @@ export async function reopenSample(d: Db, tenantId: string, leadId: string, by: 
 }
 
 // ---- the Site Builder's queue ----------------------------------------------------------------------------------
+/** A whole row's hash, worked out in the database (lib/row-cache.ts). */
+const rowHash = (t: typeof leads | typeof samples) => sql<string>`md5(row_to_json(${t})::text)`;
+const leadsByHash = (d: Db, refs: { id: string; h: string }[]) => byHash("lead", refs, (ids) => d.select().from(leads).where(inArray(leads.id, ids)), (r) => r.id);
+/** The full lead rows for these hashes, in the same order. */
+async function hydrate(d: Db, refs: { id: string; h: string }[]): Promise<Row[]> {
+  const got = await leadsByHash(d, refs);
+  return refs.map((r) => got.get(r.id)).filter((l): l is Row => !!l);
+}
 export const QUEUE_ORDER = ["pack", "changes", "replied", "recopy", "backlog"] as const;
 export type QueueReason = (typeof QUEUE_ORDER)[number];
 export type QueueItem = { leadId: string; sampleId: string | null; reason: QueueReason; family: Family; facts: QueueFacts; note?: string };
@@ -1236,17 +1250,32 @@ export async function sampleQueue(d: Db, tenantId: string, limitIn = 20, getMap:
   // leads that answered before this was built: frozen now
   await d.update(samples).set({ frozenAt: new Date() }).where(and(eq(samples.tenantId, tenantId), isNull(samples.frozenAt), ne(samples.status, "taken_down"),
     sql`${samples.leadId} in (select ${leads.id} from ${leads} where ${leads.tenantId} = ${tenantId} and ${leads.result} in ('Replied', 'Meeting'))`));
-  const sams = await d.select({ s: listCols, l: leads }).from(samples).innerJoin(leads, eq(leads.id, samples.leadId))
-    .where(and(eq(samples.tenantId, tenantId), notInArray(samples.status, ["taken_down", "rejected", SHELL]), eq(leads.archived, false), noSite));
-  await dropOldShells(d, tenantId);
+  // each row's hash first; the wide rows (site facts, copy) are read in full only when they changed (lib/row-cache.ts)
+  // asked together: the database is a long round trip away
+  const [samRefs, price, heldRows, packRefs, repliedRefs, backlogRefs] = await Promise.all([
+    d.select({ sid: samples.id, sh: rowHash(samples), lid: leads.id, lh: rowHash(leads) }).from(samples).innerJoin(leads, eq(leads.id, samples.leadId))
+      .where(and(eq(samples.tenantId, tenantId), notInArray(samples.status, ["taken_down", "rejected", SHELL]), eq(leads.archived, false), noSite)),
+    starterPrice(d, tenantId),
+    d.select({ lead: samples.leadId }).from(samples).where(and(eq(samples.tenantId, tenantId), eq(samples.hold, true))),
+    d.select({ id: leads.id, h: rowHash(leads) }).from(claims).innerJoin(leads, and(eq(leads.tenantId, claims.tenantId), eq(sql`${leads.id}::text`, claims.pageId)))
+      .where(and(eq(claims.tenantId, tenantId), open, isNull(leads.sentAt), noSample)).orderBy(asc(claims.at)).limit(limit),
+    d.select({ id: leads.id, h: rowHash(leads) }).from(leads).where(and(open, inArray(leads.result, FROZEN_RESULTS), ilike(leads.package, "Starter Website%"), noSample))
+      .orderBy(sql`${leads.resultDate} asc nulls last`).limit(limit),
+    d.select({ id: leads.id, h: rowHash(leads) }).from(leads).where(and(open, isNotNull(leads.package), ne(leads.package, ""), noSample)).orderBy(asc(leads.createdAt)).limit(limit),
+  ]);
+  const [samRows, samLeads] = await Promise.all([
+    byHash("sample", samRefs.map((r) => ({ id: r.sid, h: r.sh })), (ids) => d.select(listCols).from(samples).where(inArray(samples.id, ids)), (r) => r.id),
+    leadsByHash(d, samRefs.map((r) => ({ id: r.lid, h: r.lh }))),
+    dropOldShells(d, tenantId),
+  ]);
+  const sams = samRefs.map((r) => ({ s: samRows.get(r.sid)!, l: samLeads.get(r.lid)! })).filter((x) => x.s && x.l);
   let swept = 0;
   for (const { s, l } of sams) {
     if (swept >= SWEEP || s.kind === "page" || s.frozenAt || !s.factsHash || s.factsHash === factsHash(l)) continue;
     await rerenderFacts(d, tenantId, l.id, getMap);
     swept++;
   }
-  const price = await starterPrice(d, tenantId);
-  const held = new Set((await d.select({ lead: samples.leadId }).from(samples).where(and(eq(samples.tenantId, tenantId), eq(samples.hold, true)))).map((r) => r.lead));
+  const held = new Set(heldRows.map((r) => r.lead));
   const out: QueueItem[] = [];
   const seen = new Set<string>();
   const push = (l: Row, reason: QueueReason, sampleId: string | null = null, note?: string) => {
@@ -1254,14 +1283,11 @@ export async function sampleQueue(d: Db, tenantId: string, limitIn = 20, getMap:
     seen.add(l.id);
     out.push({ leadId: l.id, sampleId, reason, family: pickFamily(l.industry, listingFacts(l.listingEvidence).kind), facts: { ...factsOf(l), footer: sampleFooter(l.business, price) }, ...(note ? { note } : {}) });
   };
-  const room = () => limit - out.length + seen.size;
-  const pack = await d.select({ l: leads }).from(claims).innerJoin(leads, and(eq(leads.tenantId, claims.tenantId), eq(sql`${leads.id}::text`, claims.pageId)))
-    .where(and(eq(claims.tenantId, tenantId), open, isNull(leads.sentAt), noSample)).orderBy(asc(claims.at)).limit(room());
-  for (const { l } of pack) push(l, "pack");
+  const pack = await hydrate(d, packRefs);
+  for (const l of pack) push(l, "pack");
   for (const { s, l } of sams) if (s.status === "changes_requested" || s.changesNote) push(l, "changes", s.id, s.changesNote || s.note);
   if (out.length < limit) {
-    const replied = await d.select().from(leads).where(and(open, inArray(leads.result, FROZEN_RESULTS), ilike(leads.package, "Starter Website%"), noSample))
-      .orderBy(sql`${leads.resultDate} asc nulls last`).limit(room());
+    const replied = await hydrate(d, repliedRefs);
     for (const l of replied) push(l, "replied");
   }
   // out of date: a template page's copy, or a builder page's facts or site facts (Peek never re-renders one)
@@ -1273,7 +1299,7 @@ export async function sampleQueue(d: Db, tenantId: string, limitIn = 20, getMap:
   // older template drafts come back this way)
   for (const { s, l } of sams) if (s.kind !== "page" && s.status === "draft" && !s.frozenAt && l.siteFacts) push(l, "recopy", s.id);
   if (out.length < limit) {
-    const backlog = await d.select().from(leads).where(and(open, isNotNull(leads.package), ne(leads.package, ""), noSample)).orderBy(asc(leads.createdAt)).limit(room());
+    const backlog = await hydrate(d, backlogRefs);
     for (const l of backlog) push(l, "backlog");
   }
   return out;
@@ -1286,7 +1312,8 @@ export const EXPIRE_DAYS = 30;
 export type PublishItem = { id: string; slug: string; status: string; version: number; url: string; publishedAt: string | null; expired: boolean; withdraw: boolean; hold: boolean; html: string;
   /** the extra pages, each deployed at <slug>/<path> (its pictures already point at ../assets/) */
   pages: { path: string; html: string }[];
-  /** a builder page's pictures, copied at Approve: deploy each at <slug>/<path>; the html already points there */
+  /** the page's pictures, each deployed at <slug>/<path>; the html already points there. A copied one's url is a whole
+   *  link; the sample's own photo's starts with "/": its keyed address on this site */
   assets: { path: string; url: string }[];
   /** Changes when a grade-only replacement or a restore changes a file the served version uses; "" when none is graded.
    *  The publisher's signature takes it, because a photo-only change makes no new version. */
@@ -1349,7 +1376,9 @@ export async function publishQueue(d: Db, tenantId: string, now = new Date(), li
       // (no link to the copies: the page goes up with its own picture addresses rather than broken ones)
       hold: r.hold, html: up ? (assets.length && link ? rewriteAssets(r.html, assets) : r.html) : "",
       pages: up ? (r.pages ?? []).map((pg) => ({ path: pg.path, html: assets.length && link ? rewriteAssets(pg.html, [...assetsForPage(copied), ...photoAssetsForPage(photos)]) : pg.html })) : [],
-      assets: link ? await Promise.all(assets.map(async (a) => ({ path: a.path, url: await link!(a.key, a.type) }))) : [],
+      // its own photos by their keyed address on this site (GET /v1/samples/<id>/photos/<name>, the publisher's key),
+      // which answers wherever the files are kept; a copied picture by a short link
+      assets: link ? [...(await Promise.all(copied.map(async (a) => ({ path: a.path, url: await link!(a.key, a.type) })))), ...photos.map((a) => ({ path: a.path, url: `/v1/samples/${r.id}/${a.src}` }))] : [],
       photosRev: up ? photosRevOf((r.photos ?? []) as SamplePhoto[], [r.html, ...(r.pages ?? []).map((pg) => pg.html)]) : "",
     });
   }
@@ -1396,6 +1425,8 @@ export async function reportPublish(d: Db, tenantId: string, id: string, report:
   }
   set.reviewedBy = s.reviewedBy;   // the person's decision stays theirs; the publisher only reports
   const [row] = await d.update(samples).set(set).where(eq(samples.id, id)).returning();
+  // first live: the senders' notice gives the link to send in their follow-up
+  if (report === "published" && s.status === "approved" && row.status === "live") await noticeSample(d, tenantId, id, "live", url);
   if (row.status === "taken_down" || (report !== "published" && report !== "unpublished" && row.approvedVersion === null)) await dropReference(d, tenantId, id);
   if (leadUrl !== null) {
     // the lead's Sample site cell is a person's cell: filled from a person's approval, and only while it is empty or still this
@@ -1832,3 +1863,16 @@ export async function markPublishPoll(d: Db, tenantId: string, now = new Date())
   await d.update(tenants).set({ settings: sql`coalesce(${tenants.settings}, '{}'::jsonb) || ${JSON.stringify({ samplesPublishPolledAt: now.toISOString() })}::jsonb` }).where(eq(tenants.id, tenantId));
 }
 
+
+/** The sample list's fingerprint for an ETag, worked out in the database so only it travels: every sample row (its
+ *  page included), every open change request, and the kept versions' makers. Any change to what GET /v1/samples
+ *  answers changes it. */
+export async function sampleListTag(d: Db, tenantId: string): Promise<string> {
+  const r = await d.execute(sql`select md5(
+      coalesce((select string_agg(md5(s::text), '' order by s.id) from samples s where s.tenant_id = ${tenantId}), '') || '|' ||
+      coalesce((select string_agg(md5(q::text), '' order by q.id) from sample_requests q where q.tenant_id = ${tenantId} and q.status = 'open'), '') || '|' ||
+      coalesce((select string_agg(v.sample_id::text || ':' || v.version || ':' || v.made_by, ',' order by v.sample_id, v.version) from sample_versions v join samples s2 on s2.id = v.sample_id where s2.tenant_id = ${tenantId}), '')
+    ) as tag`);
+  const rows = (r as unknown as { rows: { tag?: unknown }[] }).rows ?? [];
+  return String(rows[0]?.tag ?? "");
+}

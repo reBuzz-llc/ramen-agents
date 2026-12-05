@@ -56,6 +56,10 @@ describe("accepting a lead", () => {
     const [a, b] = await db.insert(leads).values([{ tenantId: tenant.id, business: "Alpha Deli", city: "Austin", state: "TX" }, { tenantId: tenant.id, business: "Beta Shoes" }]).returning();
     await accept(db, tenant.id, b.id, ann.id, "whatsapp");
     await accept(db, tenant.id, a.id, ann.id);
+    // the two takes can land in the same millisecond, and a tie sorts by name: the first take is a second older
+    const { claims } = await import("@/lib/db/schema");
+    const { eq } = await import("drizzle-orm");
+    await db.update(claims).set({ at: new Date(Date.now() - 1000) }).where(eq(claims.pageId, b.id));
     const got = await takenLeads(db, tenant.id, ann.id);
     expect(got.map((r) => [r.business, r.kind])).toEqual([["Beta Shoes", "whatsapp"], ["Alpha Deli", "email"]]);
     expect(got[1].city).toBe("Austin");

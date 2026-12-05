@@ -22,21 +22,21 @@
     "body": {
      "rows": [
       {
-       "id": "row_joes_pizza",
+       "id": "row_neds_pizza",
        "external": {
         "id": null
        },
        "archived": false,
        "cells": {
-        "Business": "Joe's Pizza",
+        "Business": "Ned's Pizza",
         "Website": "",
-        "Business email": "joespizzanyc@gmail.example",
+        "Business email": "nedspizza@gmail.example",
         "Whatsapp": "",
         "Status": "",
         "How can I help": "POS & Ordering",
-        "Draft email": "Hi Joe,\n\nI couldn't find online ordering for Joe's Pizza ...\n\nRegards,\nAlex\n-- Acme LLC",
+        "Draft email": "Hi Ned,\n\nI couldn't find online ordering for Ned's Pizza ...\n\nRegards,\nAlex\n-- Acme LLC",
         "Draft Whatsapp msg": "",
-        "Evidence": "https://listings.example/joes-pizza",
+        "Evidence": "https://listings.example/neds-pizza",
         "Contact person": "",
         "Contact role": "",
         "Email check": "deliverable, checked 2026-10-14",

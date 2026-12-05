@@ -51,7 +51,7 @@ describe("sampleCards past its limit (876)", () => {
       return saveDraft(db, tenant.id, r.lead.id, undefined, COPY, "Site Builder", NOMAP);
     };
     const waiting = await make("Harold Vintage");
-    const finished = await make("Main St Finest");
+    const finished = await make("Main St Threads");
     await db.update(samples).set({ status: "taken_down", updatedAt: new Date("2026-11-20T10:00:00Z") }).where(eq(samples.id, finished.id));
     await db.update(samples).set({ updatedAt: new Date("2026-11-01T10:00:00Z") }).where(eq(samples.id, waiting.id));
     const cut = await sampleCards(db, tenant.id, undefined, 1);
@@ -78,7 +78,7 @@ describe("sampleCards and the badge", () => {
       return saveDraft(db, tenant.id, r.lead.id, undefined, COPY, "Site Builder", NOMAP);
     };
     const a = await make("Harold Vintage", "Hoboken");
-    const b = await make("Main St Finest", "Newark");
+    const b = await make("Main St Threads", "Newark");
     const c = await make("Chic Boutique", "Paterson");
     expect(await draftCount(db, tenant.id)).toBe(3);
     await reviewSample(db, tenant.id, a.id, "approve", { name: "Olu" });
@@ -86,7 +86,7 @@ describe("sampleCards and the badge", () => {
     await reportPublish(db, tenant.id, a.id, "published", liveUrl);
     await reviewSample(db, tenant.id, b.id, "changes", { name: "Olu" }, "Warmer photos");
     const all = await sampleCards(db, tenant.id);
-    expect(all.cards.map((x) => x.business)).toEqual(["Main St Finest", "Harold Vintage", "Chic Boutique"]);
+    expect(all.cards.map((x) => x.business)).toEqual(["Main St Threads", "Harold Vintage", "Chic Boutique"]);
     expect(all.counts).toEqual({ draft: 1, changes_requested: 1, approved: 0, live: 1, taken_down: 0, rejected: 0 });
     expect(all.cards.find((x) => x.id === a.id)?.open).toBe(liveUrl);
     expect((await sampleCards(db, tenant.id, "draft")).cards.map((x) => x.id)).toEqual([c.id]);

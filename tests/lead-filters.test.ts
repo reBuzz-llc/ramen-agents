@@ -16,10 +16,10 @@ describe("reading a place", () => {
     expect(placeOf("12 Main St, Suite 4, Hoboken, NJ 07030, USA")).toEqual({ city: "Hoboken", state: "NJ" });
     expect(placeOf("31-15 Steinway St")).toEqual({ city: "", state: "" });
     // the dry run's four rows, and two places named like streets that stay places
-    expect(placeOf("276 Fifth Avenue, Suite 704, New York, NY 10001").city).toBe("New York");
-    expect(placeOf("3009 Ocean Parkway, Brooklyn, NY 11235, USA").city).toBe("Brooklyn");
-    expect(placeOf("36-18 Main St, Suite 602, Flushing, NY 11354").city).toBe("Flushing");
-    expect(placeOf("1001 Irving Ave #7, Ridgewood, NY 11385").city).toBe("Ridgewood");
+    expect(placeOf("410 Maple Avenue, Suite 704, New York, NY 10001").city).toBe("New York");
+    expect(placeOf("2200 Cedar Parkway, Brooklyn, NY 11235, USA").city).toBe("Brooklyn");
+    expect(placeOf("44-10 Main St, Suite 602, Flushing, NY 11354").city).toBe("Flushing");
+    expect(placeOf("75 Birch Ave #7, Ridgewood, NY 11385").city).toBe("Ridgewood");
     expect(placeOf("Bay Terrace, NY, USA")).toEqual({ city: "Bay Terrace", state: "NY" });
     // the borough before a spelled-out state stays the city, as before (an import's duplicate check matches on it)
     expect(placeOf("123 Court St, Brooklyn, New York, NY 11201")).toEqual({ city: "Brooklyn", state: "NY" });

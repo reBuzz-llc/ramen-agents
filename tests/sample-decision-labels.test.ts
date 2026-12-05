@@ -55,7 +55,7 @@ describe("who has a request", () => {
   it("the sample shows each request's state, the paused-publishing line on a live page, and its extra pages inside the frame", async () => {
     const { default: SampleDetail } = await import("@/app/samples/sample-cards");
     const card = {
-      id: "11111111-2222-4333-8444-555555555555", leadId: "l", business: "Ssam Tong BBQ", area: "Flushing, NY", trade: "Restaurant", template: "eat", status: "live", version: 19, draftedAt: "2026-11-20T16:42:00Z",
+      id: "11111111-2222-4333-8444-555555555555", leadId: "l", business: "Dal Tong BBQ", area: "Flushing, NY", trade: "Restaurant", template: "eat", status: "live", version: 19, draftedAt: "2026-11-20T16:42:00Z",
       draftedBy: "Site Builder", reviewedBy: "Owner", url: "https://x.pages.dev/ssam/", hold: false, frozen: false, note: "", leadHref: "/leads/l", kind: "page", changes: "", designReason: "", sources: [], open: "https://x.pages.dev/ssam/",
       pages: [{ name: "gallery", open: "/samples/x/preview?page=gallery" }], guestPhotos: [], approvedVersion: 19,
       requests: [{ id: "r1", text: "Bigger hours", by: "Owner", at: "2026-11-20T16:48:00Z", madeOn: 19, status: "open", answeredVersion: null, pictures: [] }],

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const src = (f: string) => readFileSync(path.join(process.cwd(), f), "utf8");
 
 describe("flags on the screens", () => {
-  it.each(["app/leads/leads-view.tsx", "app/leads/lead-table.tsx", "app/send-pack.tsx", "app/whatsapp-pack.tsx", "app/guide/page.tsx"])("%s shows none", (f) => {
+  it.each(["app/leads/leads-view.tsx", "app/leads/lead-table.tsx", "app/send-pack.tsx", "app/whatsapp-pack.tsx", "app/settings/guide/page.tsx"])("%s shows none", (f) => {
     expect(src(f)).not.toMatch(/\bflags?\b|flagged|openFlags/i);
   });
   it("the lead's read no longer hands them to the page", () => {

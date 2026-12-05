@@ -3,13 +3,14 @@ import Link from "next/link";
 import { me } from "@/lib/auth";
 import type { TenantSettings } from "@/lib/db/schema";
 import { doneLine, goalLine, goalsOf as sendGoalsOf } from "@/lib/send-goals";
+import { pageTitle, panel } from "@/lib/ui-classes";
 
 export const metadata = { title: "Guide · Productive Peek" };
 
 // The team's step-by-step guide, reshaped from the fleet's docs/peek-guide.md:
 // what a person changes in Peek, step by step, and what the agent family and the scoreboard read from that change. Every
 // button and cell name is the one on the page. Edit LAST_UPDATED by hand when the text changes. Each section has an
-// anchor (/guide#send) so an agent or a teammate can link one step.
+// anchor (/settings/guide#send) so an agent or a teammate can link one step.
 const LAST_UPDATED = "2026-11-20";
 
 type Step = { id: string; title: string; intro?: React.ReactNode; steps: React.ReactNode[]; seen: string };
@@ -47,7 +48,7 @@ const SECTIONS: Step[] = [
       <>The first time, read the privacy notice and accept it. Nothing is recorded for you before that.</>,
       <>On the <P href="/">Clock</P>, pick a project and press <B>Clock in</B>. <B>Clock out</B> at the end of the day, with a line about what you got done.</>,
     ],
-    seen: "your name. Every change you make is recorded under it in the lead's History, and This week and the Leaderboard count your work by the name or the Google address you signed in with.",
+    seen: "your name. Every change you make is recorded under it in the lead's History, and the Leaderboard counts your work by the name or the Google address you signed in with.",
   },
   {
     id: "already-sent",
@@ -60,7 +61,7 @@ const SECTIONS: Step[] = [
       <>Press <B>Preview</B>. It shows what it would mark, what is already marked, what it could not find, and how many second first-emails it keeps from going out on Monday. Then press <B>Mark</B>.</>,
       <>Then everyone fills their pack (the next step). In that order: paste first, then packs.</>,
     ],
-    seen: "Email status (or WhatsApp status), Sent by and Sent at, set as you in each lead's History: Send next and the packs stop offering those leads, and This week counts them on the day in the paste.",
+    seen: "Email status (or WhatsApp status), Sent by and Sent at, set as you in each lead's History: Send next and the packs stop offering those leads, and the Leaderboard counts them on the day in the paste.",
   },
   {
     id: "pick",
@@ -78,10 +79,10 @@ const SECTIONS: Step[] = [
     steps: [
       <>Paste the draft into a new email from your own mailbox, to the address you copied.</>,
       <>Attach the files the last line names, then delete that line. Send it.</>,
-      <>Back in Peek, press <B>Mark sent</B> in your pack on the <P href="/">Clock</P> (or in Send next, or <B>Mark email sent</B> in the drawer). They are the same step, and all count toward your daily goal. Sends from before, recorded with Leads → Mark already sent, do not.</>,
+      <>Back in Peek, press <B>Mark sent</B> in your pack on the <P href="/">Clock</P> (or in Send next, or <B>Mark email sent</B> in the drawer). They are the same step, and all count toward your daily send limit. Sends from before, recorded with Leads → Mark already sent, do not.</>,
       <>Check the lead&apos;s <B>Email</B> line now reaches <B>Sent</B>, with <B>Sent by</B> your name and <B>Sent at</B> today. If you pressed it by mistake, <B>Clear email status</B> in that line&apos;s <B>⋯</B> menu clears all three.</>,
     ],
-    seen: `Email status, Sent by and Sent at. The ${agentName("Validator")} counts the team's sends from them, This week shows them as sent this week, and the Leaderboard gives the lead to the person in Sent by on the day in Sent at.`,
+    seen: `Email status, Sent by and Sent at. The ${agentName("Validator")} counts the team's sends from them, and the Leaderboard shows them as sent and gives the lead to the person in Sent by on the day in Sent at.`,
   },
   {
     id: "whatsapp",
@@ -103,10 +104,10 @@ const SECTIONS: Step[] = [
       <>Read the draft. If anything is wrong or weak, press <B>Edit</B> on it and fix it: your version wins over the agents&apos;.</>,
       <>Press <B>Copy message</B> in the tab (or <B>Copy</B> on the draft in the drawer).</>,
       <>Press <B>Open in WhatsApp</B> (or the <B>WhatsApp</B> link in the drawer): it opens a chat with that number. Paste the message and send it from WhatsApp.</>,
-      <>Back in Peek, press <B>Mark WhatsApp sent</B> in the tab (in the drawer: <B>Message sent</B> on the WhatsApp line). Check the line now reaches <B>Message sent</B> (the status <B>WhatsApp msg sent</B>), with <B>Sent by</B> your name and <B>Sent at</B> today (if the lead was emailed first, those keep the email&apos;s). Pressed it by mistake? <B>Clear WhatsApp status</B> in that line&apos;s <B>⋯</B> menu clears it.</>,
+      <>Back in Peek, press <B>Mark WhatsApp sent</B> in the tab (in the drawer: <B>Sent</B> on the WhatsApp line). Check the line now reaches <B>Sent</B> (the status <B>WhatsApp msg sent</B>), with <B>Sent by</B> your name and <B>Sent at</B> today (if the lead was emailed first, those keep the email&apos;s). Pressed it by mistake? <B>Clear WhatsApp status</B> in that line&apos;s <B>⋯</B> menu clears it.</>,
       <>A reply or a meeting from WhatsApp is recorded the same way as from email: see <a href="#result" className="underline">Follow up and record the result</a>.</>,
     ],
-    seen: "WhatsApp status, Sent by and Sent at, under your name in the lead's History. This week, the Leaderboard and your statement count it as a send for the person who pressed the button, shown beside the emails (\"12 emails · 4 WhatsApp\"), worth the same points as an email; a reply, meeting or client you record afterwards counts as usual.",
+    seen: "WhatsApp status, Sent by and Sent at, under your name in the lead's History. The Leaderboard and your statement count it as a send for the person who pressed the button, shown beside the emails (\"12 emails · 4 WhatsApp\"), worth the same points as an email; a reply, meeting or client you record afterwards counts as usual.",
   },
   {
     id: "result",
@@ -115,22 +116,22 @@ const SECTIONS: Step[] = [
     steps: [
       <>On the <P href="/">Clock</P>, under your pack, <B>Follow up</B> lists the leads you sent 2, 5 and 14 days ago with no answer yet, oldest first. The <P href="/leads?tab=followup">Follow up tab</P> under Leads shows all of them.</>,
       <>Open one. <B>What you sent first</B> shows your first email; under it is the follow-up: the agents&apos; draft when they wrote one, else it says no draft yet and you write your own. Make it yours, press <B>Copy follow-up</B>, send it from your mailbox as a reply to your first email, then press <B>Follow-up sent</B>.</>,
-      <>An answer came? Press what it was, there or under <B>Any answer?</B>: <B>Replied</B>, <B>Meeting booked</B>, <B>Not interested</B> or <B>Bounced</B>. In a lead&apos;s drawer the <B>Email</B> line has <B>Replied</B>, <B>Meeting</B> and <B>Won</B>, and its <B>⋯</B> menu has <B>Lost</B> and <B>Bounced</B>; Won sets the <B>Result</B> to Client, Lost to Not interested.</>,
+      <>An answer came? Press what it was, there or under <B>Any answer?</B>: <B>Replied</B>, <B>Meeting booked</B>, <B>Not interested</B> or <B>Bounced</B>. In a lead&apos;s drawer the <B>Email</B> line has <B>Follow up</B>, <B>Replied</B>, <B>Meeting</B> and <B>Paid</B>, and its <B>⋯</B> menu has <B>Lost</B> and <B>Bounced</B>. Press Paid only once the money is in (it sets the <B>Result</B> to Client); Lost sets it to Not interested.</>,
       <>The <B>Result date</B> fills itself with today. If the reply came on another day, open the lead (search it in <P href="/leads?tab=board">Leads → Board</P>); in its <B>Activity</B> box at the top, press <B>Change date</B> beside the result and set it.</>,
       <>Pressed the wrong one? Use <B>Clear result</B> in the line&apos;s <B>⋯</B> menu in the drawer, and press the right one.</>,
       <>A Starter Website lead replied or booked a meeting? It shows under <B>Samples to make</B> on the <P href="/">Clock</P> until you paste its sample&apos;s link in <B>Sample site</B>.</>,
     ],
-    seen: "Follow-up sent and Follow-up by, Result and Result date, which only people set; the agents never change them. This week shows the follow-ups on their own line (not as sends), and the Leaderboard and This week count replies, meetings and clients by the result date, for the person who sent the lead.",
+    seen: "Follow-up sent and Follow-up by, Result and Result date, which only people set; the agents never change them. The Leaderboard shows the follow-ups in their own column (not as sends) and counts replies, meetings and clients by the result date, for the person who sent the lead.",
   },
 ];
 
-/** The send-pack steps, quoting the pack's own lines with the company's daily email goal (Settings → Company). */
+/** The send-pack steps, quoting the pack's own lines with the company's daily email goal (Settings → Rates). */
 const pickSteps = (email: number): React.ReactNode[] => [
       <>On the <P href="/">Clock</P>, under the clock, press <B>Fill my pack</B>. Peek takes the next leads from Send next for you, best first, that nobody else holds, up to ten; they are yours until you send them or give them back. The pack&apos;s title shows how far you are (&ldquo;2 of {email} sent today&rdquo;).</>,
       <>Open a lead in the pack. Read the <B>Draft email</B>. If the draft needs fixing, press <B>Open the lead</B> and use <B>Edit</B> on the draft first.</>,
       <>Copy the address shown beside the business, then press <B>Copy draft</B>. If files are attached, the copy ends with a line &ldquo;Attachments: …&rdquo; naming them (the files are on the <P href="/files">Files</P> page; what we offer is on <P href="/packages">Packages</P> and <P href="/asset">Asset</P>).</>,
       <>Made the sample site for this lead? Paste its link in the lead&apos;s <B>Sample site</B> cell before you send: <B>Copy draft</B> and <B>Copy message</B> then end with &ldquo;Your sample site: …&rdquo;.</>,
-      <>Send it from your own mailbox (the next step), then press <B>Mark sent</B> in the pack. When the day&apos;s goal is met the pack says &ldquo;{doneLine(email)}&rdquo;: the goal is a target, not a limit, so keep sending if you have more.</>,
+      <>Send it from your own mailbox (the next step), then press <B>Mark sent</B> in the pack. When the day&apos;s limit is reached the pack says &ldquo;{doneLine(email)}&rdquo;: stop there, so no mailbox or number gets marked as spam.</>,
       <>Want one particular lead instead? In <P href="/leads">Leads</P> → <B>Send next</B>, press <B>Take it</B>; <B>Give back</B> if you cannot finish it. <B>Copy link</B> in a lead&apos;s drawer shares it with a colleague.</>,
       <>Telling the team in the WhatsApp group? Beside <B>Copy link</B>, <B>Copy for WhatsApp</B> copies the business, its link and the team&apos;s last changes on it (no email addresses or phone numbers); paste it into the group.</>,
       <>Looking for businesses with no website of their own (the Starter Website offer)? In <P href="/leads?tab=table&site=none">Leads → Table</P>, press <B>No website</B>, or <B>No website, has WhatsApp</B> for the ones to message on WhatsApp; the count is on the chip.</>,
@@ -148,7 +149,7 @@ function goalsOf(kr: TenantSettings["keyResults"]): string[] {
 
 const nextLink = "text-sm font-medium text-accent-ink underline underline-offset-2";
 
-/** The Guide (profile menu): the mission and this week's goals, why a person's edits matter, then numbered steps, each
+/** The Guide (Settings menu): the mission and this week's goals, why a person's edits matter, then numbered steps, each
  *  ending with what the family sees and a link to the next. Open to anyone, like Privacy: the
  *  sign-in page links it for a person who has not signed in yet; the week's goals show only once signed in. */
 export default async function Guide() {
@@ -159,15 +160,15 @@ export default async function Guide() {
   const line = goalLine(sendGoals);
   const steps = SECTIONS.map((s) =>
     s.id === "pick"
-      ? { ...s, steps: pickSteps(sendGoals.email), intro: <>&ldquo;{line}&rdquo; Each person sends a few first emails and WhatsApp messages a day, not dozens: the replies are what count. The owner sets the numbers in Settings → Company.</> }
+      ? { ...s, steps: pickSteps(sendGoals.email), intro: <>&ldquo;{line}&rdquo; Each person sends a few first emails and WhatsApp messages a day, not dozens: the replies are what count. The owner sets the numbers in Settings → Rates.</> }
       : s,
   );
   return (
     <article className="max-w-2xl text-[0.9375rem] leading-relaxed">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Guide</h1>
+      <h1 className={pageTitle}>Guide</h1>
       <p className="mt-1 text-xs text-muted">Last updated {LAST_UPDATED}</p>
 
-      <section id="mission" aria-labelledby="mission-title" className="mt-4 scroll-mt-20 rounded-xl border border-line bg-panel p-4">
+      <section id="mission" aria-labelledby="mission-title" className={`mt-4 scroll-mt-20 ${panel} p-4`}>
         <h2 id="mission-title" className="text-lg font-semibold">
           Mission and this week
         </h2>
@@ -192,10 +193,10 @@ export default async function Guide() {
         <p className="mt-3 font-semibold">Your part</p>
         <p>
           The agents find the businesses and write the drafts. You <B>check</B> each draft and fix it, <B>send</B> it yourself, and <B>record</B> what happened.
-          The agents read what you recorded, and so does the scoreboard: <P href="/week">This week</P> and the <P href="/leaderboard">Leaderboard</P>.
+          The agents read what you recorded, and so does the scoreboard: the <P href="/week">Leaderboard</P>.
         </p>
         <p className="mt-3 text-sm text-muted">
-          Want to see the agents at work? The <P href="/family">Team</P> page shows their world live and read-only (when the owner&apos;s Mac is on):
+          Want to see the agents at work? The <P href="/settings/team">Team</P> page shows their world live and read-only (when the owner&apos;s Mac is on):
           tap a member for what it is doing and its last actions. Businesses show as their first word and an initial; no addresses or numbers.
         </p>
       </section>
@@ -269,7 +270,7 @@ export default async function Guide() {
 
       {/* the design standard for final sites (the rule as the Site Builder's persona states it, and the saleable
           checklist's titles, common-data/knowledge/saleable-checklist.json); change them there first, then here */}
-      <section id="site-standard" aria-labelledby="site-standard-title" className="mt-10 scroll-mt-20 rounded-xl border border-line bg-panel p-4">
+      <section id="site-standard" aria-labelledby="site-standard-title" className={`mt-10 scroll-mt-20 ${panel} p-4`}>
         <h2 id="site-standard-title" className="text-lg font-semibold">
           <a href="#site-standard" className="hover:underline">
             Final sites: the house standard

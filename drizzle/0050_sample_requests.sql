@@ -19,5 +19,5 @@ ALTER TABLE "samples" ADD COLUMN "approved_version" integer;--> statement-breakp
 ALTER TABLE "sample_requests" ADD CONSTRAINT "sample_requests_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sample_requests" ADD CONSTRAINT "sample_requests_sample_id_samples_id_fk" FOREIGN KEY ("sample_id") REFERENCES "public"."samples"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "sample_requests_sample" ON "sample_requests" USING btree ("sample_id","at");--> statement-breakpoint
--- 664 backfill: a sample that is approved or live now has its current version approved; a draft or sent-back one (Ssam Tong's v18) stays null
+-- 664 backfill: a sample that is approved or live now has its current version approved; a draft or sent-back one (one at v18) stays null
 UPDATE "samples" SET "approved_version" = "version" WHERE "status" IN ('approved', 'live');

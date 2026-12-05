@@ -4,6 +4,8 @@
 // the business stays in view while the grid scrolls sideways, the headers while it scrolls down. A row opens the same
 // drawer as the Board, where cells are edited. Long text shows its first line; the full cell is in the drawer.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Badge } from "@/app/_ui/badge";
+import { useDismiss } from "@/app/_ui/use-dismiss";
 import { agentName } from "@/lib/agent-names";
 import { telHref } from "@/lib/phone";
 import { siteHealthShort } from "@/lib/site-health-short";
@@ -12,6 +14,7 @@ import ColumnMenu, { FullCell } from "./column-menu";
 import { Chip } from "./chip";
 import type { BoardRow } from "./leads-view";
 import type { Chip as CellChip } from "@/lib/own";
+import { panel as panelShell } from "@/lib/ui-classes";
 
 export type TableRow = BoardRow & {
   location?: string | null;
@@ -323,9 +326,9 @@ function Cell({ col, row, wrapped, sized, chips }: { col: Col; row: TableRow; wr
           {text.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
         </a>
         {chips.map((c) => (
-          <span key={c.label} className={`inline-block rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${c.tone === "good" ? "bg-good/15 text-good" : c.tone === "bad" ? "bg-bad/15 text-bad" : "bg-line text-ink"}`}>
+          <Badge key={c.label} tone={c.tone === "good" ? "good" : c.tone === "bad" ? "bad" : "wait"}>
             {c.label}
-          </span>
+          </Badge>
         ))}
       </span>
     );
@@ -635,7 +638,7 @@ export default function LeadTable({
           setMenu(null);
           setFull(null);
         }}
-        className="relative max-h-[calc(100dvh-10rem)] overflow-auto rounded-xl border border-line bg-panel"
+        className={`relative max-h-[calc(100dvh-10rem)] overflow-auto ${panelShell}`}
       >
         <table ref={table} style={tableVars} className="w-max min-w-full border-separate border-spacing-0 text-sm">
           <caption className="sr-only">
@@ -776,11 +779,7 @@ function ColumnsPanel({
   onReset: () => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useDismiss(true, onClose, { keyOn: "document" });
   const label = (k: string) => COLUMNS.find((c) => c.key === k)?.label ?? k;
   const shift = (i: number, by: -1 | 1) => {
     const o = [...order];

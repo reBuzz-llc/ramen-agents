@@ -43,7 +43,7 @@ describe("the Settings section", () => {
     expect(existsSync("app/settings/page.tsx")).toBe(false);
   });
   it("a form comes back to the page its action lives on", () => {
-    expect(["rates", "points", "role", "memberRate", "updates", "keyResults"].map(sectionOf)).toEqual(["rates", "rates", "people", "people", "company", "company"]);
+    expect(["rates", "points", "personGoals", "sendGoals", "timezone", "role", "memberRate", "updates", "keyResults"].map(sectionOf)).toEqual(["rates", "rates", "rates", "company", "company", "people", "people", "company", "company"]);
     // Notion is gone, its panel, its forms and /settings/board with it
     expect(existsSync("app/settings/board/route.ts")).toBe(false);
     expect(existsSync("app/settings/notion-archive.tsx")).toBe(false);
@@ -54,6 +54,20 @@ describe("the Settings section", () => {
     expect(nav).toMatch(/aria-current=\{on\(p\.slug\) \? "page" : undefined\}/);
     expect(nav).toMatch(/hidden lg:block/);
     expect(nav).toMatch(/lg:hidden/);
+  });
+  it("Guide, Team and Privacy live under /settings, in its frame for a signed-in person; the old addresses move there", () => {
+    for (const [old, now] of [["guide", "guide"], ["family", "team"], ["privacy", "privacy"]]) {
+      expect(src("next.config.ts")).toContain(`{ source: "/${old}", destination: "/settings/${now}", permanent: true }`);
+      expect(existsSync(`app/${old}/page.tsx`)).toBe(false);
+      expect(existsSync(`app/settings/${now}/page.tsx`)).toBe(true);
+      expect(existsSync(`app/${old}/layout.tsx`)).toBe(false);
+    }
+    const layout = src("app/settings/layout.tsx");
+    expect(layout).toContain("who?.acked ? <SettingsFrame");
+    expect(layout).not.toContain("pageMe("); // a visitor still opens Guide and Privacy from the sign-in page
+    // (a page the public copy leaves out is not there to check)
+    for (const f of ["company", "people", "rates", "keys", "my-view", "appearance", "notice", "treasure-hunt", "team"].filter((x) => existsSync(`app/settings/${x}/page.tsx`))) expect(src(`app/settings/${f}/page.tsx`)).toContain("pageMe(");
+    expect(src("app/settings/settings-nav.tsx")).toMatch(/aria-current=\{here\(l\.href\) \? "page" : undefined\}/);
   });
 });
 

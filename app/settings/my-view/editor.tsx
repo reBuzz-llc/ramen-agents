@@ -2,10 +2,11 @@
 // Settings → My view's editor: the drawer's fields in the person's order, each with up and down
 // (and drag on a computer) and a Hide box; "Show empty fields by default"; the Table tab's column order copied in; Reset.
 // Every change is saved at once to the person (POST /api/view-prefs), so it follows them to any browser.
+import { StatusNote } from "@/app/_ui/status-note";
 import { useState } from "react";
 import { COLUMNS, STORE } from "@/app/leads/lead-table";
 import { drawerOrder, fieldLabel, orderFromTable, type ViewPrefs } from "@/lib/view-prefs";
-import { helper, sectionTitle } from "@/lib/ui-classes";
+import { helper, panel, sectionTitle } from "@/lib/ui-classes";
 
 const small = "inline-flex size-11 items-center justify-center rounded-full border border-line bg-panel text-sm hover:border-accent disabled:opacity-40";
 const pill = "inline-flex min-h-11 items-center rounded-full border border-line bg-panel px-4 text-sm font-semibold hover:border-accent disabled:opacity-50";
@@ -57,7 +58,7 @@ export default function MyViewEditor({ initial }: { initial: ViewPrefs }) {
     <div className="mt-6 space-y-8">
       <section>
         <h2 className={sectionTitle}>Empty fields</h2>
-        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line bg-panel px-4 py-2 text-[0.9375rem]">
+        <label className={`mt-3 flex min-h-11 cursor-pointer items-center gap-3 ${panel} px-4 py-2 text-[0.9375rem]`}>
           <input type="checkbox" role="switch" checked={view.show_empty} disabled={busy} onChange={(e) => void save({ show_empty: e.target.checked }, e.target.checked ? "Empty fields are shown." : "Empty fields are hidden.")} className="size-5 accent-[var(--color-accent)]" />
           Show empty fields by default
         </label>
@@ -76,7 +77,7 @@ export default function MyViewEditor({ initial }: { initial: ViewPrefs }) {
           </div>
         </div>
         <p className={helper}>Business, website, location and industry stay at the top of the drawer. A hidden field sits behind an &ldquo;n hidden&rdquo; line in the drawer.</p>
-        <ol className="mt-3 divide-y divide-line rounded-xl border border-line bg-panel" aria-label="Drawer fields">
+        <ol className={`mt-3 divide-y divide-line ${panel}`} aria-label="Drawer fields">
           {order.map((k, i) => (
             <li
               key={k}
@@ -113,9 +114,9 @@ export default function MyViewEditor({ initial }: { initial: ViewPrefs }) {
           ))}
         </ol>
       </section>
-      <p role="status" aria-live="polite" className="min-h-6 text-sm text-muted">
+      <StatusNote tone="muted" className="min-h-6" aria-live="polite">
         {msg}
-      </p>
+      </StatusNote>
     </div>
   );
 }

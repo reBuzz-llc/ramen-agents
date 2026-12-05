@@ -102,6 +102,8 @@ const PRESS: Record<string, string> = {
 const SETTINGS_WORDS: Record<string, string> = {
   keyResults: "this week's key results",
   sendGoals: "the daily send goals and time zone",
+  timezone: "the time zone",
+  personGoals: "the send limits",
   ...ownActivity.settingsWords,
   worldUrl: "the live world address",
   samples: "the sample site settings",

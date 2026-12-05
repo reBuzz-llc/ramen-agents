@@ -1,5 +1,8 @@
 "use client";
 
+import { StatusNote } from "@/app/_ui/status-note";
+import { EmptyNote } from "@/app/_ui/empty-note";
+import { copyText } from "@/app/_ui/copy-text";
 import { useCallback, useEffect, useState } from "react";
 import { ago, call, ResultChips } from "@/app/follow-ups";
 import PixelLoader from "@/app/pixel-loader";
@@ -8,6 +11,7 @@ import type { SentLead } from "@/lib/follow-up";
 import { MAX_FOLLOW_UPS } from "@/lib/follow-up-drafts";
 import type { Budget } from "@/lib/send-goals";
 import { missingLine } from "@/lib/agent-presence-text";
+import { panel } from "@/lib/ui-classes";
 
 type Data = { rows: SentLead[]; today: Record<"email" | "whatsapp", Budget>; canAll: boolean; scope: "mine" | "all"; /** the agent the team does not run, else "" */ missing?: string };
 
@@ -27,15 +31,10 @@ function Row({ l, showWho, busy, onOpen, act }: { l: SentLead; showWho: boolean;
   const canCopy = !!l.followUp && !l.hold;
   const save = () => act(l.id, () => call(`/api/leads/${l.id}`, "PATCH", { fields: { followup_drafts: { [l.step]: { text: value, channel: l.channel } } } }), `${l.business}: draft saved.`).then(() => setEditing(false));
   const copy = () => act(l.id, async () => {
-    try {
-      await navigator.clipboard.writeText(l.followUp);
-      return { ok: true };
-    } catch {
-      return { ok: false, error: "Copy failed: select the text and copy it." };
-    }
+    return (await copyText(l.followUp)) ? { ok: true } : { ok: false, error: "Copy failed: select the text and copy it." };
   }, "Follow-up copied.");
   return (
-    <li data-follow-up={l.id} className="rounded-xl border border-line bg-panel p-3 text-sm">
+    <li data-follow-up={l.id} className={`${panel} p-3 text-sm`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <button type="button" onClick={() => onOpen(l.id)} className="min-h-9 text-left font-semibold hover:underline">
           {l.business}
@@ -144,10 +143,10 @@ export default function FollowUpView({ onOpen, paused, onOrder }: { onOpen: (id:
         </p>
       ) : null}
       {day ? <p data-day-count={day.reached ? "reached" : "open"} className={`mt-3 text-sm ${day.reached ? "font-semibold" : "text-muted"}`}>{day.text}</p> : null}
-      {note ? <p role="status" className="mt-2 text-sm">{note}</p> : null}
+      {note ? <StatusNote className="mt-2">{note}</StatusNote> : null}
       {failed ? <p className="mt-3 text-sm text-bad">Could not load the follow-ups. Try again in a moment.</p> : null}
       <PixelLoader active={!data && !failed} label="Loading the follow-ups…" />
-      {data && !data.rows.length ? <p className="mt-3 rounded-xl border border-line bg-panel p-4 text-sm text-muted">No follow-ups due. A lead appears here 2 days after it is sent.</p> : null}
+      {data && !data.rows.length ? <EmptyNote border className="mt-3">No follow-ups due. A lead appears here 2 days after it is sent.</EmptyNote> : null}
       {data?.rows.length ? (
         <ol className="mt-3 space-y-2">
           {data.rows.map((l) => (

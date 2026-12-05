@@ -58,7 +58,7 @@ describe("checkPage", () => {
     // no footer note is required
     expect(no(page("").replace("Not the business's official site", "A page"))).toBe("ok");
     // a host the sources name is allowed
-    expect(no(page('<img src="https://media.example-cafe.com/a.jpg">'), [{ fact: "photos", from: "https://media.example-cafe.com/gallery" }])).toBe("ok");
+    expect(no(page('<img src="https://media.cafe.example/a.jpg">'), [{ fact: "photos", from: "https://media.cafe.example/gallery" }])).toBe("ok");
   });
   it("cleans the sources", () => {
     expect(cleanSources([{ fact: "hours", from: "https://maps.google.com/x" }, { fact: "x", from: "javascript:1" }, "no", { fact: "", from: "https://a" }])).toEqual([{ fact: "hours", from: "https://maps.google.com/x" }]);

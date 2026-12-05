@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Mark, MarkChoice, Match, Preview } from "@/lib/already-sent";
+import { PageHeader } from "@/app/_ui/page-header";
+import { panel } from "@/lib/ui-classes";
+import { OpenLead } from "@/app/_ui/lead-panel/host";
 
 type PreviewAnswer = { ok: true; preview: Preview; prevented: { now: number; later: number }; capped: boolean } | { ok: false; error: string };
 type DoneAnswer = { ok: true; marked: number; failed: { business: string; reason: string }[] } | { ok: false; error: string };
@@ -58,13 +61,18 @@ export default function AlreadySentView({ me }: { me: string }) {
           ← Leads
         </Link>
       </p>
-      <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-[1.75rem]">Mark already sent</h1>
-      <p className="mt-1 text-[0.9375rem] text-muted">
-        The board was rebuilt on 6 November without who was emailed before, so Send next would offer those businesses again. Paste the addresses from your
-        mailbox&apos;s Sent folder (or open a CSV export of it), the WhatsApp numbers you messaged, or a list of lead ids. Peek matches them to leads, shows
-        you first, and on confirm sets the status you pick as you ({me}): a send on the date in the paste where there is one. A lead already at that step or
-        further is left alone. The paste itself is not kept.
-      </p>
+      <PageHeader
+        className="mt-2"
+        title="Mark already sent"
+        lead={
+          <>
+            The board was rebuilt on 6 November without who was emailed before, so Send next would offer those businesses again. Paste the addresses from your
+            mailbox&apos;s Sent folder (or open a CSV export of it), the WhatsApp numbers you messaged, or a list of lead ids. Peek matches them to leads, shows
+            you first, and on confirm sets the status you pick as you ({me}): a send on the date in the paste where there is one. A lead already at that step or
+            further is left alone. The paste itself is not kept.
+          </>
+        }
+      />
 
       <div className="mt-5 flex flex-wrap gap-1 rounded-2xl border border-line bg-panel p-1 text-sm sm:inline-flex sm:rounded-full" role="radiogroup" aria-label="What to set">
         {CHOICES.map((c) => (
@@ -130,7 +138,7 @@ export default function AlreadySentView({ me }: { me: string }) {
               ["Not found", p.preview.notFound.length + p.preview.noMark.length],
               ["Fit several leads", p.preview.ambiguous.length],
             ].map(([label, n]) => (
-              <div key={label} className="rounded-xl border border-line bg-panel p-3">
+              <div key={label} className={`${panel} p-3`}>
                 <p className="text-xs text-muted">{label}</p>
                 <p className="text-2xl font-semibold tabular-nums">{n}</p>
               </div>
@@ -163,9 +171,9 @@ export default function AlreadySentView({ me }: { me: string }) {
                   {toMark.slice(0, 200).map((m) => (
                     <tr key={`${m.leadId}:${m.mark}`} className="border-t border-line">
                       <td className="px-3 py-1.5">
-                        <Link href={`/leads/${m.leadId}`} className="font-medium hover:underline">
+                        <OpenLead id={m.leadId} className="font-medium hover:underline">
                           {m.business}
-                        </Link>
+                        </OpenLead>
                         <span className="block text-xs text-muted">{m.key}</span>
                       </td>
                       <td className="px-3 py-1.5 text-muted">{BY[m.by]}</td>

@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/app/_ui/empty-note";
 import { pageMe } from "@/lib/page-me";
 import { publicReason } from "@/lib/errors";
 import { db } from "@/lib/db";
@@ -16,14 +17,19 @@ import { hhmm, minutesByProject, type ProjectShift } from "@/lib/timesheet";
 import { startDayOf, weekStart, WEEKDAYS } from "@/lib/week";
 import { periodLinks, periodOf, weeksIn, workingDaysIn } from "@/lib/periods";
 import { approvedIn, firstDataDay } from "@/lib/periods-db";
+import { extrasIn } from "@/lib/leaderboard-db";
+import { standings, weightsOf } from "@/lib/leaderboard";
+import { teamNow } from "@/lib/shift-notes";
+import { Breakdown, HowPoints, TeamNow } from "./board-parts";
 import PeriodPicker from "./period-picker";
 import { displayName } from "@/lib/display-name";
-import { goalsOf } from "@/lib/send-goals";
+import { goalsOf, periodGoal, weeklyGoalsOf } from "@/lib/send-goals";
 import { offBoardIds, onBoard } from "@/lib/team-board";
 import { activityOf } from "@/lib/person-activity";
 import PersonActivity from "./person-activity";
+import { pageTitle, panel } from "@/lib/ui-classes";
 
-export const metadata = { title: "This week · Productive Peek" };
+export const metadata = { title: "Leaderboard · Productive Peek" };
 
 export default async function WeekPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const who = await pageMe();
@@ -44,7 +50,7 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
   const step = who.settings.updates?.rounding ?? 0;
   // The team's rows and the board's leads and tasks (Peek's own) at once.
   // one wave: the follow-ups and the drafts fixed are asked with the rest, not after them
-  const [{ people, clicks, shiftRows: shiftsFrom }, boards, projectList, followUps, fixed, taken, longOpen, dataFrom, approved, activityAll] = await Promise.all([
+  const [{ people, clicks, shiftRows: shiftsFrom }, boards, projectList, followUps, fixed, taken, longOpen, dataFrom, approved, activityAll, extras, teamRows] = await Promise.all([
     weekRows(d, who.tenantId, from),
     scoreFacts(d, who.tenantId, from, tz).then(
       ({ leads }) => ({ leads, error: "" }),
@@ -63,6 +69,10 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
     approvedIn(d, who.tenantId, weeks),
     // what each person did (the drop-down under a name): the team view reads everyone, a member only themself
     activityOf(d, who.tenantId, can(who.role, "week.team") ? null : [who.userId], from, until, tz).catch(() => null),
+    // what the points count beside the sends and answers
+    extrasIn(d, who.tenantId, from, until, who.settings).catch(() => null),
+    // who is working right now: for the owner and managers only, and only while the period is running
+    can(who.role, "week.team") && period.current ? teamNow(d, who.tenantId, who.settings) : Promise.resolve(null),
   ]);
   const shiftRows = shiftsFrom.filter((s) => s.startedAt < until);
   const myName = displayName(who.name, who.email);
@@ -83,7 +93,16 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
   const fixedTotal = fixedShown.reduce((t, [, n]) => t + n, 0);
   const { leads, error: boardError } = boards;
   const all = onBoard(scoreboard(people, clicks, leads, shiftRows, from, end, step, until, tz), off);
+  // everyone is on the board with their points; a person's own columns (taken, goals, hours, the list of what they did, the
+  // statement) and the totals stay with the rows this viewer may see
   const rows = team ? all : all.filter((r) => r.userId === who.userId);
+  const may = new Set(rows.map((r) => r.userId));
+  const w = weightsOf(who.settings.points);
+  const board = standings(all, w, extras ?? undefined);
+  const top = Math.max(1, ...board.map((r) => r.points));
+  const medal = (rank: number) => (rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : "");
+  const pts = one(sp.points);
+  const pointsId = pts && board.some((r) => r.userId === pts) ? pts : null;
   // what each person did in the period (the drop-down under a name, ?who=<id>): the people shown, and for the owner
   // also those on no board (the owner's own account, anyone switched off), whose actions are in no total
   const offShown = who.role === "owner" ? people.filter((p) => off.has(p.id)).map((p) => ({ userId: p.id, name: displayName(p.name ?? "", p.email ?? ""), role: p.role })) : [];
@@ -99,12 +118,33 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
     const t = q.toString();
     return `/week${t ? `?${t}` : ""}`;
   };
+  // a goal cell opens that person's sends of the channel in this period (their Taken page, filtered)
+  const sendsOf = (id: string, channel: "Email" | "WhatsApp") => {
+    const q = new URLSearchParams({ show: "sent", channel });
+    for (const k of ["p", "from", "to", "at"]) if (one(sp[k])) q.set(k, one(sp[k])!);
+    return `/week/taken/${id}?${q}`;
+  };
+  const togglePoints = (id: string) => {
+    const q = new URLSearchParams();
+    for (const k of ["p", "from", "to", "at"]) if (one(sp[k])) q.set(k, one(sp[k])!);
+    if (pointsId !== id) q.set("points", id);
+    const t = q.toString();
+    return `/week${t ? `?${t}` : ""}`;
+  };
   const keyResults = who.settings.keyResults ?? {};
   // the week's key results measure one week only
   const kr = period.key === "week" ? keyResults : {};
   // the daily send goals times the working days so far this week: what each person's sends are measured against
   const goals = goalsOf(who.settings);
   const days = workingDaysIn(period, now, tz);
+  // on a week, the owner's weekly goal when one is set (Settings → Rates); else the daily goal × the working days so far
+  const weekly = weeklyGoalsOf(who.settings);
+  const isWeek = period.key === "week";
+  // a person's own goals where the owner set them (Settings → Rates), else the company's
+  const goalOf = (c: "email" | "whatsapp", userId?: string) => periodGoal(goalsOf(who.settings, userId)[c], weeklyGoalsOf(who.settings, userId)[c], isWeek, days);
+  const teamGoal = (c: "email" | "whatsapp") => rows.reduce((t, r) => t + goalOf(c, r.userId), 0);
+  const goalWords = (c: "email" | "whatsapp") => (isWeek && weekly[c] !== null ? `${weekly[c]} a week` : `${goals[c]} a day`);
+  const goalTitle = (c: "email" | "whatsapp") => (isWeek && weekly[c] !== null ? `the weekly goal of ${weekly[c]}` : `${goals[c]} a day times ${days} working day${days === 1 ? "" : "s"} so far`);
   // the totals add the rows shown (oneself without the team view), the same people the goals count
   // one rule with the Clock: a day's sends are first messages and follow-ups
   const emailsOf = (r: { userId: string; sent: number }) => r.sent + (followUps.get(r.userId)?.email ?? 0);
@@ -113,25 +153,24 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
   const wa = total("whatsapp");
   // emails and WhatsApp apart, each against its own goal. Emails: the week's key result (Settings), else the
   // daily goal times the working days so far for the people shown; WhatsApp: its daily goal the same way.
-  const shownPeople = rows.length;
   const tiles: { label: string; value: number; target?: number; note?: string }[] = [
     // the week's key results are the team's: shown against the team's totals only
-    { label: "Emails sent", value: total("sent"), target: (team && kr.sent) || goals.email * days * shownPeople || undefined, note: team && kr.sent ? "the week's goal" : `${goals.email} a day${team ? " each" : ""}, so far` },
-    { label: "WhatsApp sent", value: wa, target: goals.whatsapp * days * shownPeople || undefined, note: `${goals.whatsapp} a day${team ? " each" : ""}, so far` },
+    { label: "Emails sent", value: total("sent"), target: (team && kr.sent) || teamGoal("email") || undefined, note: team && kr.sent ? "the week's goal" : `${goalWords("email")}${team ? " each" : ""}${isWeek && weekly.email !== null ? "" : ", so far"}` },
+    { label: "WhatsApp sent", value: wa, target: teamGoal("whatsapp") || undefined, note: `${goalWords("whatsapp")}${team ? " each" : ""}${isWeek && weekly.whatsapp !== null ? "" : ", so far"}` },
     { label: "Replies", value: total("replies"), target: team ? kr.replies : undefined },
     { label: "Meetings", value: total("meetings"), target: team ? kr.meetings : undefined },
   ];
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{period.label}</h1>
-      <p className="mt-1 text-sm text-muted">{period.key === "week" ? `Since ${WEEKDAYS[startDay]} ${period.fromDay}.` : period.fromDay === period.toDay ? `${period.fromDay}.` : `${period.fromDay} to ${period.toDay}.`}{step ? ` Hours are rounded to ${step} minutes per shift.` : ""} A reply or meeting counts for the person who sent that lead. Any answer counts as a reply, including &ldquo;not interested&rdquo;.</p>
+      <h1 className={pageTitle}>Leaderboard</h1>
+      <p className="mt-1 text-sm text-muted">{period.label}: {period.key === "week" ? `since ${WEEKDAYS[startDay]} ${period.fromDay}.` : period.fromDay === period.toDay ? `${period.fromDay}.` : `${period.fromDay} to ${period.toDay}.`}{step ? ` Hours are rounded to ${step} minutes per shift.` : ""} A reply or meeting counts for the person who sent that lead. Any answer counts as a reply, including &ldquo;not interested&rdquo;. Press a name to see how its points add up; hours on the clock earn none.</p>
       <PeriodPicker period={period} steps={steps} />
       {dataFrom && period.fromDay < dataFrom ? <p data-data-from className="mt-2 text-sm text-muted">Peek&apos;s data starts on {dataFrom}, so this period shows only what came after it.</p> : null}
       <GoalsNudge role={who.role} keyResults={keyResults} className="mt-4" />
-      {boardError ? <p className="mt-4 rounded-lg bg-panel p-3 text-sm text-muted">{boardError}</p> : null}
+      {boardError ? <EmptyNote pad="p-3" round="rounded-lg" className="mt-4">{boardError}</EmptyNote> : null}
       <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className="rounded-xl border border-line bg-panel p-4">
+          <div key={t.label} className={`${panel} p-4`}>
             <p className="text-xs text-muted">{t.label}</p>
             <p className="flex flex-wrap items-baseline gap-x-1.5 text-2xl font-semibold tabular-nums lg:text-3xl">
               <span>{t.value}</span>
@@ -155,43 +194,108 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
         {can(who.role, "week.team") && fixedShown.length ? <span className="text-muted"> · {fixedShown.map(([n, c]) => `${n} ${c}`).join(" · ")}</span> : null}
         <span className="text-muted"> (an agent&apos;s email or WhatsApp draft a person rewrote: what the agents learn from)</span>
       </p>
+      {extras ? null : <EmptyNote pad="p-3" round="rounded-lg" className="mt-4">Follow-ups, fixed drafts, goal days and Did could not be read just now, so their points show as 0. Reload in a moment.</EmptyNote>}
+      {teamRows ? <TeamNow rows={onBoard(teamRows, off)} /> : null}
+      {board.length ? (
+        <div className="mt-6 grid gap-3 sm:grid-cols-3" data-top-three>
+          {board.slice(0, 3).map((r) => (
+            <div key={r.userId} className={`rounded-xl border bg-panel p-4 ${r.userId === who.userId ? "border-accent" : "border-line"}`}>
+              <p className="text-sm text-muted">
+                {medal(r.rank)} #{r.rank}
+                {r.userId === who.userId ? " · you" : ""}
+              </p>
+              <p className="mt-1 truncate text-lg font-semibold">{r.name}</p>
+              <p className="text-3xl font-semibold tabular-nums">
+                {r.points} <span className="text-sm font-normal text-muted">points</span>
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyNote className="mt-6">Nobody on the team yet. The owner adds people in Settings.</EmptyNote>
+      )}
       <div className="relative mt-6 overflow-x-auto">
-      <table className="w-full min-w-[48rem] text-sm tabular-nums">
+      <table className="w-full min-w-[76rem] text-sm tabular-nums [&_td]:px-2 [&_th]:px-2">
         <thead>
           <tr className="text-left text-xs text-muted">
+            <th className="w-8 py-2 font-normal">#</th>
             <th className="py-2 font-normal">Person</th>
-            <th className="py-2 text-right font-normal" title="What this person did on Peek in this period: press the number to see it below the row">Did</th>
-            <th className="py-2 text-right font-normal" title="Leads this person has taken and not yet sent or given back, right now">{period.current && period.weekStart ? "Taken" : "Taken now"}</th>
-            <th className="py-2 text-right font-normal" title={`Emails sent, against ${goals.email} a day times ${days} working day${days === 1 ? "" : "s"} so far`}>
-              Emails / goal
+            <th className="py-2 font-normal">Points</th>
+            <th className="py-2 text-right font-normal" title="Follow-ups marked sent">Follow-ups</th>
+            <th className="py-2 text-right font-normal" title={`Emails sent, follow-ups included, against ${goalTitle("email")}`}>
+              Emails / limit
             </th>
-            <th className="py-2 text-right font-normal" title={`WhatsApp messages sent, against ${goals.whatsapp} a day times ${days} working day${days === 1 ? "" : "s"} so far`}>
-              WhatsApp / goal
+            <th className="py-2 text-right font-normal" title={`WhatsApp messages sent, follow-ups included, against ${goalTitle("whatsapp")}`}>
+              WhatsApp / limit
             </th>
+            <th className="py-2 text-right font-normal" title="Days the daily send limit was reached: emails + WhatsApp">Limit days</th>
+            <th className="py-2 text-right font-normal" title="Agent drafts this person rewrote, once per lead">Fixed</th>
             <th className="py-2 text-right font-normal">Replies</th>
             <th className="py-2 text-right font-normal">Meetings</th>
             <th className="py-2 text-right font-normal">Clients</th>
+            <th className="py-2 text-right font-normal" title="Things done on Peek in this period: press the number to see them below the row">Did</th>
+            <th className="py-2 text-right font-normal" title="Leads this person has taken and not yet sent or given back, right now">{period.current && period.weekStart ? "Taken" : "Taken now"}</th>
             <th className="py-2 text-right font-normal">Clocked</th>
             <th className="py-2 font-normal"><span className="sr-only">Statement</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {rows.map((r) => (
+          {board.map((r) => {
+            const own = may.has(r.userId); // a person's own columns show only where this viewer may see them
+            const none = <span className="text-muted">–</span>;
+            return (
             <Fragment key={r.userId}>
-            <tr>
+            <tr className={r.userId === who.userId ? "bg-panel font-semibold" : ""}>
+              <td className="py-2">{r.rank}</td>
               <td className="py-2">
-                {r.name} <span className="text-xs text-muted">{r.role}</span>
-                {longOpen.get(r.userId) ? (
+                <Link href={togglePoints(r.userId)} scroll={false} aria-expanded={pointsId === r.userId} className="inline-flex min-h-11 items-center gap-1 text-accent-ink hover:underline" data-points-open>
+                  {r.name} <span aria-hidden>{pointsId === r.userId ? "▴" : "▾"}</span>
+                </Link>
+                {r.userId === who.userId ? <span className="ml-1 text-xs font-normal text-muted">you</span> : <span className="ml-1 text-xs font-normal text-muted">{own ? r.role : ""}</span>}
+                {own && longOpen.get(r.userId) ? (
                   <Link data-long-open href={`/week/statement/${r.userId}?week=${weekStart(longOpen.get(r.userId)!.startedAt, startDay, tz)}`} className="block text-xs font-medium text-bad hover:underline">
                     Clock open {longOpen.get(r.userId)!.hours} hours: close it before approving
                   </Link>
                 ) : null}
               </td>
+              <td className="w-36 py-2">
+                <div className="flex items-center gap-2" title={`${r.points} points`}>
+                  {/* the bar in its own box, so the most points never push the number into the next column */}
+                  <div className="min-w-0 flex-1">
+                    <div className="h-2 rounded-r bg-accent" style={{ width: `${Math.max(2, (Math.max(0, r.points) / top) * 100)}%` }} />
+                  </div>
+                  <span className="shrink-0 font-semibold">{r.points}</span>
+                </div>
+              </td>
+              <td className="py-2 text-right">{r.extra.followUps}</td>
+              <td data-emails className="py-2 text-right whitespace-nowrap">
+                {own ? (
+                  <Link href={sendsOf(r.userId, "Email")} className="inline-flex min-h-11 items-center justify-end gap-1 text-accent-ink hover:underline" aria-label={`${emailsOf(r)} emails by ${r.name} against a goal of ${goalOf("email", r.userId)}: see the emails sent`}>
+                    {emailsOf(r)} <span className="text-muted">/ {goalOf("email", r.userId)}</span>
+                  </Link>
+                ) : (
+                  none
+                )}
+              </td>
+              <td data-whatsapp className="py-2 text-right whitespace-nowrap">
+                {own ? (
+                  <Link href={sendsOf(r.userId, "WhatsApp")} className="inline-flex min-h-11 items-center justify-end gap-1 text-accent-ink hover:underline" aria-label={`${whatsappOf(r)} WhatsApp messages by ${r.name} against a goal of ${goalOf("whatsapp", r.userId)}: see the messages sent`}>
+                    {whatsappOf(r)} <span className="text-muted">/ {goalOf("whatsapp", r.userId)}</span>
+                  </Link>
+                ) : (
+                  none
+                )}
+              </td>
+              <td className="py-2 text-right whitespace-nowrap">{r.extra.goalDays.email + r.extra.goalDays.whatsapp}</td>
+              <td className="py-2 text-right">{r.extra.fixed}</td>
+              <td className="py-2 text-right">{r.replies}</td>
+              <td className="py-2 text-right">{r.meetings}</td>
+              <td className="py-2 text-right">{r.clients}</td>
               <td data-did className="py-2 text-right">
-                <DidLink n={activity?.get(r.userId)?.length} open={openId === r.userId} href={toggle(r.userId)} name={r.name} />
+                {own ? <DidLink n={activity?.get(r.userId)?.length} open={openId === r.userId} href={toggle(r.userId)} name={r.name} /> : r.extra.did}
               </td>
               <td data-taken className="py-2 text-right">
-                {taken.get(r.userId) ? (
+                {!own ? none : taken.get(r.userId) ? (
                   <Link href={`/week/taken/${r.userId}`} className="inline-flex min-h-11 items-center justify-end text-accent-ink hover:underline" aria-label={`${taken.get(r.userId)} leads taken by ${r.name}: see the list`}>
                     {taken.get(r.userId)}
                   </Link>
@@ -199,33 +303,32 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
                   0
                 )}
               </td>
-              <td data-emails className="py-2 text-right whitespace-nowrap">
-                {emailsOf(r)} <span className="text-muted">/ {goals.email * days}</span>
-              </td>
-              <td data-whatsapp className="py-2 text-right whitespace-nowrap">
-                {whatsappOf(r)} <span className="text-muted">/ {goals.whatsapp * days}</span>
-              </td>
-              <td className="py-2 text-right">{r.replies}</td>
-              <td className="py-2 text-right">{r.meetings}</td>
-              <td className="py-2 text-right">{r.clients}</td>
-              <td className="py-2 text-right">{hhmm(r.minutes)}</td>
+              <td className="py-2 text-right">{own ? hhmm(r.minutes) : none}</td>
               <td className="py-2 pl-3 text-right">
-                {period.weekStart ? (
+                {own && period.weekStart ? (
                   <Link href={`/week/statement/${r.userId}?week=${period.weekStart}`} className="inline-flex min-h-11 items-center text-sm text-accent-ink hover:underline">
                     {approved.has(`${r.userId}:${period.weekStart}`) ? "Statement (approved)" : "Statement"}
                   </Link>
                 ) : null}
               </td>
             </tr>
-            {openId === r.userId ? (
+            {pointsId === r.userId ? (
               <tr>
-                <td colSpan={10} className="pb-4">
+                <td colSpan={15} className="pb-4">
+                  <Breakdown r={r} w={w} />
+                </td>
+              </tr>
+            ) : null}
+            {own && openId === r.userId ? (
+              <tr>
+                <td colSpan={15} className="pb-4">
                   <PersonActivity name={r.name} events={activity!.get(r.userId)!} tz={tz} />
                 </td>
               </tr>
             ) : null}
             </Fragment>
-          ))}
+            );
+          })}
         </tbody>
       </table>
       </div>
@@ -247,12 +350,14 @@ export default async function WeekPage(props: { searchParams: Promise<Record<str
       <p className="mt-3 text-xs text-muted">
         Did: what each person did on Peek in this period (clock, leads, samples, files, approvals, Settings); press the number to open it under the row.
         Taken: the leads each person holds now (taken in Send next or the WhatsApp pack, not yet sent or given back); click the number for the list.
-        Goals: {goals.email} emails and {goals.whatsapp} WhatsApp messages a day for each person
-        (Settings → Company), times the {days} working day{days === 1 ? "" : "s"} so far in this period. A reply, meeting or client counts in the period it was first reached.
+        Limits: each person&apos;s daily send limit (Settings → Rates; {goals.email} emails and {goals.whatsapp} WhatsApp messages where none is set),
+        times the {days} working day{days === 1 ? "" : "s"} so far in this period; on a week, a weekly limit where one is set
+        . A reply, meeting or client counts in the period it was first reached.
       </p>
 
       {!period.weekStart && weeks.length ? <WeekStatements weeks={weeks} rows={rows} approved={approved} /> : null}
       <HoursByProject rows={rows} shiftRows={shiftRows} projectList={projectList} end={end} />
+      <HowPoints w={w} />
     </div>
   );
 }
