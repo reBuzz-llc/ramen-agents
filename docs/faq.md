@@ -8,8 +8,8 @@ permalink: /faq.html
 ## Does it cost anything?
 
 The software is free, and you pay $0 in model fees on the default free tiers, with keyless search. Free tiers can
-change, and if you link billing on a provider's own account, it can charge you. The providers' own pages do not say
-whether their free tier needs a card, so read the sign-up page before you add one. When a provider says it is out for
+change, and if you link billing on a provider's own account, it can charge you. The default providers' own pages do not say whether their free tier needs a card, so read the sign-up page
+before you add one; [the free AI APIs list](free-ai-apis.html) shows which providers do say it. When a provider says it is out for
 now, the next one answers. If every provider is out, the agent rests until one is back. You need one free model key
 to start and a Mac that stays on.
 
@@ -23,6 +23,14 @@ Three providers left the default chain in November 2026, and you can still add a
 "Creating API keys and using the API require billing activation and pay-as-you-go." Ollama Cloud is pay per token.
 [Speka](https://speka.me/) says "$1 lifetime credit on every account. No credit card required." After that it is pay per
 token. A local Ollama model is not installed or used unless you add it yourself.
+
+## Why does a free provider answer 429?
+
+A 429 means a rate limit was reached. Gemini's free tier counts requests a minute, input tokens a minute and requests a
+day, per project rather than per key, and the daily count resets at midnight Pacific time
+([Google's rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)). On Groq, the token limits bind long before
+the request limits. ramen-agents sets a provider that answers 429 aside for a while and asks the next one, so one
+refusal does not stop the agent; [free tiers](free-tiers.html) has each provider's limits.
 
 ## Can an agent spend money or sign up for something?
 

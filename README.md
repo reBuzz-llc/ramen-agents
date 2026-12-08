@@ -1,5 +1,10 @@
 # ramen-agents
 
+> **Tell it what you sell. It finds the businesses that fit, prices a package for each and writes the email. You press send.**
+
+[![fleet checks](https://github.com/reBuzz-llc/ramen-agents/actions/workflows/test.yml/badge.svg)](https://github.com/reBuzz-llc/ramen-agents/actions/workflows/test.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 ![15 seconds of the dashboard with example data: a pixel office where each agent works at its own desk, its screen showing what it is doing right now, a close-up of whoever acts and a ticker of the day's numbers along the bottom](docs/assets/world.gif)
 
 **What it is:** a free AI agent team for a small business: it finds leads, prices service packages with a ready-to-send email for each, and a dashboard watches it work; your team sends the emails.<br>
@@ -12,11 +17,6 @@ steers them, plus a Validator that checks every write and a local dashboard. No 
 money, or collect personal data beyond a business's public contact: that fence is in the code, not in a prompt.
 
 [Try it in 10 minutes](#try-it-in-10-minutes-no-key) · [Run it for real](#run-it-for-real) · [Set up with your AI agent](#set-up-with-your-ai-agent) · [We set it up for you](https://rebuzz-llc.github.io/ramen-agents/set-up-for-you.html) · [The fence](FENCE.md) · [FAQ](#faq) · [The brochure (PDF)](docs/brochure.pdf) · [Docs](https://rebuzz-llc.github.io/ramen-agents/) · Apache-2.0
-
-> **Want it set up for you?** We install ramen-agents on your Mac, set the agents up for your business and start the
-> first run with you. The software stays free; the setup is a paid service.
-> [Message us on WhatsApp](https://wa.me/15163518016) and ask for a quote:
-> [how it goes](https://rebuzz-llc.github.io/ramen-agents/set-up-for-you.html).
 
 ---
 
@@ -49,9 +49,14 @@ step 15: note 'Search: history of the internet' -> refused (you already saved a 
 Every agent action goes through the same check (`src/explorer/policy.py`) before it runs, and the refusal reason is
 written down where you can read it.
 
+> **Want it set up for you?** We install ramen-agents on your Mac, set the agents up for your business and start the
+> first run with you. The software stays free; the setup is a paid service.
+> [Message us on WhatsApp](https://wa.me/15163518016) and ask for a quote:
+> [how it goes](https://rebuzz-llc.github.io/ramen-agents/set-up-for-you.html).
+
 ## Why this exists
 
-*(A note from the founder: edit freely.)*
+*A note from the founder.*
 
 Young people starting out have time, a laptop and the open web. That is enough.
 ramen-agents is built for them: a small team of agents that does the steady, daily work of an early company (finding

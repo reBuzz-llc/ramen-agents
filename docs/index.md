@@ -1,6 +1,6 @@
 ---
 layout: home
-title: "ramen-agents: a team of AI agents that looks for your next client"
+title: "Open-source AI agents that find local business leads"
 description: "A free, open-source team of five AI agents for a small business: it finds businesses with a gap you can fix, prices an offer and writes the email. $0 in model fees on the default free tiers, and we set it up for you."
 # The first screen, the band and the three panels. The page body below is the rest.
 hero:

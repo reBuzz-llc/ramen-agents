@@ -6,8 +6,8 @@ permalink: /does-it-cost-anything.html
 ---
 
 The software is free, and the default free tiers cost $0 in model fees. Search is keyless. Free tiers can change, and
-if you link billing on a provider's own account, it can charge you. The providers' own pages do not say whether their
-free tier needs a card, so read the sign-up page before you add one. When a provider says it is out for now, the next
+if you link billing on a provider's own account, it can charge you. The default providers' own pages do not say whether their free tier needs a card, so read the sign-up page
+before you add one; [the free AI APIs list](free-ai-apis.html) shows which providers do say it. When a provider says it is out for now, the next
 one answers. If every provider is out, the agent rests until one is back. You need one free model key to start and a
 Mac that stays on.
 

@@ -1,30 +1,7 @@
 {
- "reviewed": "2026-11-25",
+ "reviewed": "2026-12-01",
  "next_review": "2026-12-09",
  "in_use": [
-  {
-   "slug": "freeai",
-   "name": "Free.ai",
-   "link": "https://free.ai/pricing/",
-   "allowance": {
-    "value": "30,000 tokens a day for email-confirmed accounts; we saw about 33,000 on a day",
-    "kind": "stated"
-   },
-   "recycle": {
-    "value": "rolling 24 hours",
-    "kind": "stated"
-   },
-   "request": {
-    "value": "not published",
-    "kind": "not published"
-   },
-   "card": {
-    "value": "no card",
-    "kind": "stated"
-   },
-   "note": "API access works on the free tier through its OpenAI-style endpoint. When the day's free pool is spent, it says to wait for tomorrow's.",
-   "checked": "2026-11-25"
-  },
   {
    "slug": "gemini",
    "name": "Google AI Studio (Gemini API)",
@@ -42,11 +19,11 @@
     "kind": "not published"
    },
    "card": {
-    "value": "no card",
-    "kind": "stated"
+    "value": "not published",
+    "kind": "not published"
    },
-   "note": "On the free tier, Google says content is used to improve its products. AI Studio says no card is required.",
-   "checked": "2026-11-25"
+   "note": "On the free tier, Google says content is used to improve its products. On 1 Dec we read its rate limits, pricing, billing, quickstart and API key pages: none says whether the free tier needs a card.",
+   "checked": "2026-12-01"
   },
   {
    "slug": "groq",
@@ -72,32 +49,9 @@
    "checked": "2026-11-25"
   },
   {
-   "slug": "meganova",
-   "name": "MegaNova AI",
-   "link": "https://docs.meganova.ai/free-model-quota",
-   "allowance": {
-    "value": "550 a day in total across its Tier 1 free models, 50 a day on each model; the unit is not named (the page says \"free quota\"). One model's day limit was reached after 42 calls",
-    "kind": "stated"
-   },
-   "recycle": {
-    "value": "daily at 00:00 UTC",
-    "kind": "stated"
-   },
-   "request": {
-    "value": "not published",
-    "kind": "not published"
-   },
-   "card": {
-    "value": "no card",
-    "kind": "stated"
-   },
-   "note": "Free tier is called Tier 1. The page says use continues as paid if the account's charge switch is turned on, so keep it off if you want free only.",
-   "checked": "2026-11-25"
-  },
-  {
    "slug": "mistral",
    "name": "Mistral (La Plateforme, Free mode)",
-   "link": "https://docs.mistral.ai",
+   "link": "https://docs.mistral.ai/deployment/laplateforme/tier/",
    "allowance": {
     "value": "about 3 million tokens a day",
     "kind": "measured by us"
@@ -114,8 +68,8 @@
     "value": "no card, but see the note",
     "kind": "stated"
    },
-   "note": "Mistral's docs, read on 21 Nov, say Free mode has no API access, yet the API still answered on an older free account, at 2 requests a minute (earlier readings of that figure differed). Do not count on API access in Mistral's free mode for a new account.",
-   "checked": "2026-11-25"
+   "note": "New free accounts get no API access; only older accounts still work. Mistral's own page says Free mode includes no API usage and requests fail until you pay.",
+   "checked": "2026-12-02"
   },
   {
    "slug": "openrouter",
@@ -134,11 +88,11 @@
     "kind": "not published"
    },
    "card": {
-    "value": "no card",
-    "kind": "stated"
+    "value": "not published",
+    "kind": "not published"
    },
-   "note": "Counted in requests, not tokens. No card is needed for the :free models.",
-   "checked": "2026-11-25"
+   "note": "Counted in requests, not tokens. On 1 Dec we read its limits, FAQ, quickstart and pricing pages: none says whether the :free models need a card.",
+   "checked": "2026-12-01"
   },
   {
    "slug": "tokenharbor",
@@ -212,6 +166,30 @@
    "card": "card needed",
    "public_note": "Cerebras gives $5 of trial credit for 30 days (gpt-oss-120b: 5 requests a minute, 1M tokens a day), but API access stays inactive until a payment method is added.",
    "checked": "2026-11-25"
+  },
+  {
+   "slug": "cometapi",
+   "name": "CometAPI",
+   "link": "https://www.cometapi.com/pricing/",
+   "free_allowance": "trial credits at signup (amount not published)",
+   "allowance_kind": "stated",
+   "recycle": "one-off credit",
+   "request_limit": "",
+   "card": "no card",
+   "public_note": "CometAPI includes trial credits at signup with no card; its pricing page lists paid rates and no daily or monthly free allowance.",
+   "checked": "2026-12-02"
+  },
+  {
+   "slug": "freeai",
+   "name": "Free.ai",
+   "link": "https://free.ai/pricing/",
+   "free_allowance": "30,000 tokens a day for email-confirmed accounts",
+   "allowance_kind": "stated",
+   "recycle": "rolling 24 hours",
+   "request_limit": "",
+   "card": "no card",
+   "public_note": "Free.ai gives email-confirmed accounts 30,000 tokens a day, which is too small to use for us. Its pricing page, read on 1 Dec, says every paid plan includes API access and does not list it for free accounts. We measured about 33,000 tokens on a day through its API on a free account (checked 25 Nov).",
+   "checked": "2026-12-01"
   },
   {
    "slug": "github-copilot",
