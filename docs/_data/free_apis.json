@@ -1,6 +1,6 @@
 {
- "reviewed": "2026-12-01",
- "next_review": "2026-12-09",
+ "reviewed": "2026-12-09",
+ "next_review": "2026-12-23",
  "in_use": [
   {
    "slug": "gemini",
@@ -65,11 +65,11 @@
     "kind": "not published"
    },
    "card": {
-    "value": "no card, but see the note",
-    "kind": "stated"
+    "value": "not published",
+    "kind": "not published"
    },
    "note": "New free accounts get no API access; only older accounts still work. Mistral's own page says Free mode includes no API usage and requests fail until you pay.",
-   "checked": "2026-12-02"
+   "checked": "2026-12-09"
   },
   {
    "slug": "openrouter",
@@ -99,7 +99,7 @@
    "name": "Token Harbor",
    "link": "https://tokenharbor.ai/pricing",
    "allowance": {
-    "value": "allowance is a list-price value over a rolling 7 x 24 hours from the first free request; the amount is not published. 60 requests a minute and 1,800 an hour",
+    "value": "allowance is a list-price value over a rolling 7 x 24 hours from the first free request; the amount is not published",
     "kind": "stated"
    },
    "recycle": {
@@ -107,15 +107,15 @@
     "kind": "stated"
    },
    "request": {
-    "value": "not published",
-    "kind": "not published"
+    "value": "60 requests a minute and 1,800 an hour per account (some free accounts get less)",
+    "kind": "stated"
    },
    "card": {
     "value": "no card",
     "kind": "stated"
    },
-   "note": "Two free models: DeepSeek V4.1 Flash and MiMo V2.6 Flash.",
-   "checked": "2026-11-25"
+   "note": "Two free models: DeepSeek V4.1 Flash and MiMo V2.6 Flash. Rate limits are on https://tokenharbor.ai/docs/api/rate-limits .",
+   "checked": "2026-12-08"
   },
   {
    "slug": "zai",
