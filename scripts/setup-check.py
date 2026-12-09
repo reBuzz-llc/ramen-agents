@@ -93,8 +93,8 @@ PORTS = {
 
 
 def answer_state(url: str, marker: tuple = ()) -> str:
-    """"ours" when the answer is JSON holding every key of the marker, "other" when something answers with anything
-    else, "none" when nothing answers at all."""
+    """Returns the string `ours` when the answer is JSON holding every key of the marker (the starter's own service),
+    `other` when something answers with anything else, `none` when nothing answers at all."""
     try:
         with urllib.request.urlopen(url, timeout=3) as r:  # noqa: S310 - 127.0.0.1 only
             status, body = r.status, r.read(1_000_000)

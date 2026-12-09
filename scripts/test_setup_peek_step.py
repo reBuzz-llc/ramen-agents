@@ -31,7 +31,7 @@ def _root(tmp_path: Path, macos_uname: Path, peek: str) -> tuple[Path, dict]:
     _tool(root / "scripts" / "peek.sh", f'echo "peek.sh $*" >> "{tmp_path}/calls"\n{peek}\n')
     _tool(root / "scripts" / "install-launchd.sh", "exit 0\n")
     _tool(root / "scripts" / "check-setup.sh", "exit 0\n")
-    (root / "scripts" / "setup-check.py").write_text("")                  # the port check: no conflict, the dashboard is ours
+    (root / "scripts" / "setup-check.py").write_text("")                  # the port check: no conflict, the dashboard counts as the starter's own
     (root / "scripts" / "peek_setup.py").write_text("print(0)\n")          # local-rows: an empty local board
     (root / "common-data" / "keys").mkdir(parents=True)
     (root / "common-data" / "keys" / "zai.key").write_text("x\n")
