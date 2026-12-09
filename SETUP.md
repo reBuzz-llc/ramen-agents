@@ -43,6 +43,22 @@ Run it again to change an answer (the current one is the default), or use the da
 (http://127.0.0.1:3000/setup). For an AI coding agent or a second Mac: write the file and run
 `sh scripts/setup.sh --answers <file>`; `--no-start` saves the answers without starting anything.
 
+The file is a `family.toml`. It needs `[company]` `name`, `sells` and `buyers`, and `[target]` `market`; the rest is
+optional ([docs/your-family.md](docs/your-family.md) lists every key). For example:
+
+```toml
+[company]
+name = "Test Co"
+sells = "test widgets"
+buyers = "test buyers"
+place = "Testville"
+
+[target]
+market = "Testville"
+segment = "small businesses"
+trades = "test buyers"
+```
+
 ## 4. Watch the first day
 
 On the dashboard each member sits at its desk with a screen showing what it is doing. Within the hour Lead Gen lists
