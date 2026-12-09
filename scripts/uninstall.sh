@@ -9,8 +9,9 @@
 #   - SearXNG's clone, settings and data under ~/.local, and the link ~/.config/explorer
 #   - last, with a second yes: the keys in ~/bots/common-data/keys (say no and they stay there)
 # What it never touches: another program's launch agents, a folder that is not a ramen-agents clone, Homebrew, Python,
-# Node.js, the Xcode tools, and the agents' browser in ~/Library/Caches/ms-playwright (another program may use it; the
-# list says how to remove it by hand). It never uses sudo. With no terminal to ask at, it removes nothing.
+# Node.js, the Xcode tools, and the download caches the install made: the agents' browser in ~/Library/Caches/ms-playwright,
+# ~/.npm, ~/Library/Caches/pip and ~/Library/Preferences/nextjs-nodejs (other programs may use them; the list says how
+# to remove them by hand). It never uses sudo. With no terminal to ask at, it removes nothing.
 set -u
 . "$(dirname "$0")/read-only-guard.sh"     # the copy on the main branch is for reading: stop here
 cd "$(dirname "$0")/.." || exit 1
@@ -80,6 +81,9 @@ each "$kept" show_kept
 echo "  Homebrew, Python, Node.js and the Xcode tools"
 [ -d "$HOME/Library/Caches/ms-playwright" ] && \
   echo "  $HOME/Library/Caches/ms-playwright  (the agents' browser; remove it by hand if nothing else uses it)"
+for cache in "$HOME/.npm" "$HOME/Library/Caches/pip" "$HOME/Library/Preferences/nextjs-nodejs"; do
+  [ -d "$cache" ] && echo "  $cache  (a download cache other programs may use; remove it by hand if you want it back: rm -rf \"$cache\")"
+done
 
 if [ "$DRY" = 1 ]; then echo; echo "Dry run: nothing was changed."; exit 0; fi
 if [ ! -t 0 ]; then echo; echo "Nothing removed: run it in Terminal, where it can ask." >&2; exit 1; fi

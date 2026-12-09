@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+CACHES = (".npm/_cacache", "Library/Caches/pip", "Library/Preferences/nextjs-nodejs")
 OURS = "https://github.com/reBuzz-llc/ramen-agents"
 
 
@@ -54,6 +55,8 @@ def _install(tmp_path: Path, uname: Path, engine_url: str = OURS, home_name: str
     for label in ("com.ramen-agents.bot-dashboard", "com.ramen-agents.bot.the-ceo", "com.example.other"):
         (agents / f"{label}.plist").write_text("<plist/>")
     (home / "Library" / "Caches" / "ms-playwright" / "chromium-1").mkdir(parents=True)
+    for cache in CACHES:
+        (home / cache).mkdir(parents=True)
     stub = tmp_path / "stub"
     stub.mkdir()
     calls = tmp_path / "calls"
@@ -102,6 +105,8 @@ def test_dry_run_lists_everything_and_changes_nothing(tmp_path, macos_uname):
                   "Dry run: nothing was changed"):
         assert shown in r.stdout, shown
     assert "com.example.other" not in r.stdout and "Projects/mine" not in r.stdout
+    for cache in (".npm", "Library/Caches/pip", "Library/Preferences/nextjs-nodejs"):
+        assert f"{home}/{cache}  (a download cache other programs may use; remove it by hand if you want it back: rm -rf" in r.stdout, cache
     assert _tree(home) == before and not calls.exists()
 
 
@@ -132,7 +137,7 @@ def test_yes_removes_ours_and_keeps_the_keys_on_a_no(tmp_path, macos_uname):
                  "Library/LaunchAgents/com.ramen-agents.bot.the-ceo.plist", "bots/the-ceo", "bots/scripts", "bots/.git",
                  "bots/.githooks", "bots/common-data/shared-state"):
         assert gone not in left, gone
-    for stays in ("bots/common-data/keys/zai.key", "Projects/mine", "Library/LaunchAgents/com.example.other.plist",
+    for stays in (*CACHES, "bots/common-data/keys/zai.key", "Projects/mine", "Library/LaunchAgents/com.example.other.plist",
                   "Library/Caches/ms-playwright/chromium-1"):
         assert stays in left, stays
     uid = os.getuid()

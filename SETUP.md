@@ -105,8 +105,10 @@ cd ~/bots && sh scripts/uninstall.sh              # asks for "yes", then once mo
 It stops this Mac's `com.ramen-agents.*` launch agents and removes them, then `~/bots`, `~/Projects/bot`,
 `~/Projects/portal` (each only if it is a clone of ramen-agents), SearXNG under `~/.local` and the link
 `~/.config/explorer`. Peek's boards in `~/Projects/portal/.data/` go with it: copy them first to keep them. It never
-uses sudo and leaves Homebrew, Python, Node.js, the Xcode tools and the agents' browser
-(`~/Library/Caches/ms-playwright`) where they are.
+uses sudo and leaves Homebrew, Python, Node.js, the Xcode tools and the download caches the install made
+(the agents' browser in `~/Library/Caches/ms-playwright`, `~/.npm`, `~/Library/Caches/pip` and
+`~/Library/Preferences/nextjs-nodejs`) where they are: other programs may use them, so remove them by hand if you
+want that space back.
 
 If the script refuses because `~/bots` no longer names ramen-agents in a git remote, remove it by hand: for each member,
 `~/Projects/bot/.venv/bin/bot --config ~/bots/<member>/config.toml uninstall`; then `launchctl bootout gui/$(id -u)/<label>`
