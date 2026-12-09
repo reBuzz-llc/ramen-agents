@@ -103,3 +103,14 @@ def test_check_says_something_else_answers(monkeypatch):
         assert any("something else answers on 127.0.0.1:" in m and "not the ramen-agents dashboard" in m for m in missing)
     finally:
         srv.shutdown()
+
+
+def test_a_service_with_its_keys_is_ours_even_when_it_answers_with_an_error():
+    """Peek answers 503 with the same keys while its database is down: still Peek, not another program."""
+    srv = _serve(lambda p: (503, b'{"ok": false, "db": "down"}'))
+    try:
+        url = f"http://127.0.0.1:{srv.server_port}/api/health"
+        assert sc.answer_state(url, sc.PORTS["peek"]["marker"]) == "ours"
+        assert sc.answer_state(url, ("answers", "missing")) == "other"
+    finally:
+        srv.shutdown()

@@ -83,11 +83,12 @@ def key_ok(name: str) -> bool:
 
 
 # The fixed ports and how to tell the starter's own service from another program on the same port. The marker is the
-# set of keys the service's JSON answer always has (an empty set: any JSON object). Tests replace this table.
+# set of keys the service's JSON answer always has, whatever the status (Peek answers 503 with the same keys when its
+# database is down). Tests replace this table.
 PORTS = {
     "dashboard": {"port": 3000, "path": "/api/family", "marker": ("answers", "missing"), "label": "the ramen-agents dashboard"},
     "search": {"port": 8888, "path": "/config", "marker": ("instance_name", "engines"), "label": "the local search (SearXNG)"},
-    "peek": {"port": 3100, "path": "/api/health", "marker": (), "label": "Peek"},
+    "peek": {"port": 3100, "path": "/api/health", "marker": ("ok", "db"), "label": "Peek"},
 }
 
 
@@ -98,14 +99,14 @@ def answer_state(url: str, marker: tuple = ()) -> str:
         with urllib.request.urlopen(url, timeout=3) as r:  # noqa: S310 - 127.0.0.1 only
             status, body = r.status, r.read(1_000_000)
     except urllib.error.HTTPError as e:
-        status, body = e.code, b""
+        status, body = e.code, e.read(1_000_000)
     except (OSError, ValueError):
         return "none"
     try:
         data = json.loads(body.decode("utf-8", errors="replace"))
     except ValueError:
         return "other"
-    return "ours" if status < 300 and isinstance(data, dict) and all(k in data for k in marker) else "other"
+    return "ours" if isinstance(data, dict) and bool(marker) and all(k in data for k in marker) else "other"
 
 
 def answers_as(url: str, marker: tuple = ()) -> bool:
