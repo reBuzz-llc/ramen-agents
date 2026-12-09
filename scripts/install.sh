@@ -113,6 +113,6 @@ else (cd webapp && npm ci --no-audit --no-fund --no-update-notifier --loglevel=e
 if [ -f webapp/.next/BUILD_ID ] && [ -z "$(find webapp/app webapp/lib -newer webapp/.next/BUILD_ID -type f 2>/dev/null | head -1)" ]; then ok "the dashboard's build"
 else (cd webapp && npm run build >"$ROOT/common-data/logs/dashboard-build.log" 2>&1) && did "the dashboard's build" || stop "the dashboard's build failed: see common-data/logs/dashboard-build.log"; fi
 
-echo
+python3 scripts/setup-check.py --ports || echo "  note     the lines above name a program on a port the starter needs: stop it before sh scripts/setup.sh"
 echo
 echo "Installed. Next: sh scripts/setup.sh   (your family: a few questions, a model key, then it starts)"

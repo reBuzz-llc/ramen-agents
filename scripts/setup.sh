@@ -127,11 +127,13 @@ if [ "$START" = 1 ] && [ -z "$ANSWERS" ]; then
   fi
 fi
 if [ "$START" = 0 ]; then echo; echo "Answers saved. Start later: sh scripts/setup.sh"; exit 0; fi
+# Another program on one of the fixed ports would pass for the starter's own service, so stop before starting anything.
+python3 scripts/setup-check.py --ports || exit 1
 echo
 echo "Starting: the dashboard, search, the Validator, then $MEMBERS"
 sh scripts/install-launchd.sh >/dev/null && echo "  ok       the always-on services (launchd)"
 # a member's check reads the board, so give the dashboard time to come up first
-i=0; until curl -s -o /dev/null -m 2 http://127.0.0.1:3000/ || [ "$i" -ge 45 ]; do i=$((i+1)); sleep 1; done
+i=0; until python3 scripts/setup-check.py --ours dashboard || [ "$i" -ge 45 ]; do i=$((i+1)); sleep 1; done
 # a new family's board is Peek on this Mac; a board that already holds rows moves only on your yes (sh scripts/peek.sh setup)
 # Peek's setup asks for a typed yes, so it runs here only at a terminal, its lines on screen (and in the log).
 if ! grep -q '^portal_url' common-data/configs/local.toml 2>/dev/null && [ "$(python3 scripts/peek_setup.py local-rows)" = 0 ]; then

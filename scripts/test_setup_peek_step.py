@@ -31,6 +31,7 @@ def _root(tmp_path: Path, macos_uname: Path, peek: str) -> tuple[Path, dict]:
     _tool(root / "scripts" / "peek.sh", f'echo "peek.sh $*" >> "{tmp_path}/calls"\n{peek}\n')
     _tool(root / "scripts" / "install-launchd.sh", "exit 0\n")
     _tool(root / "scripts" / "check-setup.sh", "exit 0\n")
+    (root / "scripts" / "setup-check.py").write_text("")                  # the port check: no conflict, the dashboard is ours
     (root / "scripts" / "peek_setup.py").write_text("print(0)\n")          # local-rows: an empty local board
     (root / "common-data" / "keys").mkdir(parents=True)
     (root / "common-data" / "keys" / "zai.key").write_text("x\n")
@@ -91,3 +92,15 @@ def test_at_a_terminal_a_peek_that_sets_up_says_ok(tmp_path, macos_uname):
     out = _at_terminal(root, env, tmp_path / "family.toml")
     assert "done     your board is Peek" in out and "ok       the board: Peek (http://127.0.0.1:3100)" in out
     assert "Peek is not set up" not in out
+
+
+def test_setup_stops_before_starting_when_another_program_holds_a_port(tmp_path, macos_uname):
+    root, env = _root(tmp_path, macos_uname, "exit 0")
+    _tool(root / "scripts" / "install-launchd.sh", f'echo started >> "{tmp_path}/started"\n')
+    (root / "scripts" / "setup-check.py").write_text(
+        'import sys\nif sys.argv[1:] == ["--ports"]:\n    print("something else answers on 127.0.0.1:3000 (not the ramen-agents dashboard): stop that program")\n    sys.exit(1)\n')
+    r = subprocess.run(["sh", "scripts/setup.sh", "--answers", str(tmp_path / "family.toml")], cwd=root, env=env,
+                       capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    assert r.returncode == 1
+    assert "something else answers on 127.0.0.1:3000" in r.stdout
+    assert not (tmp_path / "started").exists() and not (tmp_path / "calls").exists()

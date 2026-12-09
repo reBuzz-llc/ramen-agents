@@ -5,6 +5,8 @@
     python3 scripts/setup-check.py --probe    # also test each key with one read-only request to its provider
     python3 scripts/setup-check.py --key-info <name>   # (for add-key.sh) one provider's line from common-data/providers.json
     python3 scripts/setup-check.py --test-key <name>   # (for add-key.sh) test that one saved key with its free read
+    python3 scripts/setup-check.py --ports    # (for setup.sh) one line per fixed port held by another program; exit 1 if any
+    python3 scripts/setup-check.py --ours <dashboard|search|peek>   # exit 0 when that service answers and is the starter's own
 
 It changes nothing. Without --probe it makes no call to the internet; it only looks at files and asks this Mac's own
 services (127.0.0.1) whether they answer. Standard library only, Python 3.8 or newer (the system python3 is enough).
@@ -80,14 +82,50 @@ def key_ok(name: str) -> bool:
     return f.is_file() and f.read_text(encoding="utf-8", errors="ignore").strip() != ""
 
 
-def local_answers(url: str) -> bool:
+# The fixed ports and how to tell the starter's own service from another program on the same port. The marker is the
+# set of keys the service's JSON answer always has (an empty set: any JSON object). Tests replace this table.
+PORTS = {
+    "dashboard": {"port": 3000, "path": "/api/family", "marker": ("answers", "missing"), "label": "the ramen-agents dashboard"},
+    "search": {"port": 8888, "path": "/config", "marker": ("instance_name", "engines"), "label": "the local search (SearXNG)"},
+    "peek": {"port": 3100, "path": "/api/health", "marker": (), "label": "Peek"},
+}
+
+
+def answer_state(url: str, marker: tuple = ()) -> str:
+    """"ours" when the answer is JSON holding every key of the marker, "other" when something answers with anything
+    else, "none" when nothing answers at all."""
     try:
         with urllib.request.urlopen(url, timeout=3) as r:  # noqa: S310 - 127.0.0.1 only
-            return r.status < 500
+            status, body = r.status, r.read(1_000_000)
     except urllib.error.HTTPError as e:
-        return e.code < 500
+        status, body = e.code, b""
     except (OSError, ValueError):
-        return False
+        return "none"
+    try:
+        data = json.loads(body.decode("utf-8", errors="replace"))
+    except ValueError:
+        return "other"
+    return "ours" if status < 300 and isinstance(data, dict) and all(k in data for k in marker) else "other"
+
+
+def answers_as(url: str, marker: tuple = ()) -> bool:
+    """True only when the answer at url is the starter's own service (see answer_state)."""
+    return answer_state(url, marker) == "ours"
+
+
+def service_state(name: str) -> str:
+    s = PORTS[name]
+    return answer_state(f"http://127.0.0.1:{s['port']}{s['path']}", tuple(s["marker"]))
+
+
+def not_ours_line(name: str) -> str:
+    s = PORTS[name]
+    return f"something else answers on 127.0.0.1:{s['port']} (not {s['label']}): stop that program, then run sh scripts/setup.sh again"
+
+
+def port_conflicts() -> list[str]:
+    """One plain line per fixed port that another program answers on. The starter's own service, or nothing, is no conflict."""
+    return [not_ours_line(n) for n in PORTS if service_state(n) == "other"]
 
 
 def portal_url() -> str:
@@ -174,14 +212,16 @@ def checks() -> tuple[list[str], list[str], int]:
     left = family_missing()
     need(not left, "your family (step 3): " + ", ".join(left) + " -- sh scripts/setup.sh asks for them")
     # 6. search
-    need(local_answers("http://127.0.0.1:8888/config"), "the local search (SearXNG) does not answer on 127.0.0.1:8888 (it starts with the launch agents, step 3: sh scripts/setup.sh)")
+    state = service_state("search")
+    need(state == "ours", not_ours_line("search") if state == "other" else "the local search (SearXNG) does not answer on 127.0.0.1:8888 (it starts with the launch agents, step 3: sh scripts/setup.sh)")
     # 7. the dashboard
     need((ROOT / "webapp" / ".next" / "BUILD_ID").is_file(), "the dashboard is not built: sh scripts/install.sh builds it (step 1)")
     # 8. always on
     agents = HOME / "Library" / "LaunchAgents"
     installed = sorted(p.name for p in agents.glob("com.ramen-agents.*.plist")) if agents.is_dir() else []
     need(bool(installed), "the launch agents: sh scripts/setup.sh starts the members you choose (step 3)")
-    need(local_answers("http://127.0.0.1:3000/"), "the dashboard does not answer on http://127.0.0.1:3000 (it starts with the launch agents)")
+    state = service_state("dashboard")
+    need(state == "ours", not_ours_line("dashboard") if state == "other" else "the dashboard does not answer on http://127.0.0.1:3000 (it starts with the launch agents)")
     return missing, optional, done
 
 
@@ -304,6 +344,13 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["--test-key"] and len(argv) == 2:
         print(test_key_line(argv[1]).strip())
         return 0
+    if argv == ["--ports"]:
+        lines = port_conflicts()
+        for line in lines:
+            print(line)
+        return 1 if lines else 0
+    if argv[:1] == ["--ours"] and len(argv) == 2 and argv[1] in PORTS:
+        return 0 if service_state(argv[1]) == "ours" else 1
     missing, optional, done = checks()
     print(f"ramen-agents setup check ({ROOT})")
     if missing:
