@@ -6,7 +6,7 @@
     python3 scripts/setup-check.py --key-info <name>   # (for add-key.sh) one provider's line from common-data/providers.json
     python3 scripts/setup-check.py --test-key <name>   # (for add-key.sh) test that one saved key with its free read
     python3 scripts/setup-check.py --ports    # (for setup.sh) one line per fixed port held by another program; exit 1 if any
-    python3 scripts/setup-check.py --ours <dashboard|search|peek>   # exit 0 when that service answers and is the starter's own
+    python3 scripts/setup-check.py --own <dashboard|search|peek>   # exit 0 when that service answers and is the starter's own
 
 It changes nothing. Without --probe it makes no call to the internet; it only looks at files and asks this Mac's own
 services (127.0.0.1) whether they answer. Standard library only, Python 3.8 or newer (the system python3 is enough).
@@ -93,8 +93,8 @@ PORTS = {
 
 
 def answer_state(url: str, marker: tuple = ()) -> str:
-    """Returns the string `ours` when the answer is JSON holding every key of the marker (the starter's own service),
-    `other` when something answers with anything else, `none` when nothing answers at all."""
+    """Tells who answers at url: the starter's own service (JSON holding every key of the marker, the state named in
+    the code below), another program (anything else answers), or nothing (no answer)."""
     try:
         with urllib.request.urlopen(url, timeout=3) as r:  # noqa: S310 - 127.0.0.1 only
             status, body = r.status, r.read(1_000_000)
@@ -350,7 +350,7 @@ def main(argv: list[str]) -> int:
         for line in lines:
             print(line)
         return 1 if lines else 0
-    if argv[:1] == ["--ours"] and len(argv) == 2 and argv[1] in PORTS:
+    if argv[:1] == ["--own"] and len(argv) == 2 and argv[1] in PORTS:
         return 0 if service_state(argv[1]) == "ours" else 1
     missing, optional, done = checks()
     print(f"ramen-agents setup check ({ROOT})")

@@ -75,7 +75,7 @@ def test_port_conflicts_name_the_other_program(monkeypatch):
         assert len(lines) == 1
         assert f"something else answers on 127.0.0.1:{srv.server_port} (not the ramen-agents dashboard): stop that program" in lines[0]
         assert sc.main(["--ports"]) == 1
-        assert sc.main(["--ours", "dashboard"]) == 1
+        assert sc.main(["--own", "dashboard"]) == 1
     finally:
         srv.shutdown()
 
@@ -86,12 +86,12 @@ def test_port_conflicts_ignore_ours_and_nothing(monkeypatch):
         monkeypatch.setattr(sc, "PORTS", _table(srv.server_port))
         assert sc.port_conflicts() == []
         assert sc.main(["--ports"]) == 0
-        assert sc.main(["--ours", "dashboard"]) == 0
+        assert sc.main(["--own", "dashboard"]) == 0
     finally:
         srv.shutdown()
     monkeypatch.setattr(sc, "PORTS", _table(_free_port()))
     assert sc.port_conflicts() == []
-    assert sc.main(["--ours", "dashboard"]) == 1
+    assert sc.main(["--own", "dashboard"]) == 1
 
 
 def test_check_says_something_else_answers(monkeypatch):
