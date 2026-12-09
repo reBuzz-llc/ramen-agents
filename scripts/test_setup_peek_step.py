@@ -104,3 +104,16 @@ def test_setup_stops_before_starting_when_another_program_holds_a_port(tmp_path,
     assert r.returncode == 1
     assert "something else answers on 127.0.0.1:3000" in r.stdout
     assert not (tmp_path / "started").exists() and not (tmp_path / "calls").exists()
+
+
+def test_help_prints_usage_and_changes_nothing(tmp_path, macos_uname):
+    root, env = _root(tmp_path, macos_uname, "exit 0")
+    shutil.rmtree(root / "common-data" / "local")
+    before = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*"))
+    for flag in ("--help", "-h"):
+        r = subprocess.run(["sh", "scripts/setup.sh", flag], cwd=root, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert "Usage: sh scripts/setup.sh" in r.stdout and "--answers <file>" in r.stdout and "--no-start" in r.stdout
+        assert "unknown option" not in r.stdout + r.stderr
+    assert sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*")) == before
+    assert not (tmp_path / "calls").exists()

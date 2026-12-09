@@ -5,6 +5,7 @@
 #   sh scripts/setup.sh                       # the questions, then it starts the family and opens the dashboard
 #   sh scripts/setup.sh --answers <file>      # the same from a filled-in family.toml (an AI agent, a second Mac)
 #   sh scripts/setup.sh --no-start            # write the answers only
+#   sh scripts/setup.sh -h                    # this usage text (also --help); changes nothing
 #
 # The answers go to common-data/local/family.toml, which git ignores: never a tracked file, so `git pull` (and
 # sh scripts/update.sh) never meets your edits. The dashboard's first-run page asks the same and writes the same file.
@@ -12,6 +13,18 @@
 # The members chosen are started by installing their launch agents; the others stay off because nothing starts them.
 set -eu
 . "$(dirname "$0")/read-only-guard.sh"     # the copy on the main branch is for reading: stop here
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help)
+      echo "Usage: sh scripts/setup.sh [--answers <file>] [--no-start]"
+      echo "  (no option)        ask a few questions, save the answers, then start the family"
+      echo "  --answers <file>   take the answers from a filled-in family.toml instead of asking"
+      echo "  --no-start         write the answers only; start nothing"
+      echo "  -h, --help         this text"
+      echo "The answers go to common-data/local/family.toml. SETUP.md has the details."
+      exit 0 ;;
+  esac
+done
 case "$(uname -s)" in Darwin) ;; *) echo "ramen-agents runs on macOS only for now (this is $(uname -s))."; exit 1 ;; esac
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
