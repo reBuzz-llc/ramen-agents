@@ -68,6 +68,6 @@ test("the card renders nothing where the install reads no senders, and the start
 test("the starter's senders are the first names of the first-run team rows and the owner, each once", async (t) => {
   const { SEND_TEAM } = await card();
   if (!SEND_TEAM) return t.skip("ours reads no senders");
-  writeFileSync(process.env.FAMILY_FILE!, ['[company]', 'owner = "Sam Lee"', "", "[[team]]", 'name = "Sam Lee"', "", "[[team]]", 'name = "Ana Diaz"', ""].join("\n"));
-  assert.deepEqual(await SEND_TEAM(), ["Sam", "Ana"]);
+  writeFileSync(process.env.FAMILY_FILE!, ['[company]', 'owner = "Test Owner"', "", "[[team]]", 'name = "Test Owner"', "", "[[team]]", 'name = "Second Member"', ""].join("\n"));
+  assert.deepEqual(await SEND_TEAM(), ["Test", "Second"]);
 });
