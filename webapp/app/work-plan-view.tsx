@@ -58,7 +58,7 @@ const same = (a: OwnerPlan, b: OwnerPlan) =>
   a.goal === b.goal && a.rules.length === b.rules.length && a.rules.every((r, i) => r.id === b.rules[i].id && r.text === b.rules[i].text);
 const tidy = (p: OwnerPlan): OwnerPlan => ({ goal: p.goal.trim(), rules: p.rules.map((r) => ({ ...r, text: r.text.trim() })).filter((r) => r.text) });
 
-export default function WorkPlanView({ identity, tab, extra }: { identity: Identity; tab: Tab; extra?: React.ReactNode }) {
+export default function WorkPlanView({ identity, tab, top, extra }: { identity: Identity; tab: Tab; top?: React.ReactNode; extra?: React.ReactNode }) {
   // Looking at these pages is what clears the header's red dot: mark it seen now and while one stays open.
   useEffect(() => {
     markWorkPlanSeen();
@@ -69,6 +69,7 @@ export default function WorkPlanView({ identity, tab, extra }: { identity: Ident
   return (
     <PageShell identity={identity} title="Work plan">
       <h1 className="pt-2 pb-3 text-3xl font-bold text-ink">{TABS.find((t) => t.key === tab)?.label}</h1>
+      {tab === "plan" ? top : null}
       {tab === "plan" ? <PlanTab /> : tab === "past" ? <PastTab /> : tab === "leads" ? <LeadsTab /> : <ChecksTab />}
       {tab === "plan" ? extra : null}
     </PageShell>

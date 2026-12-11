@@ -22,9 +22,11 @@ test("box: counts only what asks; CEO changes only while undoable; the Forge kee
 
 test("work plan: Site help, all CEO changes and the Forge's decided wishes under the plan tab only", () => {
   const off = read("app/off-box.tsx");
-  for (const id of ["ceo-changes", "forge-decided"]) assert.match(off, new RegExp(`<section id="${id}"`));
+  assert.match(off, /<AccordionSection id="ceo-changes"/);
+  const forgeBox = read("app/forge-decided-box.tsx");
+  assert.match(forgeBox, /<section id="forge-decided"/);
   assert.match(off, /<SiteHelpList open=\{open\} box=\{box\} \/>/, "the site help list, where this install has one (app/ext-site-help-list.tsx)");
-  assert.match(off, /\[\["Building", forge\.building\], \["Built", forge\.built\], \["No", forge\.declined\]\]/);
+  assert.match(forgeBox, /\[\["Building", forge\.building\], \["Built", forge\.built\], \["No", forge\.declined\]\]/);
   assert.match(read("app/work-plan/page.tsx"), /extra=\{<OffBox \/>\}/);
   assert.match(read("app/work-plan-view.tsx"), /\{tab === "plan" \? extra : null\}/);
 });
