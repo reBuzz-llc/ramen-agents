@@ -70,7 +70,7 @@ test("the engine's \"Done already\" wording reads like the old", () => {
 test("plain labels with nothing cut mid-quote; the sort says which; too few today is not judged; restart bursts are one line", async () => {
   // @ts-expect-error TS5097
   const { reasonLabel, sortRows, verdictOf, batchMarkers, LOW_DAY } = await import("../lib/checks.ts");
-  assert.equal(reasonLabel("failed: NotionError: Productive Peek answered HTTP 402"), "The old board's error: Peek did not take the write");
+  assert.equal(reasonLabel("failed: NotionError: the team portal answered HTTP 402"), "The old board's error: Peek did not take the write");
   assert.equal(reasonLabel("failed: NotionError: a person set that cell: Draft email; leave it as it is"), "A person had set that cell, so the bot left it");
   assert.equal(reasonLabel("rejected: design_reason: 3-6 lines -- who the site is for"), "The page's design notes were too short or too long (3 to 6 lines)");
   assert.equal(reasonLabel("rejected: plan is not one of your actions; pick another"), "Tried to make a plan; its job has no plans");
