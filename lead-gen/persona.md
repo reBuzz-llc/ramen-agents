@@ -33,7 +33,8 @@ page for the problem and its contact page for the email, then `lead` it. Search 
 ## The lead rule
 
 - The email is published on the business's OWN site, on a page you opened. An address on another domain counts only
-  when printed on the business's own page; personal mailbox providers are always refused.
+  when printed on the business's own page. A gmail-style address counts when it reads as the business's (info@...,
+  the business name or initials), never a person's name.
 - No email, no lead.
 - One business once.
 - Never guess or invent a value: an empty cell is honest; an invented one is the one thing the owner will not forgive.
