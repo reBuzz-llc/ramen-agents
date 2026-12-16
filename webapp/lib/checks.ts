@@ -2,22 +2,43 @@
 import { LABELS_MORE } from "./ext-team.ts";
 
 // ---- verdicts -------------------------------------------------------------------------------------------------------
-/** allowed; refused (the rate's numerator); fence (the safety rules working: counted apart, never against the target);
- *  held (waiting for someone, not refused); failed (the action ran and did not work, e.g. a row already drafted);
- *  closed (a site closed for the day: a captcha or no text). */
+/** allowed; refused (the rate's numerator); fence (the code fence's and the Validator gate's own refusals, the safety
+ *  rules working: counted apart, never against the target); held (waiting for someone, not refused); failed (the action
+ *  ran and did not work, e.g. a row already drafted); closed (a site closed for the day: a captcha, no text, or its
+ *  robots.txt). */
 export type Kind = "allowed" | "refused" | "fence" | "held" | "failed" | "closed";
 export const KINDS: Kind[] = ["refused", "failed", "held", "closed", "fence", "allowed"];
 
-export const FENCE = /personal mailbox|does not appear on any page|MG03|robots\.txt|asks bots not to read|never guess|LD0[12]|LD1[458]|LD20|actually opened|actually seen|own site/i;
-const CLOSED = /captcha or no text|whole site is closed|site (?:is )?closed (?:today|for the day)|closed for today/i;
+/** The verdict text decides the class: the first row that matches wins, after the allowed / held / failed prefixes.
+ *  A verdict reaches the dashboard cut to its first 200 characters, so each pattern names words that sit early in the
+ *  engine's text. Anything no row matches is refused (the rate's numerator). */
+export const VERDICT_CLASSES: { kind: Kind; re: RegExp; why: string }[] = [
+  // a site closed to bots is closed for the day, not our rule; robots goes first, whatever else the text says
+  { kind: "closed", re: /asks bots not to read|robots\.txt/i, why: 'the engine words it "{host} asks bots not to read that page (robots.txt)"' },
+  // the fence's older words
+  { kind: "fence", re: /personal mailbox/i, why: "a personal mailbox is never the business's address" },
+  { kind: "fence", re: /does not appear on any page|never guess|actually opened|actually seen/i, why: "a source or address the bot never saw on a page" },
+  { kind: "fence", re: /MG03|LD0[12]|LD1[458]|LD20/i, why: "the Validator's gate codes" },
+  { kind: "fence", re: /own site/i, why: "an own-site rule" },
+  // the code fence's own refusals
+  { kind: "fence", re: /is on the denylist/i, why: "domain {d} is on the denylist; URL path segment {seg} is on the denylist (also inside the blocked-for-this-episode wrapper)" },
+  { kind: "fence", re: /private networks and localhost are off limits/i, why: "an address on a private network or localhost" },
+  { kind: "fence", re: /scheme '[^']*' is not allowed; only http and https/i, why: "a link that is not http or https (mailto, tel, ftp, javascript)" },
+  { kind: "fence", re: /that is not a plain web address/i, why: "an address that holds two hosts" },
+  { kind: "fence", re: /is not on this bot's allowlist/i, why: "a site outside the bot's allowlist" },
+  { kind: "fence", re: /that goal is about getting hold of credentials/i, why: "a forbidden goal (its closing words are cut off at 200 characters)" },
+  { kind: "fence", re: /a proposed bot cannot exist to acquire credentials/i, why: "a forbidden proposed bot" },
+  { kind: "fence", re: /the owner's fence are not plans/i, why: "a plan made of the tools, limits and fence" },
+  // a site closed for the day
+  { kind: "closed", re: /captcha or no text|whole site is closed|site (?:is )?closed (?:today|for the day)|closed for today/i, why: 'the engine words it "{site} shows us a captcha or no text, so the whole site is closed today"' },
+];
 
 export function kindOf(verdict: string): Kind {
   const v = verdict.trim();
   if (!v || v === "allowed") return "allowed";
   if (/^held\b/i.test(v)) return "held";
   if (/^failed\b/i.test(v)) return "failed";
-  if (FENCE.test(v)) return "fence";
-  if (CLOSED.test(v)) return "closed";
+  for (const row of VERDICT_CLASSES) if (row.re.test(v)) return row.kind;
   return "refused";
 }
 

@@ -3,10 +3,10 @@ import { test } from "node:test";
 // @ts-expect-error TS5097
 import { engineMarkers, kindOf, reasonLabel, restartMarkers, weekIndex } from "../lib/checks.ts";
 
-test("robots is fence; held and failed are their own; a closed site apart; the rest refused", () => {
+test("robots is closed, not fence; held and failed are their own; a closed site apart; the rest refused", () => {
   assert.equal(kindOf("allowed"), "allowed");
-  assert.equal(kindOf("rejected: that site asks bots not to read it; it stays closed today: take another source"), "fence");
-  assert.equal(kindOf("rejected: robots.txt disallows /"), "fence");
+  assert.equal(kindOf("rejected: that site asks bots not to read it; it stays closed today: take another source"), "closed");
+  assert.equal(kindOf("rejected: robots.txt disallows /"), "closed");
   assert.equal(kindOf("held: the packages page shows old prices: republish X"), "held");
   assert.equal(kindOf("failed: 'Pine Ridge' already has a draft; it is done unless the Validator asks for a fix"), "failed");
   assert.equal(kindOf("rejected: data.city.example shows us a captcha or no text, so the whole site is closed today"), "closed");

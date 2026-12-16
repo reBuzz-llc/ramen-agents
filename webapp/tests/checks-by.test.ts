@@ -89,7 +89,9 @@ test("counted as the day view counts: fence, held, failed and closed apart; the 
   const now = at(2026, 11, 25, 13, 20);
   const rows = [
     { k: "2026-11-25T13", v: "", t: "", n: 20 },
+    // a site that asks bots not to read it is closed, not fence; the fence row below keeps the fence count at 3
     { k: "2026-11-25T13", v: "rejected: that site asks bots not to read it; it stays closed today", t: "read_page", n: 3 },
+    { k: "2026-11-25T13", v: "rejected: a personal mailbox is never the business's address", t: "update_lead", n: 3 },
     { k: "2026-11-25T13", v: "held: waiting for the owner", t: "publish_package", n: 2 },
     { k: "2026-11-25T13", v: "failed: the row is already drafted", t: "update_lead", n: 1 },
     { k: "2026-11-25T12", v: "rejected: captcha or no text on the page", t: "read_page", n: 4 },
@@ -97,7 +99,7 @@ test("counted as the day view counts: fence, held, failed and closed apart; the 
     { k: "2026-11-24T10", v: "rejected: an old reason out of the window", t: "lead", n: 9 },
   ];
   const s = spanOf("x", "hour", now, rows, [], "2026-09-28T23:18:13");
-  assert.deepEqual(s.head, { day: "2026-11-25T13", allowed: 20, refused: 0, fence: 3, held: 2, failed: 1, closed: 0 });
+  assert.deepEqual(s.head, { day: "2026-11-25T13", allowed: 20, refused: 0, fence: 3, held: 2, failed: 1, closed: 3 });
   const twelve = s.buckets.find((d: { day: string }) => d.day === "2026-11-25T12");
   assert.deepEqual([twelve?.closed, twelve?.refused], [4, 5]);
   assert.equal(s.window.refused, 5, "11-24 10:00 is older than the last 24 hours");
