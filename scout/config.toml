@@ -16,7 +16,7 @@ max_notes_per_day = 6
 disabled_actions = ["ask", "interest"]
 
 [browser]
-search_engines = ["searxng", "hn", "corpus"]
+search_engines = ["searxng", "freeserp", "hn", "corpus"]
 corpus_dir = "raw"
 
 [dashboard]

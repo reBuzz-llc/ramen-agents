@@ -47,7 +47,7 @@ num_predict = 1200
 video_transcripts = true   # a YouTube link opens as the video's caption transcript (keyless)
 # The owner's own material goes in raw/ (pricing, case studies, the "What we have" page): searched as the bot's files.
 corpus_dir = "raw"
-search_engines = ["searxng", "hn", "corpus", "yc"]
+search_engines = ["searxng", "freeserp", "hn", "corpus", "yc"]
 
 [dashboard]
 port = 8788

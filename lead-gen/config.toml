@@ -36,7 +36,7 @@ budget_weight = 2.0             # the family's producer takes a double share of 
 
 [browser]
 corpus_dir = "~/bots/the-ceo/raw"
-search_engines = ["searxng", "corpus"]
+search_engines = ["searxng", "freeserp", "corpus"]
 
 [dashboard]
 port = 8794

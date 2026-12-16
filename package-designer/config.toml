@@ -18,7 +18,7 @@ disabled_actions = ["ask", "interest"]
 
 [browser]
 corpus_dir = "~/bots/the-ceo/raw"
-search_engines = ["searxng", "yc", "corpus"]
+search_engines = ["searxng", "freeserp", "yc", "corpus"]
 
 [dashboard]
 port = 8790
