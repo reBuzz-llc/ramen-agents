@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Search health check.
 
-When every source behind the local SearXNG bot-checks this Mac, the bots' searches return nothing and nobody is
-told; the bots just "find nothing" and rest. This runs one ordinary test search every three
+This tests the local SearXNG only (it does not probe FreeSerp). When every source behind SearXNG bot-checks this Mac,
+the local search returns nothing; the bots search with FreeSerp meanwhile, but without this check nobody is told that
+the local search is down. This runs one ordinary test search every three
 hours (launchd: com.ramen-agents.search-check), records which engines answered in common-data/shared-state/search-health.json,
 and posts a macOS notification when search returns nothing -- once when it goes down, again every 12 hours while it
 stays down, and once when it is back. A zero-result check is repeated once after a minute with another query before
@@ -100,7 +101,7 @@ def main() -> int:
     ap.add_argument("--retry-seconds", type=float, default=RETRY_SECONDS)
     args = ap.parse_args()
     if args.test_notify:
-        notify("Search check (test)", "This is what an alert looks like when the bots' web search returns nothing.")
+        notify("Search check (test)", "This is what an alert looks like when the local web search (SearXNG) returns nothing.")
         return 0
 
     at = now()
@@ -120,18 +121,19 @@ def main() -> int:
     alert = ""
     if ok:
         if down_since:
-            alert = f"Web search is back: {len(check['answered'])} sources answering (it was down since {down_since[11:16]} on {down_since[:10]})."
+            alert = f"The local web search (SearXNG) is back: {len(check['answered'])} sources answering (it was down since {down_since[11:16]} on {down_since[:10]})."
             if not args.no_notify:
-                notify("Bots: web search is back", alert)
+                notify("Bots: local web search is back", alert)
         down_since = last_alert = ""
     else:
         reminded = dt.datetime.fromisoformat(last_alert) if last_alert else None
         if not down_since:
             down_since = at.isoformat()
         if reminded is None or (at - reminded).total_seconds() >= REMIND_HOURS * 3600:
-            alert = f"The bots' web search returns nothing ({why(check)}). Tell the dev agent: fix search."
+            alert = (f"The local web search (SearXNG) returns nothing ({why(check)}). "
+                     "The bots search with FreeSerp meanwhile. To fix it: sh scripts/setup.sh")
             if not args.no_notify:
-                notify("Bots: web search is down", alert)
+                notify("Bots: local web search is down", alert)
             last_alert = at.isoformat()
 
     state = {

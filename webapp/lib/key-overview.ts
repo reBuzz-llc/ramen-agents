@@ -367,8 +367,9 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
     });
   }
 
-  // Web search has no key, but it is the bots' main way to find things: its 3-hourly check (scripts/search_check.py,
-  // shared-state/search-health.json) is a row too -- how many engines answered, which refused and why.
+  // The local web search (SearXNG) has no key, but it is the bots' main way to find things: its 3-hourly check
+  // (scripts/search_check.py, shared-state/search-health.json, which probes only SearXNG) is a row too -- how many
+  // engines answered, which refused and why. No other search engine has usage data on this page, so none has a row.
   const sh = await json<{ checked_at?: string; ok?: boolean; results?: number; answered?: Record<string, number>; refused?: Record<string, string>; thin?: boolean; error?: string; down_since?: string }>(
     path.join(SHARED, "search-health.json"),
     {},
@@ -377,7 +378,7 @@ export async function keyOverview(bots: BotProfile[], fresh = false): Promise<Ke
     const answered = Object.keys(sh.answered ?? {});
     const refused = Object.entries(sh.refused ?? {});
     rows.push({
-      name: "web search (SearXNG)",
+      name: "local web search (SearXNG)",
       file: null,
       kind: "Search",
       usedBy: ["Every bot's searches (keyless engines on this Mac)"],

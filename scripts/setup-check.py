@@ -212,9 +212,12 @@ def checks() -> tuple[list[str], list[str], int]:
     # 5. the company, in your words
     left = family_missing()
     need(not left, "your family (step 3): " + ", ".join(left) + " -- sh scripts/setup.sh asks for them")
-    # 6. search
+    # 6. search: another program on its port is missing; nothing answering is only a warning (the members fall back to FreeSerp)
     state = service_state("search")
-    need(state == "ours", not_ours_line("search") if state == "other" else "the local search (SearXNG) does not answer on 127.0.0.1:8888 (it starts with the launch agents, step 3: sh scripts/setup.sh)")
+    if state == "none":
+        optional.append("the local search (SearXNG) does not answer on 127.0.0.1:8888; searches use FreeSerp until it does. To start it: sh scripts/setup.sh")
+    else:
+        need(state == "ours", not_ours_line("search"))
     # 7. the dashboard
     need((ROOT / "webapp" / ".next" / "BUILD_ID").is_file(), "the dashboard is not built: sh scripts/install.sh builds it (step 1)")
     # 8. always on
