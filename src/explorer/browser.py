@@ -5,7 +5,9 @@ Both return the same PageView shape, so the agent loop cannot tell them apart.
 from __future__ import annotations
 
 import ipaddress
+import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -85,20 +87,144 @@ def looks_like_missing_page(page: "PageView") -> bool:
     return any(marker in head for marker in _MISSING_PAGE_MARKERS)
 
 
+_SHARED_V4 = ipaddress.ip_network("100.64.0.0/10")       # shared address space: carrier-grade NAT, Tailscale
+_UNIQUE_LOCAL_V6 = ipaddress.ip_network("fc00::/7")
+_LINK_LOCAL_V6 = ipaddress.ip_network("fe80::/10")
+_NAT64_V6 = ipaddress.ip_network("64:ff9b::/96")
+_LOCAL_SUFFIXES = (".localhost", ".local", ".localdomain", ".internal", ".lan", ".home", ".home.arpa")
+_IGNORED = re.compile("[\u034f\u180b-\u180d\ufe00-\ufe0f\U000e0100-\U000e01ef]")   # marks a browser drops from a host
+_DOTS = str.maketrans({"\u3002": ".", "\uff0e": ".", "\uff61": "."})  # the full stops a browser reads as "."
+
+
+def clean_host(host: str) -> str:
+    """The host as a browser reads it: percent-escapes decoded, full-width and other look-alike characters folded, invisible
+    characters and marks dropped, brackets, case and trailing dots removed."""
+    host = host or ""
+    for _ in range(4):
+        decoded = unquote(host)
+        if decoded == host:
+            break
+        host = decoded
+    host = unicodedata.normalize("NFKC", host.translate(_DOTS))
+    host = _IGNORED.sub("", "".join(ch for ch in host if unicodedata.category(ch) != "Cf"))
+    return host.strip().strip("[]").rstrip(".").lower()
+
+
+def _dotted_numbers(host: str, octal: bool) -> ipaddress.IPv4Address | None:
+    """An IPv4 address written the way a browser accepts it: one to four numbers, each decimal, 0x hex or (when octal) 0 octal;
+    the last number fills the rest of the address (127.1, 0x7f.1, 2130706433). None when the host is not that."""
+    parts = host.split(".")
+    if not 1 <= len(parts) <= 4:
+        return None
+    nums = []
+    for part in parts:
+        if re.fullmatch(r"0x[0-9a-f]*", part):
+            nums.append(int(part[2:] or "0", 16))
+        elif octal and re.fullmatch(r"0[0-7]+", part):
+            nums.append(int(part, 8))
+        elif re.fullmatch(r"[0-9]+", part) and not (octal and part.startswith("0") and len(part) > 1):
+            nums.append(int(part))
+        else:
+            return None
+    if any(n > 255 for n in nums[:-1]) or nums[-1] >= 256 ** (5 - len(nums)):
+        return None
+    return ipaddress.IPv4Address(nums[-1] + sum(n << (8 * (3 - i)) for i, n in enumerate(nums[:-1])))
+
+
+def literal_ips(host: str) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
+    """Every address a browser or Python could read in this host; [] for a name. A number with a leading zero is read twice
+    (as octal, as a browser does, and as decimal), so a host is refused when either reading is a private address."""
+    host = clean_host(host)
+    if ":" in host:
+        try:
+            return [ipaddress.IPv6Address(host.split("%", 1)[0])]
+        except ValueError:
+            return []
+    found = []
+    for octal in (True, False):
+        ip = _dotted_numbers(host, octal)
+        if ip is not None and ip not in found:
+            found.append(ip)
+    return found
+
+
+def ip_is_private(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """The one judgement of an address (the policy, the plain fetch and Chromium's route handler all use it): loopback, private,
+    link-local, reserved, unspecified, multicast, shared address space (100.64.0.0/10), IPv6 unique-local (fc00::/7) and
+    link-local (fe80::/10), and an IPv6 address that carries a private IPv4 one (::ffff:127.0.0.1, 6to4, Teredo, NAT64)."""
+    if ip.version == 4:
+        return (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified or ip.is_multicast
+                or ip in _SHARED_V4)
+    if ip.ipv4_mapped is not None:             # ::ffff:a.b.c.d is judged as a.b.c.d on every Python version
+        return ip_is_private(ip.ipv4_mapped)
+    if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified or ip.is_multicast
+            or ip.is_site_local or ip in _UNIQUE_LOCAL_V6 or ip in _LINK_LOCAL_V6):
+        return True
+    inside = [ip.sixtofour, *(ip.teredo or ())]
+    if ip in _NAT64_V6:
+        inside.append(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+    return any(v4 is not None and ip_is_private(v4) for v4 in inside)
+
+
 def is_private_host(host: str) -> bool:
-    """True for localhost, .local names, and literal private or loopback addresses. Names that need DNS
-    are not resolved here; the policy layer keeps the agent from navigating to them, and this check keeps
-    page scripts from reaching services on this machine by address."""
-    host = (host or "").strip("[]").lower()
+    """True for localhost, .local names, a name with no dot (a machine's short name), and any literal address that is private,
+    loopback or otherwise local, read as a browser reads it. Names that need DNS are not resolved here; the policy layer keeps
+    the agent from navigating to them, and the route handler applies this check to the address of each request it is given."""
+    host = clean_host(host)
     if not host:
         return False
-    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in host):
+        return True                       # no browser reads this as a host; it is not judged, it is refused
+    if host == "localhost" or host.endswith(_LOCAL_SUFFIXES):
         return True
+    if ":" in host:                       # an IPv6 literal is judged as an address
+        ips = literal_ips(host)
+        return not ips or any(ip_is_private(ip) for ip in ips)
+    ips = literal_ips(host)
+    if ips:
+        return any(ip_is_private(ip) for ip in ips)
+    return "." not in host                # a short machine name such as "mymac"
+
+
+_CONTROLS = "".join(map(chr, range(0x21)))      # leading and trailing controls and spaces are dropped by a browser
+
+
+def _http_readings(url: str) -> list:
+    """The address as Python reads it and as a browser does (a backslash is a slash, tabs and newlines are dropped, any run of
+    slashes after http: is the same "//")."""
+    raw = "".join(ch for ch in (url or "") if ch not in "\t\r\n").strip(_CONTROLS)
+    readings = []
+    for variant in (raw, raw.replace("\\", "/")):
+        readings.append(urlparse(variant))
+        scheme = variant.split(":", 1)[0].lower()
+        if ":" in variant and scheme in ("http", "https"):
+            readings.append(urlparse(scheme + "://" + variant.split(":", 1)[1].lstrip("/")))
+    return readings
+
+
+def is_private_url(url: str) -> bool:
+    """The address reaches a private host as Python reads it or as a browser does, so http://127.0.0.1\\@good.com/ is 127.0.0.1 to
+    a browser and good.com to urlparse. An http(s) address with no host in any reading is refused too."""
     try:
-        ip = ipaddress.ip_address(host)
+        readings = _http_readings(url)
     except ValueError:
+        return True
+    if any(is_private_host(p.hostname or "") for p in readings):
+        return True
+    return readings[0].scheme.lower() in ("http", "https") and not any(p.hostname for p in readings)
+
+
+def is_two_host_url(url: str) -> bool:
+    """An http(s) address that a browser and Python can read as two different hosts: a backslash, a tab or a newline before its
+    query, or a user name before the host."""
+    try:
+        readings = _http_readings(url)
+    except ValueError:
+        return True
+    if not any(p.scheme.lower() in ("http", "https") for p in readings):
         return False
-    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified
+    before_query = re.split(r"[?#]", url or "", maxsplit=1)[0]
+    return any(ch in before_query for ch in "\\\t\r\n") or any("@" in p.netloc for p in readings)
 
 
 @dataclass
@@ -407,8 +533,9 @@ class PlaywrightBrowser:
     @staticmethod
     def _route(route) -> None:  # type: ignore[no-untyped-def]
         request = route.request
-        # Page scripts must not reach this machine (the dashboard, Ollama, anything on the LAN).
-        if is_private_host(urlparse(request.url).hostname or ""):
+        # The address of the request is read as a browser reads it (short and numeric forms, IPv6, user name) and refused
+        # when it is this machine or its network (the dashboard, Ollama, anything on the LAN).
+        if is_private_url(request.url) or is_two_host_url(request.url):
             route.abort()
         elif request.resource_type in ("image", "media", "font"):
             route.abort()

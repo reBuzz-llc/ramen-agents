@@ -106,6 +106,7 @@ def build_controller(cfg: Config, logger: logging.Logger) -> Controller:
         browser = FakeBrowser(cfg.path(cfg.browser.fake_web_dir), max_links=cfg.browser.max_links)
         robots = None
     denylist = Denylist.load(cfg.path(cfg.policy.denylist_file))
+    denylist.warn_if_empty(logger)  # a missing or empty list blocks nothing: say so at every start
     # A configured allowlist that is missing on disk allows nothing, never everything.
     allowlist = Allowlist.load(cfg.path(cfg.policy.allowlist_file)) if cfg.policy.allowlist_file.strip() else None
     leads_board, board = build_boards(cfg, logger)

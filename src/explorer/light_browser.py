@@ -28,7 +28,8 @@ from .browser import (
     build_links,
     clean_text,
     error_page,
-    is_private_host,
+    is_private_url,
+    is_two_host_url,
     looks_like_bot_check,
     looks_like_missing_page,
     rate_limit_error,
@@ -125,9 +126,11 @@ class LightBrowser:
             parsed = urlparse(url)
             if parsed.scheme.lower() not in ("http", "https"):
                 raise ValueError(f"redirected to a '{parsed.scheme}' address; only http and https are read")
-            # Chromium's router refuses these for every request; the plain fetch does the same on every hop.
-            if is_private_host(parsed.hostname or ""):
+            # The plain fetch judges the address of every hop (the first and each redirect) before it makes the request.
+            if is_private_url(url):
                 raise ValueError("that address is on this machine or its network; this bot never reads those")
+            if is_two_host_url(url):
+                raise ValueError("that is not a plain web address; copy it exactly from the page's link list")
             if hop > 0 and check_redirects and self.allow_url is not None:
                 reason = self.allow_url(url)
                 if reason:

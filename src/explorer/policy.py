@@ -4,9 +4,9 @@ The prompt asks the model to behave; this module makes sure it does.
 """
 from __future__ import annotations
 
-import ipaddress
 import re
 import logging
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,6 +40,7 @@ from .actions import (
 )
 from .actions import CONSOLIDATION_TYPES, NAVIGATION_TYPES
 from .browser import PageView
+from .browser import is_private_host as browser_is_private_host
 from .chatroom import ROOM_RECIPIENT, is_room_recipient
 from .config import KNOWN_PROVIDERS, HandoffConfig, LeadsConfig, MessagingConfig, PackagesConfig, PolicyConfig, ScoutConfig, TasksConfig
 from .memory import question_words, questions_are_similar
@@ -423,10 +424,15 @@ class Allowlist:
         return bool(host) and any(host == h or host.endswith("." + h) for h in self.hosts)
 
 
+_DENYLIST_WARNED: set[str] = set()      # paths already announced on stderr in this process
+
+
 class Denylist:
     def __init__(self, domains: list[str] | None = None, path_segments: list[str] | None = None):
         self.domains = [d.lower().strip(".") for d in (domains or [])]
         self.path_segments = [p.lower() for p in (path_segments or [])]
+        self.path: Path | None = None       # the file it was loaded from (None when built by hand)
+        self.file_found = True
 
     @classmethod
     def load(cls, path: Path) -> "Denylist":
@@ -441,7 +447,22 @@ class Denylist:
                     domains.append(line[len("domain:"):].strip())
                 elif line.startswith("path:"):
                     segments.append(line[len("path:"):].strip())
-        return cls(domains, segments)
+        loaded = cls(domains, segments)
+        loaded.path, loaded.file_found = path, path.exists()
+        return loaded
+
+    def warn_if_empty(self, logger: logging.Logger) -> bool:
+        """At start: a denylist file that is missing or has no entries blocks nothing, and that must not go unseen. Logs a warning
+        and prints it to stderr (once per file in a process); never stops the bot. True when it warned."""
+        if len(self) > 0 or self.path is None:
+            return False
+        what = "is empty (it has no entries)" if self.file_found else "is missing"
+        text = f"WARNING: the denylist file {self.path} {what}; no domains or path segments are blocked by it"
+        logger.warning(text)
+        if str(self.path) not in _DENYLIST_WARNED:
+            _DENYLIST_WARNED.add(str(self.path))
+            print(text, file=sys.stderr, flush=True)
+        return True
 
     def __len__(self) -> int:
         return len(self.domains) + len(self.path_segments)
@@ -465,14 +486,21 @@ class Denylist:
 
 
 def is_private_host(host: str) -> bool:
-    host = host.lower().split("@")[-1].split(":")[0].strip("[]")
-    if host in ("localhost", "") or host.endswith((".local", ".internal", ".localhost", ".lan", ".home")):
+    """The host of an address (user name and port allowed, as in a netloc) is this machine or its network. The judgement is
+    browser.is_private_host, the one used by both browsers, so every spelling a browser reads (127.1, 2130706433, a trailing
+    dot, IPv4 inside IPv6, a name with no dot) is judged the same way here."""
+    if not (host or "").strip():
         return True
-    try:
-        addr = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved or addr.is_multicast
+    host = host.replace("\\", "/")
+    for part in (host, host.split("/", 1)[0]):    # as Python reads it, and as a browser does (a backslash ends the host)
+        part = part.rsplit("@", 1)[-1]
+        if part.startswith("["):                  # an IPv6 literal, with or without a port
+            part = part[1:].split("]", 1)[0]
+        elif part.count(":") == 1:                # host:port; more than one colon is a bare IPv6 address
+            part = part.split(":")[0]
+        if browser_is_private_host(part):
+            return True
+    return False
 
 
 class RobotsCache:
@@ -1331,6 +1359,9 @@ class Policy:
             host = parsed.netloc
             if not host:
                 return "URL has no host"
+            # a backslash, a tab or newline, or a user name before the host makes a browser and Python read two hosts
+            if any(ch in url for ch in "\\\t\r\n") or "@" in host:
+                return "that is not a plain web address; copy it exactly from the page's link list"
             if not self.cfg.allow_private_networks and is_private_host(host):
                 return "private networks and localhost are off limits"
             if self.allowlist is not None and not self.allowlist.allows(parsed.hostname or ""):
