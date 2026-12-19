@@ -10,7 +10,7 @@ filled in by `scripts/install-launchd.sh`, which writes the real files to `~/Lib
 | `com.ramen-agents.searxng` | the local keyless search the bots use, on 127.0.0.1:8888 |
 | `com.ramen-agents.ollama` | a local model server, installed only when named: `sh scripts/install-launchd.sh ollama` (SETUP.md) |
 | `com.ramen-agents.validator`, `com.ramen-agents.validator-inbox` | the Validator's six-hourly sweep and ten-minute inbox loop |
-| `com.ramen-agents.search-check` | a test search every three hours, with a notification when search returns nothing |
+| `com.ramen-agents.search-check` | a test search every three hours, with a notification when the local web search (SearXNG) returns nothing |
 | `com.ramen-agents.candidates-feed` | Lead Gen's daily list of businesses, when a feed is set for the market |
 | `com.ramen-agents.provider-watch` | weekly: have the terms of the model providers changed? |
 

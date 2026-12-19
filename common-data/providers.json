@@ -247,13 +247,13 @@
    "where": "https://langsearch.com",
    "status": "opt-in",
    "free": true,
-   "card": "Free plan; its page does not state whether a card is needed. The first backup when the local search fails or finds nothing.",
+   "card": "Free plan; its page does not state whether a card is needed. A backup for the Research Analyst when the searches before it find nothing.",
    "added": "2026-11-14",
    "changed": "2026-11-21",
    "mark": "usable",
    "mark_by": "team",
    "mark_date": "2026-11-24",
-   "mark_note": "The first backup when the local search fails or finds nothing.",
+   "mark_note": "A backup for the Research Analyst when the searches before it find nothing.",
    "test": {
     "kind": "none"
    }

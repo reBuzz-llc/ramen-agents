@@ -25,7 +25,7 @@ its own list.
 provider's calls and tokens today against its tier, and what is left, so you can see which free tier sits idle and
 move it up the chain (see [dashboard.md](dashboard.md#allowance-use-every-free-tier)).
 
-`bot --config <bot>/config.toml providers` prints the chain with today's calls and tokens per provider. An example
+`~/Projects/bot/.venv/bin/bot --config <bot>/config.toml providers` prints the chain with today's calls and tokens per provider. An example
 (made-up numbers):
 
 ```
@@ -86,10 +86,10 @@ before you add a key.
 
 | Engine | Free tier | How the family uses it | Sign up |
 |---|---|---|---|
-| FreeSerp | keyless | a keyless web search | none |
+| FreeSerp | keyless | the second search, when SearXNG finds nothing | none |
 | SearXNG | runs on your own Mac (127.0.0.1:8888); keyless | the main search; settings in `common-data/configs/searxng-settings.yml` | none (self-hosted) |
-| DuckDuckGo MCP | keyless | a web search, search only | none |
-| LangSearch | free plan; the page does not state whether a card is needed | the first backup, used only when the local search fails or finds nothing; never named by a bot | https://langsearch.com |
+| DuckDuckGo MCP | keyless | optional, for the Research Analyst; works once you install its server yourself | none |
+| LangSearch | free plan; the page does not state whether a card is needed | a backup for the Research Analyst; works once you add its key | https://langsearch.com |
 | Parallel | $5 of free credit a month with a card on file (its page); past that it bills per use, so leave it out to stay card-free | not in the default search path: add `parallel` to a member's `search_engines` by hand to use it, after LangSearch | https://parallel.ai |
 | Tavily | 1,000 credits a month; its pricing page: "No credit card required" | The CEO only, for special searches; never automatic | https://tavily.com |
 
@@ -127,7 +127,7 @@ Optional; none is needed.
 | [QuickEmailVerification](https://quickemailverification.com) | Email check | Optional: Lead Gen checks an email before listing it. | usable (team, 2026-11-06): Lead Gen checks every email with it before a lead is recorded. |
 | [Sniffmail](https://sniffmail.io) | Email check | Optional: the backup email check. | usable (team, 2026-11-06): The backup when QuickEmailVerification's daily credits run out. |
 | [Tavily](https://tavily.com) | Search | 1,000 credits a month; its pricing page: "No credit card required". The CEO only, for special searches. | usable (team, 2026-11-06): For special searches: only the CEO calls it, never as an automatic fallback. |
-| [LangSearch](https://langsearch.com) | Search | Free plan; its page does not state whether a card is needed. The first backup when the local search fails or finds nothing. | usable (team, 2026-11-24): The first backup when the local search fails or finds nothing. |
+| [LangSearch](https://langsearch.com) | Search | Free plan; its page does not state whether a card is needed. A backup for the Research Analyst when the searches before it find nothing. | usable (team, 2026-11-24): A backup for the Research Analyst when the searches before it find nothing. |
 | [Token Harbor](https://tokenharbor.ai/) | AI model | Free. | usable (team, 2026-12-03) |
 
 ### Listed, not judged yet
@@ -218,4 +218,4 @@ Judged on paper, not tested, with the date of that judgement.
    conservative `calls_per_day`, then add `<name>` to `provider_chain` in the place its free tier deserves. If the free
    tier is counted in tokens, add `tokens_per_day` or `tokens_per_month` from its pricing page; the Allowance panel
    then shows tokens left too (a monthly tier as today's fair share).
-4. Run `bot --config <bot>/config.toml providers` to confirm it answers, and watch its line for a day before trusting it.
+4. Run `~/Projects/bot/.venv/bin/bot --config <bot>/config.toml providers` to confirm it answers, and watch its line for a day before trusting it.

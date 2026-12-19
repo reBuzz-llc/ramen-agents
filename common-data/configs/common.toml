@@ -20,7 +20,7 @@ fake_web_dir = "~/Projects/bot/workspace/fake_web"
 
 [policy]
 # The Validator's rules run BEFORE a lead, task or package is written (validator/gate.py); what breaks a hard rule
-# never reaches the board. Fails open if the gate is missing or broken.
+# never reaches the board. If the gate is missing or broken, the write waits until it works again.
 write_gate = "~/bots/validator/gate.py"
 # The gate's model-judged questions (MGnn in validator/instructions/<bot>.md) are asked at write time by the local
 # model; one answer per content, cached in shared-state/write-gate-model.json. "" turns it off.

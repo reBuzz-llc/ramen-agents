@@ -44,8 +44,8 @@ The rules of the house are kept, because they are what makes the fleet safe to l
 - **Free tiers only.** The default model chain lists providers with a free tier. Not every provider's page says whether a card
   is needed, so keep a card off these accounts ([what each page says](docs/free-tiers.md)). A provider without a key is skipped.
 - **What leaves your Mac:** prompts go to the model providers you added, with a lead's email, phone and known contact name masked,
-  except Lead Gen's decision calls. [Does my data leave my machine?](https://github.com/reBuzz-llc/ramen-agents#does-my-data-leave-my-machine)
-- **Keyless search**, through a local search tool.
+  except Lead Gen's decision calls. Search words go to search engines, through SearXNG on your Mac or directly to FreeSerp. [Does my data leave my machine?](https://github.com/reBuzz-llc/ramen-agents#does-my-data-leave-my-machine)
+- **Keyless search**, through SearXNG on your Mac, then FreeSerp when that finds nothing.
 - **Three kinds of rule, kept apart:** the fence refuses; quality rules are flagged after the write by the Validator;
   repeat guards stop a bot doing the same thing twice. Every rule, and whether it refuses or flags, is in
   [docs/validator-rules.md](docs/validator-rules.md).
