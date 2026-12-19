@@ -29,7 +29,7 @@ after:
     - title: "Priced offers"
       text: "A proposed offer with a price for each lead, ready for you to review."
     - title: "Email drafts"
-      text: "Short emails written for each lead. Your team reads and sends them; agents never send."
+      text: "A short email with each priced package, ready to adapt to the lead. Your team reads and sends it; agents never send."
     - title: "The fence log"
       text: "A record of what the Validator refused and why, so you can see the rules working."
 ask:

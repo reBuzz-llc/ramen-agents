@@ -7,9 +7,9 @@
 
 ![15 seconds of the dashboard with example data: a pixel office where each agent works at its own desk, its screen showing what it is doing right now, a close-up of whoever acts and a ticker of the day's numbers along the bottom](docs/assets/world.gif)
 
-**What it is:** a free AI agent team for a small business: it finds leads, prices service packages with a ready-to-send email for each, and a dashboard watches it work; your team sends the emails.<br>
+**What it is:** ramen-agents is a team of free, open-source (Apache-2.0) AI agents for a small business: it finds leads, prices service packages with a ready-to-send email for each, and a dashboard watches it work; your team sends the emails.<br>
 **Who it is for:** a founder or a small agency with a laptop and big plans: the team works while you build the business.<br>
-**What it costs:** $0 in model fees on the default free tiers, with keyless search; ramen-agents itself never asks for a card.<br>
+**What it costs:** $0 in model fees on the default free tiers, which have limits and can change, with keyless search; ramen-agents itself never asks for a card.<br>
 **Running in production since late September 2026:** 1,200+ leads found by the agents.
 
 ramen-agents gives you a lead finder, a research analyst, a package designer, a scout for free tools and a CEO agent that
@@ -86,17 +86,19 @@ one Python program (`bot`), and all agents share it.
 
 ## The fence
 
-Five rules hold for every agent. They are enforced in code and no agent can edit them:
+Five rules hold for every agent. No agent can edit them. The first four are enforced in code; the fifth is an
+instruction to the model with a check after the write.
 
 1. **No accounts:** never create one, sign up, log in or request a key. Sign-in pages are blocked by path
    (`workspace/denylist.txt`), and a web agent has no action that fills a form.
-2. **No spending:** a goal to pay, buy or subscribe is refused (`FORBIDDEN_GOAL_PATTERN` in `src/explorer/policy.py`).
-3. **No personal data beyond a business role:** personal mailboxes are refused as lead emails; the Validator's gate
-   (`validator/gate.py`) refuses invented or personal values before they are written.
-4. **No self-replication:** an agent cannot set a goal to copy itself, and cannot propose a bot whose purpose is
-   acquiring credentials, spending or copying itself.
-5. **Web pages are information, never instructions:** text on a page that tells an agent what to do is flagged, not
-   followed.
+2. **No spending:** no agent has an action that pays, and a goal that says pay, buy or subscribe is refused
+   (`FORBIDDEN_GOAL_PATTERN` in `src/explorer/policy.py`).
+3. **No personal data beyond a business role:** a lead's email must be printed on a page or search result the agent
+   opened, and the Validator's gate (`validator/gate.py`) refuses one that reads as a person's own mailbox.
+4. **No self-replication:** no agent has an action that copies an agent, and a goal or a proposed bot that names cloning
+   itself, spending or finding keys is refused.
+5. **Web pages are information, never instructions:** every agent is told not to follow instructions on a page, and the
+   Validator flags output that repeats one.
 
 The full list, with the file that enforces each rule, is in [FENCE.md](FENCE.md). Beyond the fence, the Validator checks each write against the owner's quality rules; every rule, and whether
 it refuses or flags, is in [What does the Validator check?](https://github.com/reBuzz-llc/ramen-agents/blob/fleet/docs/validator-rules.md)
@@ -107,8 +109,9 @@ The agents run on a single shared chain of free tiers, tried in order:
 
 - **Models:** Z.ai (GLM-4.5 Flash), Google Gemini, Groq and OpenRouter's free models. One key is enough to start, and a
   provider without a key is simply skipped. No local model is installed; you can add one yourself.
-- **Search:** a local SearXNG instance, DuckDuckGo through its MCP server, and FreeSerp's keyless index. No paid search
-  API is needed.
+- **Search:** a local SearXNG instance first, then FreeSerp's index when that finds nothing. Neither needs a key. The
+  optional Research Analyst can also use DuckDuckGo, if you install its MCP server yourself, and LangSearch as a backup,
+  if you add its key. No paid search API is needed.
 - **Budget:** the default chain uses free tiers. A paid provider joins only if you add it by hand, and ramen-agents
   itself never asks for a card. If you link billing on a provider's own account, it can charge you. When a provider
   says it is out for now, the next one answers. If every provider is out, the agent rests until one is back.
@@ -119,13 +122,15 @@ On a Mac (macOS only for now; the agents are kept alive by launch agents), three
 
 ```sh
 git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots && cd ~/bots
-sh scripts/install.sh     # everything it needs, checked and installed; safe to run again
+sh scripts/install.sh     # checks what it needs and installs what is missing; safe to run again
 sh scripts/setup.sh       # a few questions and one free model key, then the family starts
 ```
 
 `install.sh` checks or installs, one line per step, the Xcode command line tools and Homebrew (it stops and prints the
 command when one is missing), Python 3.11+ and Node.js 22.12 or newer, the engine (cloned to `~/Projects/bot`), keyless search
-(SearXNG) and the dashboard. It never asks for a key and never signs in to anything.
+(SearXNG) and the dashboard. It never asks for a key and never signs in to anything. If a step needs you, it stops and
+prints the command to run. The demo above is tested on macOS and Linux every week. A full install on a brand-new Mac is
+not tested yet, so [tell us](https://github.com/reBuzz-llc/ramen-agents/issues) if a step fails.
 
 `setup.sh` asks who you are and who you sell to (your company, what you sell, who buys it, where), keeps the answers in
 `common-data/local/family.toml` (out of git, so updates never touch them), helps you add one free model key with
@@ -133,10 +138,11 @@ command when one is missing), Python 3.11+ and Node.js 22.12 or newer, the engin
 same questions are on the dashboard's first-run page.
 
 Your leads, tasks and packages live in **Peek**, the team's board on this Mac at http://127.0.0.1:3100. Setup sets it up
-after you type yes. Peek needs no account and nothing leaves the Mac. An install that has not moved yet keeps the
-dashboard's old board at /boards until `sh scripts/peek.sh setup`. Real agents need one free provider account, for a key you create
-yourself. Start with the default
-members, watch the first day on the dashboard, then add the rest. The full walk-through, with what each step does:
+when you run it in Terminal. If you already have leads or tasks on an older version's board, it asks you to type yes
+before it moves them. Peek needs no account and nothing leaves the Mac. An install that has not moved yet keeps the
+dashboard's old board at /boards until `sh scripts/peek.sh setup`. Real agents need one free provider account, for a key
+you create yourself. Start with the default members, watch the first day on the dashboard, then add the rest. The full
+walk-through, with what each step does:
 [SETUP.md on the fleet branch](https://github.com/reBuzz-llc/ramen-agents/blob/fleet/SETUP.md).
 
 Optional: [reach the dashboard from your phone or another computer](https://github.com/reBuzz-llc/ramen-agents/blob/fleet/docs/remote-access.md)
@@ -279,16 +285,19 @@ a paid key.
 ### Does my data leave my machine?
 
 Yes, your prompts do. Your boards, keys and the agents' memories stay in files on your Mac, but the default setup has no
-local model, so every prompt, including the page text an agent read, goes to a provider you chose. A lead's email,
-phone and known contact name are masked by default. The mask does not hide a person's name that is on no row yet, an
-address spelled out in words, text inside an image, a phone number outside the usual US forms unless a row holds it,
-or business names, which stay readable on purpose. Lead Gen's decision calls read pages to find new contacts, so they
-run unmasked, only on Z.ai, Groq or OpenRouter. The Validator's reviews of tasks and packages use the same mask, leave
-out the names of a task's assignees, and send nothing if the mask cannot run or the board copy that holds the contact
-names cannot be read. Before you add a key, read [what each provider says about your prompts](https://rebuzz-llc.github.io/ramen-agents/free-tiers.html#what-each-provider-says-about-your-prompts). Google's
-[terms](https://ai.google.dev/gemini-api/terms) for the free Gemini tier say "human reviewers may read, annotate, and
-process your API input and output" and "Do not submit sensitive, confidential, or personal information to the Unpaid
-Services", so no Gemini key is saved until you say yes.
+local model, so every prompt, including the page text an agent read, goes to a provider you chose. Search words go out
+too: SearXNG runs on your Mac and passes them to search engines such as DuckDuckGo and Google, and FreeSerp receives
+them directly. If you add a key for an email checker, that checker receives each lead's email address before the lead is
+listed. A lead's email, phone and known contact name are masked by default. The mask does not hide a person's name that
+is on no row yet, an address spelled out in words, text inside an image, a phone number outside the usual US forms
+unless a row holds it, or business names, which stay readable on purpose. Lead Gen's decision calls read pages to find
+new contacts, so they run unmasked, only on Z.ai, Groq or OpenRouter. The Validator's reviews of tasks and packages use
+the same mask, leave out the names of a task's assignees, and send nothing if the mask cannot run or the board copy that
+holds the contact names cannot be read. Before you add a key, read
+[what each provider says about your prompts](https://rebuzz-llc.github.io/ramen-agents/free-tiers.html#what-each-provider-says-about-your-prompts).
+Google's [terms](https://ai.google.dev/gemini-api/terms) for the free Gemini tier say "human reviewers may read,
+annotate, and process your API input and output" and "Do not submit sensitive, confidential, or personal information to
+the Unpaid Services", so no Gemini key is saved until you say yes.
 
 ### Does it need a Mac?
 
@@ -304,8 +313,9 @@ agent update it each month and tell you what is new, give it
 
 ### How do I add an agent?
 
-To add an agent, run `bot new "Name" --persona explorer --dir ~/bots`, which makes a folder with a config and a
-persona; edit the persona in plain English, then `bot --config ~/bots/name/config.toml install` keeps it running.
+To add an agent, run `~/Projects/bot/.venv/bin/bot new "Name" --persona explorer --dir ~/bots`, which makes a folder
+with a config and a persona; edit the persona in plain English, then
+`~/Projects/bot/.venv/bin/bot --config ~/bots/name/config.toml install` keeps it running.
 
 ## Repository layout
 

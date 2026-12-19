@@ -40,20 +40,21 @@ Running in production since late September 2026: 1,200+ leads found by the agent
 ## What it costs
 
 - $0 in model fees on the default free tiers (Z.ai, Gemini, Groq, OpenRouter free models); one free key is enough to
-  start. Search is keyless (SearXNG, DuckDuckGo via MCP, FreeSerp). A paid provider joins only if you add it by hand.
-  When a provider says it is out for now, the next one answers; if every provider is out, the agent rests until one is
-  back. No local model is installed by default, so prompts go to the providers you chose.
+  start. Search is keyless (a local SearXNG, then FreeSerp). A paid provider joins only if you add it by hand. When a
+  provider says it is out for now, the next one answers; if every provider is out, the agent rests until one is back. No
+  local model is installed by default, so prompts go to the providers you chose.
 
 ## How to start
 
-- Ten minutes, no key, and no network once installed: `git clone -b engine https://github.com/reBuzz-llc/ramen-agents`,
+- Ten minutes, no key, and no network once installed:
+  `git clone -b engine https://github.com/reBuzz-llc/ramen-agents ramen-engine && cd ramen-engine`,
   `python3 -m venv .venv && . .venv/bin/activate`, `pip install -e .`,
   `bot new "My Explorer" --fake --dir ./demo-fleet`, `bot --config ./demo-fleet/my-explorer/config.toml demo`.
 - The real setup, macOS only: `git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots`, then
-  in `~/bots` `sh scripts/install.sh` (checks and installs everything) and `sh scripts/setup.sh` (a few questions, one
-  free model key, then the family starts). Leads, tasks and packages live on the local board: one file on the Mac,
-  shown on the dashboard. The board needs no account; real agents need one free provider account, for a key the person
-  creates.
+  in `~/bots` `sh scripts/install.sh` (checks what it needs and installs what is missing) and `sh scripts/setup.sh` (a
+  few questions, one free model key, then the family starts). Leads, tasks and packages live in Peek, the team's board
+  on this Mac (http://127.0.0.1:3100). Peek needs no account; real agents need one free provider account, for a key the
+  person creates.
 - With an AI coding agent: it reads `AGENTS.md` on the `fleet` branch, runs the same commands and
   `python3 scripts/setup-check.py`. It never creates accounts or keys; it asks the person for each one.
 - Set up for you: yes, someone can set it up for you. ReBuzz LLC, the company that built ramen-agents, installs it on

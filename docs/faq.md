@@ -47,13 +47,16 @@ a paid key.
 ## Does my data leave my machine?
 
 Yes, your prompts do. Your boards, keys and the agents' memories stay in files on your Mac, but the default setup has no
-local model, so every prompt, including the page text an agent read, goes to a provider you chose. A lead's email,
-phone and known contact name are masked by default. The mask does not hide a person's name that is on no row yet, an
-address spelled out in words, text inside an image, a phone number outside the usual US forms unless a row holds it,
-or business names, which stay readable on purpose. Lead Gen's decision calls read pages to find new contacts, so they
-run unmasked, only on Z.ai, Groq or OpenRouter. The Validator's reviews of tasks and packages use the same mask, leave
-out the names of a task's assignees, and send nothing if the mask cannot run or the board copy that holds the contact
-names cannot be read. Before you add a key, read [what each provider says about your prompts](free-tiers.html#what-each-provider-says-about-your-prompts). Google's
+local model, so every prompt, including the page text an agent read, goes to a provider you chose. Search words go out
+too: SearXNG runs on your Mac and passes them to search engines such as DuckDuckGo and Google, and FreeSerp receives
+them directly. If you add a key for an email checker, that checker receives each lead's email address before the lead is
+listed. A lead's email, phone and known contact name are masked by default. The mask does not hide a person's name that
+is on no row yet, an address spelled out in words, text inside an image, a phone number outside the usual US forms
+unless a row holds it, or business names, which stay readable on purpose. Lead Gen's decision calls read pages to find
+new contacts, so they run unmasked, only on Z.ai, Groq or OpenRouter. The Validator's reviews of tasks and packages use
+the same mask, leave out the names of a task's assignees, and send nothing if the mask cannot run or the board copy that
+holds the contact names cannot be read. Before you add a key, read
+[what each provider says about your prompts](free-tiers.html#what-each-provider-says-about-your-prompts). Google's
 [terms](https://ai.google.dev/gemini-api/terms) for the free Gemini tier say "human reviewers may read, annotate, and
 process your API input and output" and "Do not submit sensitive, confidential, or personal information to the Unpaid
 Services", so no Gemini key is saved until you say yes.
@@ -84,5 +87,6 @@ update never meets an edit of yours; anything it has to move, it names. See [Upd
 
 ## How do I add an agent?
 
-To add an agent, run `bot new "Name" --persona explorer --dir ~/bots`, which makes a folder with a config and a
-persona; edit the persona in plain English, then `bot --config ~/bots/name/config.toml install` keeps it running.
+To add an agent, run `~/Projects/bot/.venv/bin/bot new "Name" --persona explorer --dir ~/bots`, which makes a folder
+with a config and a persona; edit the persona in plain English, then
+`~/Projects/bot/.venv/bin/bot --config ~/bots/name/config.toml install` keeps it running.

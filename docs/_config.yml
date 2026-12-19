@@ -1,8 +1,8 @@
 # GitHub Pages (Settings -> Pages -> Deploy from branch: main, /docs). Plain Markdown, built by GitHub; no build step.
 title: ramen-agents
 description: >-
-  A free, open-source team of five AI agents that looks for your next client: it finds businesses with a
-  gap you can fix, prices an offer and writes the email. $0 in model fees on the default free tiers; we set it up for you.
+  Free, open-source AI agents that find local business leads, price an offer and write the email. $0 in
+  model fees on the default free tiers.
 url: https://rebuzz-llc.github.io
 baseurl: /ramen-agents
 lang: en

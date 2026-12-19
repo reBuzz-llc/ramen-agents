@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/reBuzz-llc/ramen-agents"
 RAW = "https://raw.githubusercontent.com/reBuzz-llc/ramen-agents/main"
 SITE = "https://rebuzz-llc.github.io/ramen-agents"
-DESCRIPTION = ("An open-source, free AI agent team for a small business: it finds leads, researches the market and prices "
+DESCRIPTION = ("Free, open-source AI agents for a small business: they find leads, research the market and price "
                "service packages, each with a ready-to-send email your team sends, on free model tiers, inside a fence "
                "enforced in code.")
 LINK = re.compile(r"(\]\()([^)\s]+)(\))")

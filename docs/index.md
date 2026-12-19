@@ -1,14 +1,14 @@
 ---
 layout: home
-title: "Open-source AI agents that find local business leads"
-description: "A free, open-source team of five AI agents for a small business: it finds businesses with a gap you can fix, prices an offer and writes the email. $0 in model fees on the default free tiers, and we set it up for you."
+title: "Free AI agents that find business leads"
+description: "Free, open-source AI agents that find local business leads, price an offer and write the email. $0 in model fees on the default free tiers."
 # The first screen, the band and the three panels. The page body below is the rest.
 hero:
   line: "AI agents that find your next client."
-  sentence: "Five AI agents and a Validator that checks their work find local businesses with a gap you can fix, price an offer and write the email. You send it. Free and open source, on your Mac."
+  sentence: "Five free, open-source AI agents and a Validator that checks their work find local businesses with a gap you can fix, price an offer and write the email, and you send it. It runs on your Mac."
   main_button: "We set it up for you"
   second_button: "Run it yourself"
-  small: "$0 in model fees on the default free tiers. ramen-agents never asks for a card."
+  small: "$0 in model fees on the default free tiers, which have limits and can change. ramen-agents never asks for a card."
   caption: "The office, with example data."
 band:   # each figure true and kept: the first only ever goes up (refreshed each fortnight)
   - value: "1,200+"
