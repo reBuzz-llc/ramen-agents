@@ -38,7 +38,7 @@ outgoing:
 
 engines:
   # keep_only keeps these in the list but the defaults leave several DISABLED or inactive; switch them on here.
-  # Owner, 2026-09-30: "duckduckgo sounds perfect" -- its results lead the ranking; the others fill in when it is throttled.
+  # DuckDuckGo has the highest weight, so its results lead the ranking; the others fill in when it is throttled.
   - name: duckduckgo web
     disabled: false
     weight: 3

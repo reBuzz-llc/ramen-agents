@@ -13,7 +13,7 @@ export const KINDS: Kind[] = ["refused", "failed", "held", "closed", "fence", "a
  *  A verdict reaches the dashboard cut to its first 200 characters, so each pattern names words that sit early in the
  *  engine's text. Anything no row matches is refused (the rate's numerator). */
 export const VERDICT_CLASSES: { kind: Kind; re: RegExp; why: string }[] = [
-  // a site closed to bots is closed for the day, not our rule; robots goes first, whatever else the text says
+  // a site closed to bots is closed for the day, which is not a rule of the fence; robots goes first, whatever else the text says
   { kind: "closed", re: /asks bots not to read|robots\.txt/i, why: 'the engine words it "{host} asks bots not to read that page (robots.txt)"' },
   // the fence's older words
   { kind: "fence", re: /personal mailbox/i, why: "a personal mailbox is never the business's address" },

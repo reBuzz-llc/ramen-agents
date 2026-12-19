@@ -34,7 +34,7 @@ test("fence: the code fence's own refusals (denylist, private network, scheme, t
     "that is not a job for you: your tools, rate limits and the owner's fence are not plans",
   ];
   for (const t of texts) assertClass(t, "fence");
-  // the goal's closing words fall past character 200, so its opening words are what the pattern names
+  // the goal's closing words fall past the first 200 characters, so its opening words are what the pattern names
   assert.ok(!stored(GOAL).slice(0, 200).includes("can never be a goal"), "the cut drops the closing words");
 });
 

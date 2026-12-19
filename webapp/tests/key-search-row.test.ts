@@ -1,5 +1,5 @@
 // Run: npm test. The Keys page has one search row built from shared-state/search-health.json, which scripts/search_check.py
-// writes and which probes only the local SearXNG. The row is named for that: "local web search (SearXNG)". No other search
+// writes and which probes only the local SearXNG. The row is named for that: `local web search (SearXNG)`. No other search
 // engine has usage data on the page, so none has a row (FreeSerp is keyless and not counted).
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

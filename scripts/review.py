@@ -23,10 +23,10 @@ BOTS = Path.home() / "bots"
 LEDGER = Path.home() / ".config" / "explorer" / "model_calls.json"
 
 # Each engine's results page has its own heading; the log keeps the start of it in the action result.
-# The heading cannot tell the SearXNG page from the FreeSerp page (both read "Web search results for"; FreeSerp adds
-# "(freeserp web)" or "(freeserp sites)" to the title, which a long query cuts off). When the answering engine is not
+# The heading cannot tell the SearXNG page from the FreeSerp page (both read `Web search results for`; FreeSerp adds
+# `(freeserp web)` or `(freeserp sites)` to the title, which a long query cuts off). When the answering engine is not
 # the first one configured, the engine appends a tail to the action's summary, and the log keeps it at the end of the
-# result: "(from freeserp; ...)" or "so these results come from freeserp". engine_of reads that tail first, and only a
+# result: `(from freeserp; ...)` or `so these results come from freeserp`. engine_of reads that tail first, and only a
 # tail at the very end counts (the query text at the start can hold any words). A row without a tail, an older one,
 # stays with whatever its heading says.
 ENGINE_BY_HEADING = [
@@ -39,9 +39,9 @@ ENGINE_BY_HEADING = [
 ]
 
 
-# The engine's own wording, matched at the end of the result only. The name must be followed by ";" or by the end of
-# the text, so "freeserp-x" does not count; the parenthesis form allows no other parenthesis inside, so a query that
-# holds "(from freeserp;" in the middle of the title cannot match.
+# The engine's own wording, matched at the end of the result only. The name must be followed by `;` or by the end of
+# the text, so `freeserp-x` does not count; the parenthesis form allows no other parenthesis inside, so a query that
+# holds `(from freeserp;` in the middle of the title cannot match.
 FREESERP_TAILS = (
     re.compile(r"\(from (freeserp(?:-sites)?); [^()]*\)\s*$"),
     re.compile(r"so these results come from (freeserp(?:-sites)?)$"),
