@@ -11,9 +11,6 @@
   {%- if page.url == "/" -%}
   {% include jsonld.html %}
   {%- endif -%}
-  {%- if jekyll.environment == 'production' and site.goatcounter_code -%}
-  <script data-goatcounter="https://ramen.goatcounter.com/count" async src="https://gc.zgo.at/count.v5.js" crossorigin="anonymous" integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
-  {%- endif -%}
   <script>document.documentElement.classList.add('js')</script>
   <script src="{{ "/assets/site.js" | relative_url }}" defer></script>
 </head>

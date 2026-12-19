@@ -28,7 +28,7 @@ With every provider out, a member rests until one is back. No model runs on your
 free tier first and the scarce ones last. A bot that needs a different order sets `model.provider_first`; it never gets
 its own list.
 
-`bot --config <bot>/config.toml providers` prints the chain with today's calls and tokens per provider. An example
+`~/Projects/bot/.venv/bin/bot --config <bot>/config.toml providers` prints the chain with today's calls and tokens per provider. An example
 (made-up numbers):
 
 ```
@@ -89,10 +89,10 @@ before you add a key.
 
 | Engine | Free tier | How the family uses it | Sign up |
 |---|---|---|---|
-| FreeSerp | keyless | a keyless web search | none |
+| FreeSerp | keyless | the second search, when SearXNG finds nothing | none |
 | SearXNG | runs on your own Mac (127.0.0.1:8888); keyless | the main search; settings in `common-data/configs/searxng-settings.yml` | none (self-hosted) |
-| DuckDuckGo MCP | keyless | a web search, search only | none |
-| LangSearch | free plan; the page does not state whether a card is needed | the first backup, used only when the local search fails or finds nothing; never named by a bot | https://langsearch.com |
+| DuckDuckGo MCP | keyless | optional, for the Research Analyst; works once you install its server yourself | none |
+| LangSearch | free plan; the page does not state whether a card is needed | a backup for the Research Analyst; works once you add its key | https://langsearch.com |
 | Parallel | $5 of free credit a month with a card on file (its page); past that it bills per use, so leave it out to stay card-free | not in the default search path: add `parallel` to a member's `search_engines` by hand to use it, after LangSearch | https://parallel.ai |
 | Tavily | 1,000 credits a month; its pricing page: "No credit card required" | The CEO only, for special searches; never automatic | https://tavily.com |
 
@@ -105,4 +105,4 @@ Our daily caps for the keyed backups are set in `web-bots.toml`: `langsearch_per
 2. Create the key yourself and save it as `common-data/keys/<name>.key` (`chmod 600`).
 3. Add a `[model.providers.<name>]` table to `web-bots.toml` with `base_url`, `model`, `api_key_file` and a
    conservative `calls_per_day`, then add `<name>` to `provider_chain` in the place its free tier deserves.
-4. Run `bot --config <bot>/config.toml providers` to confirm it answers, and watch its line for a day before trusting it.
+4. Run `~/Projects/bot/.venv/bin/bot --config <bot>/config.toml providers` to confirm it answers, and watch its line for a day before trusting it.

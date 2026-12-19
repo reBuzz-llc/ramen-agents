@@ -36,4 +36,3 @@ nav:                   # the header's links; the other pages stay linked from th
     url: /faq.html
 repo_url: https://github.com/reBuzz-llc/ramen-agents
 run_yourself_url: https://github.com/reBuzz-llc/ramen-agents#try-it-in-10-minutes-no-key
-goatcounter_code: ramen
