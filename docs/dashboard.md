@@ -53,7 +53,7 @@ The numbers come from three keys in each provider's table in `common-data/config
 
 | Key | What it is | Example |
 |---|---|---|
-| `calls_per_day` | the most calls a day the family makes to it; also enforced by the engine | `calls_per_day = 900` |
+| `calls_per_day` | the most calls a day the family makes to it; also enforced by the engine | `calls_per_day = 100` |
 | `tokens_per_day` | a free tier counted in tokens a day (the dashboard reads it) | `tokens_per_day = 200000` |
 | `tokens_per_month` | a free tier counted in tokens a month; the dashboard shows today's fair share: what is left this month divided by the days left | `tokens_per_month = 1000000` |
 
