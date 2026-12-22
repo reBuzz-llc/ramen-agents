@@ -11,7 +11,7 @@ hero:
   small: "$0 in model fees on the default free tiers, which have limits and can change. ramen-agents never asks for a card."
   caption: "The office, with example data."
 band:   # each figure true and kept: the first only ever goes up (refreshed each fortnight)
-  - value: "1,200+"
+  - value: "1,900+"
     label: "businesses found by the agents since late September"
   - value: "$0"
     label: "in model fees on the default free tiers"
