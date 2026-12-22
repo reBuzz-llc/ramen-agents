@@ -33,11 +33,11 @@ test("no email address, phone number or web address survives; dates and times do
   assert.equal(leaks(out), false);
   assert.equal(mask("last call api.z.ai/glm-4.5-flash · 28s"), "last call glm-4.5-flash · 28s");
   assert.equal(mask("opened blckalpaca.at · ai agents page; read tick-report.json and v1.2"), "opened [link] · ai agents page; read tick-report.json and v1.2");
-  assert.equal(leaks("call 7185551000"), true);
+  assert.equal(leaks("call 7185550100"), true);
   assert.equal(leaks({ ts: "2026-11-09T18:25:52", share: 0.0229007633587786 }), false);
   // a file name's date stamp is not a phone; a real number in the same text still is
   assert.equal(leaks("opened the-ceo/raw/packages/2026-11-12-142233-launch-kit.md"), false);
-  assert.equal(leaks("opened 2026-11-12-142233 and called 7185551000"), true);
+  assert.equal(leaks("opened 2026-11-12-142233 and called 7185550100"), true);
 });
 
 test("address keys are emptied, times kept, the Board's private parts dropped, Feeds trimmed", () => {
