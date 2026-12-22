@@ -62,7 +62,9 @@ Running in production since late September 2026: 1,200+ leads found by the agent
   free; the setup is a paid service, by quote. Contact: WhatsApp https://wa.me/15163518016.
 - Updating: `sh scripts/update.sh` in `~/bots`; the person's own values live in git-ignored files, so updates never meet
   an edit.
-- Requirements: macOS for the full family; Python 3.11+ for the engine and the demo.
+- Requirements: macOS for the full family. The installer checks for the Xcode command line tools and Homebrew (and says
+  how to get them), and for Python 3.11+ and Node.js 22.12+ (it offers to install a missing one with Homebrew). The engine
+  and the demo need only Python 3.11+.
 
 ## Docs
 
@@ -75,6 +77,10 @@ Running in production since late September 2026: 1,200+ leads found by the agent
 - [Free AI APIs that actually work](https://rebuzz-llc.github.io/ramen-agents/free-ai-apis.html): free AI model APIs that answered our check this week, each allowance from the provider's own page
 - [The Leads board](https://rebuzz-llc.github.io/ramen-agents/leads-board.html): its columns, and who writes each one
 - [Questions people ask](https://rebuzz-llc.github.io/ramen-agents/faq.html)
+- [What are free AI agents?](https://rebuzz-llc.github.io/ramen-agents/what-are-free-ai-agents.html): the three kinds of free, what an open-source agent still costs, and which kind ramen-agents is
+- [What it costs](https://rebuzz-llc.github.io/ramen-agents/does-it-cost-anything.html): $0 in model fees on the default free tiers, which can change; you need one free key and a Mac
+- [How it compares](https://rebuzz-llc.github.io/ramen-agents/how-it-compares.html): a table of how ramen-agents differs from agent frameworks and paid AI SDRs: cost, setup, safety, data, outreach
+- [With Claude Code](https://rebuzz-llc.github.io/ramen-agents/claude-code-team.html): optional guide: the roles, how work moves and the rules for looking after ramen-agents with Claude Code sessions
 - [README (Markdown)](https://raw.githubusercontent.com/reBuzz-llc/ramen-agents/main/README.md): what it is, the quickstart, the FAQ
 - [SETUP.md (Markdown)](https://raw.githubusercontent.com/reBuzz-llc/ramen-agents/fleet/SETUP.md): the three commands and what each does
 - [AGENTS.md (Markdown)](https://raw.githubusercontent.com/reBuzz-llc/ramen-agents/fleet/AGENTS.md): the setup for an AI coding agent

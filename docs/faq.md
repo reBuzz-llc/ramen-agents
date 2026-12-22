@@ -11,7 +11,7 @@ The software is free, and you pay $0 in model fees on the default free tiers, wi
 change, and if you link billing on a provider's own account, it can charge you. The default providers' own pages do not say whether their free tier needs a card, so read the sign-up page
 before you add one; [the free AI APIs list](free-ai-apis.html) shows which providers do say it. When a provider says it is out for
 now, the next one answers. If every provider is out, the agent rests until one is back. You need one free model key
-to start and a Mac that stays on.
+to start and a Mac that stays on. See what [free AI agents](what-are-free-ai-agents.html) are and where each kind of free ends.
 
 ## Which models does it use?
 
@@ -69,7 +69,9 @@ the dashboard as a service) are built for macOS. The engine and the ten-minute d
 ## How do I set it up?
 
 Three commands on a Mac: `git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots`, then in
-`~/bots` `sh scripts/install.sh` and `sh scripts/setup.sh`. The installer checks and installs what the family needs; the
+`~/bots` `sh scripts/install.sh` and `sh scripts/setup.sh`. The installer checks for macOS with the Xcode command line tools and
+Homebrew, and says how to get them; it also checks for Python 3.11 or newer and Node.js 22.12 or newer, and offers to
+install a missing one with Homebrew. The
 setup asks who you are and who you sell to, helps you add one free model key and starts the family. An AI coding agent
 can do it with you: point it at `AGENTS.md` on the `fleet` branch.
 

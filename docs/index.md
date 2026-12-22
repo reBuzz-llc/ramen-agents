@@ -57,6 +57,8 @@ first run with you. The software stays free; the setup is a paid service.
 ## Good to know
 
 - **What it costs:** $0 in model fees on the default free tiers. [Does it cost anything?](does-it-cost-anything.html)
+- **What free means:** [free AI agents](what-are-free-ai-agents.html) come as a free plan, a free trial or open-source code, and
+  ramen-agents is the open-source kind.
 - **What it runs on:** free cloud model tiers, one free key to start, and keyless search. [Which free AI models and search engines does it use?](free-tiers.html)
 - **Where your leads go:** in Peek, the team's board on your Mac. [Where do my leads go?](leads-board.html)
 - **How it differs from other tools:** [How it compares](how-it-compares.html)

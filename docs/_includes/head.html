@@ -11,6 +11,14 @@
   {%- if page.url == "/" -%}
   {% include jsonld.html %}
   {%- endif -%}
+  {%- if page.updated %}
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Article","headline":{{ page.title | jsonify }},
+   "mainEntityOfPage":{{ page.url | absolute_url | jsonify }},
+   "datePublished":{{ page.first_published | jsonify }},"dateModified":{{ page.updated | jsonify }},
+   "publisher":{"@type":"Organization","name":"ReBuzz LLC"}}
+  </script>
+  {%- endif %}
   <script>document.documentElement.classList.add('js')</script>
   <script src="{{ "/assets/site.js" | relative_url }}" defer></script>
 </head>

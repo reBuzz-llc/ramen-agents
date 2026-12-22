@@ -3,7 +3,11 @@ eyebrow: "Free AI agents"
 title: "What are free AI agents?"
 description: "Free AI agents are software that does multi-step work at no software cost. The three kinds of free, what still costs, and how to try one without a key."
 permalink: /what-are-free-ai-agents.html
+first_published: "2026-12-19"
+updated: "2026-12-22"
 ---
+
+<p class="eyebrow">Updated <time datetime="{{ page.updated }}">{{ page.updated | date: "%-d %B %Y" }}</time></p>
 
 Free AI agents are programs that use an AI model to do multi-step work, such as searching, reading and writing, without
 a charge for the software. "Free" can mean a free plan, a trial, or open-source code you run yourself, and each one stops

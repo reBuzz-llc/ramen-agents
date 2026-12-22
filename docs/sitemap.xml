@@ -8,10 +8,10 @@ sitemap: false
 {%- comment -%} every public page plus both llms files and the brochure {%- endcomment -%}
 {%- for p in site.html_pages -%}
 {%- unless p.sitemap == false or p.url == "/404.html" %}
-  <url><loc>{{ p.url | absolute_url }}</loc></url>
+  <url><loc>{{ p.url | absolute_url }}</loc>{% if site.data.lastmod[p.path] %}<lastmod>{{ site.data.lastmod[p.path] }}</lastmod>{% endif %}</url>
 {%- endunless -%}
 {%- endfor %}
-  <url><loc>{{ "/llms.txt" | absolute_url }}</loc></url>
-  <url><loc>{{ "/llms-full.txt" | absolute_url }}</loc></url>
-  <url><loc>{{ "/brochure.pdf" | absolute_url }}</loc></url>
+  <url><loc>{{ "/llms.txt" | absolute_url }}</loc><lastmod>{{ site.data.lastmod["llms.txt"] }}</lastmod></url>
+  <url><loc>{{ "/llms-full.txt" | absolute_url }}</loc><lastmod>{{ site.data.lastmod["llms-full.txt"] }}</lastmod></url>
+  <url><loc>{{ "/brochure.pdf" | absolute_url }}</loc><lastmod>{{ site.data.lastmod["brochure.pdf"] }}</lastmod></url>
 </urlset>
