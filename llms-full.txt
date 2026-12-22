@@ -28,8 +28,10 @@ money, or collect personal data beyond a business's public contact: that fence i
 
 ## Try it in 10 minutes (no key)
 
-You need Python 3.11 or newer. Nothing here needs an account or a key. The clone and install use the network; the demo
-itself runs with none: the agent thinks with a built-in heuristic model and reads a bundled set of eight local pages.
+You need Python 3.11 or newer. If your `python3` is older than 3.11, clone the engine branch and run `sh scripts/demo.sh`:
+it finds a Python 3.11 or newer, or tells you what to install. Nothing here needs an account or a key. The clone and
+install use the network; the demo itself runs with none: the agent thinks with a built-in heuristic model and reads a
+bundled set of eight local pages.
 
 ```sh
 git clone -b engine https://github.com/reBuzz-llc/ramen-agents ramen-engine
@@ -87,6 +89,8 @@ Freedom to explore the web, with a fence you can read.
 | **Dashboard** | A local web app: who is running, today's scoreboard, refusals and lead results | `http://127.0.0.1:3000` |
 | **Peek** | The team's board on this Mac: Leads, Tasks (the queue), Packages, Samples, Follow up, and each row's history | `http://127.0.0.1:3100` |
 
+Research Analyst and Scout are off by default; the setup asks whether to start them.
+
 Each agent is one folder with a `config.toml` and a `persona.md` (its instructions, in plain English). The engine is
 one Python program (`bot`), and all agents share it.
 
@@ -135,8 +139,8 @@ sh scripts/setup.sh       # a few questions and one free model key, then the fam
 `install.sh` checks or installs, one line per step, the Xcode command line tools and Homebrew (it stops and prints the
 command when one is missing), Python 3.11+ and Node.js 22.12 or newer, the engine (cloned to `~/Projects/bot`), keyless search
 (SearXNG) and the dashboard. It never asks for a key and never signs in to anything. If a step needs you, it stops and
-prints the command to run. The demo above is tested on macOS and Linux every week. A full install on a brand-new Mac is
-not tested yet, so [tell us](https://github.com/reBuzz-llc/ramen-agents/issues) if a step fails.
+prints the command to run. The demo above is tested on macOS and Linux on every change to the engine. A full install on a
+brand-new Mac is not tested yet, so [tell us](https://github.com/reBuzz-llc/ramen-agents/issues) if a step fails.
 
 `setup.sh` asks who you are and who you sell to (your company, what you sell, who buys it, where), keeps the answers in
 `common-data/local/family.toml` (out of git, so updates never touch them), helps you add one free model key with
