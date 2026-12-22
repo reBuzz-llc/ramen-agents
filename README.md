@@ -10,7 +10,7 @@ questions, and writes a daily journal. Nobody assigns it tasks.
 
 ## What it needs
 
-- macOS and Python 3.11+. Fake mode needs no key. Real work needs one model key (Z.ai, Groq or OpenRouter). A local Ollama model is optional.
+- Python 3.11+. The demo and fake mode need no key and are tested on macOS and Linux. Real work needs one model key (Z.ai, Groq or OpenRouter); we run it on macOS. A local Ollama model is optional.
 - The `.venv` in this folder (`python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"`).
 - Chromium for Playwright (`.venv/bin/playwright install chromium`), started only for pages that need it.
 
