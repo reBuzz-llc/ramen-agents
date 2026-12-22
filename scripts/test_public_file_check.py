@@ -105,12 +105,12 @@ def test_the_public_list_starts_empty_and_a_bad_line_stops(tmp_path):
     bad.write_text("# note\nnot a line\n")
     with pytest.raises(SystemExit):
         c.load_public(bad)
-    bad.write_text("12125550000 | a.md | a number in the clear is refused\n")
+    bad.write_text("12125550100 | a.md | a number in the clear is refused\n")
     with pytest.raises(SystemExit):
         c.load_public(bad)
     good = tmp_path / "ok.txt"
-    good.write_text(f"{c.number_key('12125550000')} | a.md, b.md | named by the owner\n")
-    assert c.load_public(good) == [(c.number_key("12125550000"), ["a.md", "b.md"])]
+    good.write_text(f"{c.number_key('12125550100')} | a.md, b.md | named by the owner\n")
+    assert c.load_public(good) == [(c.number_key("12125550100"), ["a.md", "b.md"])]
 
 
 @needs_gs
@@ -160,8 +160,8 @@ def test_an_unknown_binary_is_a_failure():
 
 def test_dial_codes_come_from_the_private_file_and_no_line_is_a_number(tmp_path):
     f = tmp_path / "public-numbers.txt"
-    f.write_text(f"# note\ndial | {CODE} | a code the maintainers must not show\n{c.number_key('12125550000')} | a.md | named\n")
-    assert c.load_dial_codes(f) == [CODE] and c.load_public(f) == [(c.number_key("12125550000"), ["a.md"])]
+    f.write_text(f"# note\ndial | {CODE} | a code the maintainers must not show\n{c.number_key('12125550100')} | a.md | named\n")
+    assert c.load_dial_codes(f) == [CODE] and c.load_public(f) == [(c.number_key("12125550100"), ["a.md"])]
     c.use_dial_codes([])
     assert c.number_hits(f"{CODE}9800000000", "a.md", [])[0] == []
 
