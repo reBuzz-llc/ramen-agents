@@ -28,9 +28,10 @@ token. A local Ollama model is not installed or used unless you add it yourself.
 
 A 429 means a rate limit was reached. Gemini's free tier counts requests a minute, input tokens a minute and requests a
 day, per project rather than per key, and the daily count resets at midnight Pacific time
-([Google's rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)). On Groq, the token limits bind long before
-the request limits. ramen-agents sets a provider that answers 429 aside for a while and asks the next one, so one
-refusal does not stop the agent; [free tiers](free-tiers.html) has each provider's limits.
+([Google's rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)). Groq's free plan lists 100 requests a day and
+200,000 tokens a day on gpt-oss-120b, so either can run out first. ramen-agents sets a provider that answers 429 aside
+for a while and asks the next one, so one refusal does not stop the agent; [free tiers](free-tiers.html) has each
+provider's limits.
 
 ## Can an agent spend money or sign up for something?
 

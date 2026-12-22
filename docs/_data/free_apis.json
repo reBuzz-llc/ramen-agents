@@ -1,6 +1,6 @@
 {
- "reviewed": "2026-12-09",
- "next_review": "2026-12-23",
+ "reviewed": "2026-12-22",
+ "next_review": "2027-01-05",
  "in_use": [
   {
    "slug": "gemini",
@@ -30,7 +30,7 @@
    "name": "Groq",
    "link": "https://console.groq.com/docs/rate-limits",
    "allowance": {
-    "value": "gpt-oss-120b: 1,000 requests a day, 200,000 tokens a day; 30 requests and 8,000 tokens a minute",
+    "value": "gpt-oss-120b: 100 requests a day, 200,000 tokens a day; 10 requests and 8,000 tokens a minute",
     "kind": "stated"
    },
    "recycle": {
@@ -45,8 +45,8 @@
     "value": "not published",
     "kind": "not published"
    },
-   "note": "Token limits bind long before request limits. Groq prints no card statement for the Free plan.",
-   "checked": "2026-11-25"
+   "note": "The free plan's request limit fell from 1,000 a day (read 25 Nov) to 100 a day (read 22 Dec). With large prompts the token limits still bind first. Groq prints no card statement for the Free plan.",
+   "checked": "2026-12-22"
   },
   {
    "slug": "mistral",
@@ -141,19 +141,32 @@
    "checked": "2026-11-25"
   }
  ],
- "not_in_use": [],
+ "not_in_use": [
+  {
+   "slug": "requesty",
+   "name": "Requesty",
+   "link": "https://www.requesty.ai/pricing",
+   "free_allowance": "200 requests a day, on its free models only",
+   "allowance_kind": "stated",
+   "recycle": "daily (exact reset not published)",
+   "request_limit": "",
+   "card": "no card",
+   "public_note": "Requesty's free plan allows 200 requests a day on its free models and states no card is needed. We have not tested it.",
+   "checked": "2026-12-22"
+  }
+ ],
  "left_off": [
   {
    "slug": "aion-labs",
    "name": "Aion Labs",
    "link": "https://aionlabs.ai/pricing",
-   "free_allowance": "A daily credit allowance (size not published) for agent jobs, the API and browser chat",
+   "free_allowance": "20,000 tokens a day",
    "allowance_kind": "stated",
    "recycle": "daily (exact reset not published)",
    "request_limit": "",
    "card": "card needed",
-   "public_note": "Aion Labs lists a free tier with a daily credit allowance, but API access is activated by verifying a payment card (stated as never charged).",
-   "checked": "2026-11-25"
+   "public_note": "Aion Labs lists 20,000 free tokens a day, but it verifies a payment card first (stated as not charged).",
+   "checked": "2026-12-22"
   },
   {
    "slug": "cerebras",
@@ -330,13 +343,13 @@
    "slug": "checkmail1",
    "name": "CheckMail1",
    "link": "https://checkmail1.com",
-   "free_allowance": "100 credits on a new account",
+   "free_allowance": "100 credits, once, on a new account",
    "allowance_kind": "stated",
-   "recycle": "not confirmed",
+   "recycle": "none: a one-time credit",
    "request_limit": "",
    "card": "not stated",
-   "public_note": "CheckMail1 is an email verification API with no company or country named. Its pages disagree on the free allowance (\"100 free verifications every month\" and \"never expire\"), on prices and on how to pay, and its documentation's way of sending the key is rejected by its own API.",
-   "checked": "2026-11-25",
+   "public_note": "CheckMail1 is an email verification API with no company or country named. New accounts get 100 free credits once; after that you buy credits.",
+   "checked": "2026-12-22",
    "left_off": true
   },
   {
