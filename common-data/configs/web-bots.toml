@@ -54,7 +54,7 @@ search_pause_file = "~/bots/common-data/search_pause.json"
 base_url = "https://api.groq.com/openai/v1"
 model = "openai/gpt-oss-120b"
 api_key_file = "~/bots/common-data/keys/groq.key"
-calls_per_day = 900
+calls_per_day = 100    # Groq's free-plan page lists 100 requests a day (read 2026-12-22)
 
 [model.providers.zai]
 # The flash model is list-priced $0; its page does not state whether a card is needed. Our own cap only stops a runaway; a real 429 benches it.
