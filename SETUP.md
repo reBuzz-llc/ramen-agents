@@ -45,9 +45,9 @@ Run it again to change an answer (the current one is the default), or use the da
 ## 4. Watch the first day
 
 On the dashboard each member sits at its desk with a screen showing what it is doing. Within the hour Lead Gen lists
-its first leads on the Leads board (`/boards/leads`). A refused action is the fence working: across our own family
-about 1 in 3 are refused in a week (the Work plan page shows each member's share). Stop a member with its Stop button;
-the others are told and plan around it.
+its first leads on the Leads board (`/boards/leads`). A refused action is the fence working. Across our own family about 1 in 3 were refused in a week of December 2026;
+the Work plan page shows each member's share against our target of under 20%. Stop a member with its Stop button; the
+others are told and plan around it.
 
 `sh scripts/check-setup.sh` (or `python3 scripts/setup-check.py`) says what is still missing, one line each, and where
 to get it.
