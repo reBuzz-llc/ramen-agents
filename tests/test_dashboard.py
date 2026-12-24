@@ -1,11 +1,13 @@
+import argparse
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
 
 import pytest
 
-from explorer.dashboard import DashboardApp, make_server
+from explorer.dashboard import DashboardApp, make_server, own_name
 from explorer.model import FakeModel
 
 from conftest import make_controller
@@ -79,8 +81,8 @@ def test_reads_need_the_token_too_when_not_bound_to_loopback(dashboard):
     with pytest.raises(urllib.error.HTTPError) as err:
         get(base, "/api/notes")
     assert err.value.code == 401
-    status, _ = get(base, "/")  # the page itself still loads; it carries the token for its own calls
-    assert status == 200
+    status, page = get(base, "/")  # the page itself still loads, without the token: it asks for it
+    assert status == 200 and app.token.encode() not in page and b'let token = "" ||' in page and b"__TOKEN__" not in page
     req = urllib.request.Request(base + "/api/notes", headers={"X-Token": app.token})
     with urllib.request.urlopen(req, timeout=5) as resp:
         assert resp.status == 200 and json.loads(resp.read())
@@ -101,6 +103,104 @@ def test_writes_need_the_token_and_a_matching_origin(dashboard, cfg):
     assert status == 200 and not cfg.pause_file.exists()
     status, body = post(base, "/api/control", {"op": "format-disk"}, token=app.token)
     assert status == 400 and "unknown op" in body["error"]
+
+
+READS = ("/", "/api/state", "/api/events?n=5", "/api/notes", "/api/questions", "/api/interests", "/api/journal", "/api/chat",
+         "/screenshot.png", "/nothing")
+
+
+def ask(base: str, path: str, *headers: str, body: str | None = None, method: str = "GET") -> tuple[int, str]:
+    """One request with exactly these header lines."""
+    port = int(base.rsplit(":", 1)[1])
+    lines = [f"{method} {path} HTTP/1.1", *headers, "Connection: close"] + ([f"Content-Length: {len(body)}"] if body else [])
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+        sock.sendall(("\r\n".join([*lines, "", ""]) + (body or "")).encode())
+        head, _, rest = sock.makefile("rb").read().decode("utf-8", "replace").partition("\r\n\r\n")
+    return int(head.split()[1]), head + "\n" + rest
+
+
+def test_every_request_must_carry_this_servers_own_name(dashboard, cfg):
+    app, base = dashboard
+    port = base.rsplit(":", 1)[1]
+    app.cfg.screenshot_dir.mkdir(parents=True, exist_ok=True)
+    (app.cfg.screenshot_dir / "current.png").write_bytes(b"png")
+    own, other = f"Host: 127.0.0.1:{port}", f"Host: other.example:{port}"
+    for path in READS:
+        assert ask(base, path, own)[0] == (404 if path == "/nothing" else 200), path
+        status, text = ask(base, path, other)
+        assert status == 403 and text.endswith('{"error": "forbidden"}') and app.token not in text, path
+    token, origin = f"X-Token: {app.token}", f"Origin: http://other.example:{port}"
+    for path, body in (("/api/control", '{"op": "pause"}'), ("/api/control", '{"op": "stop"}'), ("/api/chat", '{"text": "hello"}')):
+        assert ask(base, path, other, token, origin, body=body, method="POST")[0] == 403
+        assert ask(base, path, other, token, body=body, method="POST")[0] == 403
+    assert ask(base, "/api/control", own, "X-Token: caf\u00e9", body='{"op": "pause"}', method="POST")[0] == 403  # an answer, not a crash
+    assert not cfg.pause_file.exists() and not cfg.stop_file.exists() and get(base, "/api/chat")[1] == []
+    assert ask(base, "/", other, method="OPTIONS")[0] == 403  # whatever the method
+    assert ask(base, "/api/control", own, token, f"Origin: {base}", body='{"op": "pause"}', method="POST")[0] == 200
+    assert cfg.pause_file.exists()
+
+
+def test_one_host_header_and_every_passed_on_name_counts(dashboard):
+    app, base = dashboard
+    port = base.rsplit(":", 1)[1]
+    own = f"Host: 127.0.0.1:{port}"
+    for good in ([own], [f"Host: localhost:{port}"], [f"Host: LOCALHOST:{port}"], [f"Host: [::1]:{port}"], [f"Host: 192.168.1.20:{port}"],
+                 [own, f"X-Forwarded-Host: localhost:{port}"]):
+        assert ask(base, "/api/state", *good)[0] == 200, good
+    for bad in ([], ["Host:"], [own, own], [own, f"Host: other.example:{port}"], ["Host: 127.0.0.1"], [f"Host: 127.0.0.1:{int(port) + 1}"],
+                [f"Host: 127.0.0.1.other.example:{port}"], [f"Host: localhost.other.example:{port}"], [f"Host: office.example:{port}"],
+                [own, f"X-Forwarded-Host: other.example:{port}"], [own, f"X-Forwarded-Host: localhost:{port}, other.example:{port}"],
+                [own, "X-Forwarded-Host:"]):
+        assert ask(base, "/api/state", *bad)[0] == 403, bad
+    app.bound_to = "office.example"  # [dashboard] host, or --host
+    assert ask(base, "/api/state", f"Host: Office.example:{port}")[0] == 200
+    assert ask(base, "/api/state", f"Host: other.example:{port}")[0] == 403
+
+
+def test_own_name():
+    assert own_name("127.0.0.1", 80) and own_name("localhost:8787", 8787) and own_name(" [::1]:8787 ", 8787)
+    for bad in ("", ":8787", "8787", "localhost:8787x", "localhost:", "127.0.0.1:87870", "a b:8787", "::1:8787", "[localhost]:8787"):
+        assert not own_name(bad, 8787), bad
+
+
+def test_our_own_dashboard_still_reaches_a_member(dashboard):
+    """The web dashboard asks http://127.0.0.1:<port> for /api/state and /api/events with Node's fetch, which sends these."""
+    _, base = dashboard
+    sent = (f"Host: {base.removeprefix('http://')}", "accept: */*", "accept-language: *", "sec-fetch-mode: cors", "user-agent: node",
+            "accept-encoding: gzip, deflate")
+    assert ask(base, "/api/state", *sent)[0] == 200 and ask(base, "/api/events?n=200", *sent)[0] == 200
+
+
+def test_no_other_page_can_show_this_one_in_a_frame(dashboard):
+    _, base = dashboard
+    assert "X-Frame-Options: DENY" in ask(base, "/", f"Host: {base.removeprefix('http://')}")[1]
+
+
+def test_bound_to_a_network_the_page_asks_for_the_token_and_the_command_says_where_it_is(cfg, monkeypatch, capsys):
+    from explorer import dashboard as d
+    from explorer.cli import cmd_dashboard
+
+    seen = {}
+
+    class Server:  # listens nowhere: a test must not open a port to the network
+        def __init__(self, address, handler):
+            self.server_address, self.app = address, handler.app
+
+        def serve_forever(self):
+            seen.update(page=self.app.page(), token=self.app.token, file=cfg.dashboard_token_file.read_text(), bound=self.app.bound_to)
+            raise KeyboardInterrupt
+
+        def server_close(self):
+            pass
+
+    monkeypatch.setattr(d, "DashboardServer", Server)
+    assert cmd_dashboard(cfg, argparse.Namespace(host="0.0.0.0", port=8787, open=False)) == 0
+    out = capsys.readouterr().out
+    assert seen["token"] == seen["file"] and seen["token"] not in seen["page"] and seen["token"] not in out
+    assert f"the page asks for the token in {cfg.dashboard_token_file}" in out and seen["bound"] == "0.0.0.0"
+    assert cmd_dashboard(cfg, argparse.Namespace(host=None, port=8787, open=False)) == 0
+    out = capsys.readouterr().out
+    assert seen["token"] in seen["page"] and "token" not in out and seen["bound"] == cfg.dashboard.host
 
 
 def test_chat_replies_and_the_running_agent_sees_owner_messages(dashboard, cfg):

@@ -2,14 +2,17 @@
 
 It reads the same database, log, and screenshot the agent writes. Its only writes are chat messages and
 the PAUSE/STOP flag files, and those require the token the page was served with, so a web page the agent
-happens to visit cannot drive it.
+happens to visit cannot drive it. Every request, whatever it asks for, must also call this server by its own
+name and port (own_name). Bound to a network, the page comes without the token and asks for it.
 """
 from __future__ import annotations
 
 import datetime as dt
+import ipaddress
 import json
 import logging
 import os
+import re
 import secrets
 import socketserver
 import threading
@@ -93,6 +96,9 @@ class _NoLocalModel:
 class DashboardApp:
     """Everything the HTTP handler needs, behind two locks: one for SQLite, one for the model."""
 
+    bound_to = "127.0.0.1"  # the address or name the server listens on; both are set by make_server
+    reads_need_token = False
+
     def __init__(self, cfg: Config, model: Model, logger: logging.Logger | None = None, quiet: Any | None = None):
         self.cfg = cfg
         self.model = model
@@ -125,7 +131,9 @@ class DashboardApp:
     # ---- reads ---------------------------------------------------------------
 
     def page(self) -> str:
-        return self.page_html.replace("__TOKEN__", self.token).replace("__NAME__", self.cfg.agent.name)
+        """The page. It carries the token only on loopback; bound to a network it asks for it."""
+        token = "" if self.reads_need_token else self.token
+        return self.page_html.replace("__TOKEN__", token).replace("__NAME__", self.cfg.agent.name)
 
     def state(self) -> dict[str, Any]:
         cfg = self.cfg
@@ -385,12 +393,44 @@ class DashboardApp:
         return "\n".join(lines) or "- (no team or fleet on record)"
 
 
+_NAME = re.compile(r"(?:\[([0-9A-Fa-f:.]+)\]|([^\s:\[\]]+))(?::([0-9]{1,5}))?")
+
+
+def own_name(value: str, port: int, bound_to: str = "") -> bool:
+    """Does this name, as a request gives it, belong to this server: an IP address, localhost or the name it is
+    bound to, with its own port?"""
+    m = _NAME.fullmatch(value.strip())
+    if m is None or int(m[3] or 80) != port:
+        return False
+    name = (m[1] or m[2]).lower()
+    if name in ("localhost", bound_to.lower()):
+        return True
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
+
+
 class DashboardHandler(BaseHTTPRequestHandler):
     app: DashboardApp  # set on a subclass by make_server
     server_version = "explorer-dashboard/0.1"
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - stdlib signature
         return None  # quiet; the page polls every few seconds
+
+    def parse_request(self) -> bool:
+        """The check before every route and method: one Host header, and it and any X-Forwarded-Host name this server."""
+        if not super().parse_request():
+            return False
+        hosts = self.headers.get_all("Host") or []
+        passed_on = [name for value in self.headers.get_all("X-Forwarded-Host") or [] for name in value.split(",")]
+        port = self.server.server_port
+        if len(hosts) == 1 and all(own_name(name, port, self.app.bound_to) for name in hosts + passed_on):
+            return True
+        self.close_connection = True
+        self._json({"error": "forbidden"}, 403)
+        return False
 
     # ---- helpers -------------------------------------------------------------
 
@@ -400,6 +440,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(body)
 
@@ -408,7 +449,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def _authorized(self) -> bool:
         token = self.headers.get("X-Token") or ""
-        if not secrets.compare_digest(token, self.app.token):
+        if not secrets.compare_digest(token.encode(), self.app.token.encode()):  # bytes: a token may hold any character
             return False
         origin = self.headers.get("Origin")
         if origin:
@@ -438,8 +479,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         app = self.app
         # Bound to loopback, reads are open: only this Mac can reach them. Bound anywhere else, the
-        # notes, journal and chat are the owner's private record, so reads need the token too.
-        if path != "/" and getattr(app, "reads_need_token", False) and not self._authorized():
+        # notes, journal and chat are the owner's private record, so reads need the token too; the page itself
+        # loads without it and asks for it.
+        if path != "/" and app.reads_need_token and not self._authorized():
             self._json({"error": "unauthorized"}, 401)
             return
         try:
@@ -517,5 +559,6 @@ def make_server(app: DashboardApp, host: str, port: int) -> DashboardServer:
     """Bind the server (port 0 picks a free one). Call serve_forever() on the result.
     Off loopback, every read needs the token as well (see do_GET)."""
     app.reads_need_token = host not in LOOPBACK_HOSTS
+    app.bound_to = host
     handler = type("BoundDashboardHandler", (DashboardHandler,), {"app": app})
     return DashboardServer((host, port), handler)

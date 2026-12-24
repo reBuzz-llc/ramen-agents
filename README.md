@@ -54,7 +54,11 @@ through Tailscale.
 
 The page binds to this machine only. Every write (chat, controls) needs a token that is generated
 when the dashboard starts and written to `workspace/dashboard.token`, so a web page the agent visits
-cannot drive it. The agent also refuses to open localhost or private addresses.
+cannot drive it. It answers only to its own name and port: an IP address, `localhost`, or the name set as
+`dashboard.host`. The agent also refuses to open localhost or private addresses.
+
+If you bind it to your network (`dashboard.host` or `--host`), reading needs the token too: the page asks
+for it once, and the command prints which file it is in. Open the page by the machine's IP address.
 
 ## Before going online
 

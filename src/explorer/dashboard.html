@@ -25,6 +25,8 @@
   button:hover { border-color: var(--accent); } button:disabled { opacity: .5; cursor: default; }
   button.danger { color: var(--bad); }
   #banner { display: none; background: var(--bad); color: #fff; padding: 6px 20px; font-size: 13px; }
+  #ask:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 14px 20px; }
+  #ask input { flex: 1 1 240px; max-width: 420px; font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
   main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px 20px; max-width: 1500px; margin: 0 auto; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
@@ -74,6 +76,11 @@
   <button id="btn-stop" class="danger">Stop</button>
 </header>
 <div id="banner"></div>
+<form id="ask" hidden>
+  <label for="ask-input">This page is open to your network, so it needs the token: it is in the file that <code>bot dashboard</code> named when it started.</label>
+  <input id="ask-input" type="password" autocomplete="off" spellcheck="false">
+  <button type="submit">Open</button>
+</form>
 <main>
   <section id="screen">
     <h2>What it sees</h2>
@@ -112,19 +119,22 @@
 </main>
 <script>
 (function () {
-  const TOKEN = "__TOKEN__";
+  // bound to a network the page comes without the token: it is asked for once and kept for this tab
+  let token = "__TOKEN__" || sessionStorage.getItem("token") || "";
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const hhmmss = (ts) => (ts || "").slice(11, 19);
   let lastShot = null, tab = "notes", chatCount = -1;
 
-  async function getJSON(path) {
-    const r = await fetch(path, { cache: "no-store" });
+  async function get(path) {
+    const r = await fetch(path, { cache: "no-store", headers: { "X-Token": token } });
+    if (r.status === 401 && $("ask").hidden) { $("ask").hidden = false; $("ask-input").focus(); }
     if (!r.ok) throw new Error(path + " -> " + r.status);
-    return r.json();
+    return r;
   }
+  const getJSON = async (path) => (await get(path)).json();
   async function postJSON(path, body) {
-    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN }, body: JSON.stringify(body) });
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": token }, body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || (path + " -> " + r.status));
     return data;
@@ -155,9 +165,14 @@
     $("btn-stop").disabled = !s.running || s.flags.includes("STOP");
     if (s.screenshot_at && s.screenshot_at !== lastShot) {
       lastShot = s.screenshot_at;
-      $("shot").src = "/screenshot.png?t=" + encodeURIComponent(s.screenshot_at);
-      $("shot").hidden = false; $("shot-empty").hidden = true;
+      showShot(s.screenshot_at).catch(() => {});
     }
+  }
+  async function showShot(at) {
+    const old = $("shot").src;
+    $("shot").src = URL.createObjectURL(await (await get("/screenshot.png?t=" + encodeURIComponent(at))).blob());
+    if (old) URL.revokeObjectURL(old);
+    $("shot").hidden = false; $("shot-empty").hidden = true;
   }
 
   function renderEvents(events) {
@@ -227,7 +242,7 @@
     try {
       const [s, ev] = await Promise.all([getJSON("/api/state"), getJSON("/api/events?n=80")]);
       renderState(s); renderEvents(ev); banner("");
-    } catch (e) { banner("Dashboard cannot reach its server: " + e.message); }
+    } catch (e) { banner($("ask").hidden ? "Dashboard cannot reach its server: " + e.message : token ? "The server does not take this token." : ""); }
   }
   async function tickChat() { try { renderChat(await getJSON("/api/chat")); } catch (e) {} }
 
@@ -256,8 +271,17 @@
   });
   $("chat-input").addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("chat-form").requestSubmit(); } });
 
-  tick(); tickChat(); renderMemory().catch(() => {});
-  setInterval(tick, 3000); setInterval(tickChat, 5000); setInterval(() => renderMemory().catch(() => {}), 15000);
+  const all = () => { tick(); tickChat(); renderMemory().catch(() => {}); };
+  const every = (ms, f) => setInterval(() => { if ($("ask").hidden) f(); }, ms);
+  $("ask").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    token = $("ask-input").value.trim(); $("ask-input").value = "";
+    sessionStorage.setItem("token", token);
+    $("ask").hidden = true; all();
+  });
+
+  all();
+  every(3000, tick); every(5000, tickChat); every(15000, () => renderMemory().catch(() => {}));
 })();
 </script>
 </body>

@@ -436,7 +436,7 @@ def cmd_journal(cfg: Config, args: argparse.Namespace) -> int:
 
 
 def cmd_dashboard(cfg: Config, args: argparse.Namespace) -> int:
-    from .dashboard import DashboardApp, make_server
+    from .dashboard import LOOPBACK_HOSTS, DashboardApp, make_server
 
     cfg.ensure_dirs()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
@@ -445,10 +445,11 @@ def cmd_dashboard(cfg: Config, args: argparse.Namespace) -> int:
     app = DashboardApp(cfg, model, logger, quiet=QuietDetector(cfg.quiet) if cfg.quiet.enabled else None)
     host = args.host or cfg.dashboard.host
     port = cfg.dashboard.port if args.port is None else args.port
-    if host not in ("127.0.0.1", "localhost", "::1"):
+    on_network = host not in LOOPBACK_HOSTS
+    if on_network:
         logger.warning(
-            "dashboard bound to %s, reachable from other machines: every request, reads included, "
-            "now needs the token in %s", host, cfg.dashboard_token_file,
+            "dashboard bound to %s, reachable from other machines: every request but the page itself, reads "
+            "included, needs the token in %s", host, cfg.dashboard_token_file,
         )
     try:
         server = make_server(app, host, port)
@@ -458,6 +459,8 @@ def cmd_dashboard(cfg: Config, args: argparse.Namespace) -> int:
     app.write_token()
     url = f"http://{host}:{server.server_address[1]}/"
     print(f"dashboard: {url}  (Ctrl+C to stop)")
+    if on_network:
+        print(f"from another machine: open it by this one's IP address; the page asks for the token in {cfg.dashboard_token_file}")
     if args.open:
         import webbrowser
 
