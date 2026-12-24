@@ -171,8 +171,8 @@ The problem: a check-in meant opening every bot's log by hand, and a low day loo
 ## Stopping a bot for good
 
 ```sh
-sh scripts/disable-bot.sh <slug>   # only for a bot with a STOP file
-sh scripts/enable-bot.sh <slug>    # undoes it; the STOP file stays
+sh scripts/disable-bot.sh <slug>
+sh scripts/enable-bot.sh <slug>
 ```
 
 A STOP file stops a bot, but launchd still relaunches it every 30 seconds just to read "STOP file present" and exit.

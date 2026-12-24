@@ -12,11 +12,12 @@ The copy needs Homebrew's Postgres tools: `brew install postgresql@17`.
 
 ## The addresses
 
-Each address is one line, the `postgres://` connection string, in a file only you can read:
+Each address is one line, the `postgres://` connection string, in a file only you can read. `portal-primary.key` is for the
+database the portal uses, `portal-standby.key` for a second free database elsewhere:
 
 ```sh
-printf '%s\n' 'postgresql://...' > ~/bots/common-data/keys/portal-primary.key   # the database the portal uses
-printf '%s\n' 'postgresql://...' > ~/bots/common-data/keys/portal-standby.key   # a second free database elsewhere
+printf '%s\n' 'postgresql://...' > ~/bots/common-data/keys/portal-primary.key
+printf '%s\n' 'postgresql://...' > ~/bots/common-data/keys/portal-standby.key
 chmod 600 ~/bots/common-data/keys/portal-*.key
 ```
 
@@ -25,10 +26,13 @@ address without `-pooler` in the host; on Supabase it is the session pooler on p
 
 ## 1. The nightly standby
 
+The first line checks the tools and both addresses and connects to nothing. The second makes one copy now. The third makes
+one every night at 02:30.
+
 ```sh
-sh ~/bots/scripts/db-standby.sh --dry-run      # checks the tools and both addresses, connects to nothing
-sh ~/bots/scripts/db-standby.sh                # one copy now
-sh ~/bots/scripts/install-launchd.sh db-standby   # every night at 02:30
+sh ~/bots/scripts/db-standby.sh --dry-run
+sh ~/bots/scripts/db-standby.sh
+sh ~/bots/scripts/install-launchd.sh db-standby
 ```
 
 Each copy dumps the primary's tables and restores them into the standby **in one transaction**, then compares every

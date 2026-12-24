@@ -32,9 +32,12 @@ http://127.0.0.1:3000, started at login and restarted if it stops. Logs are in `
 
 ```sh
 cd ~/bots/webapp
-npm run deploy    # after changing the code: build, then restart the service
-npm run bots      # start any bot data servers that are not running (they are not started at login)
+npm run deploy
+npm run bots
 ```
+
+Run the first line after a change to the code: it builds, then restarts the service. The second starts the bot data
+servers that aren't running; they don't start at login.
 
 For development, stop the service first (`launchctl bootout gui/$(id -u)/com.ramen-agents.bot-dashboard`),
 run `npm run dev`, and bootstrap the plist again when done.

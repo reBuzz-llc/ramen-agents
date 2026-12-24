@@ -15,6 +15,7 @@ set -eu
 . "$(dirname "$0")/read-only-guard.sh"     # the copy on the main branch is for reading: stop here
 for arg in "$@"; do
   case "$arg" in
+    \#*) break ;;                           # a comment pasted with the command: zsh hands its words over as options
     -h|--help)
       echo "Usage: sh scripts/setup.sh [--answers <file>] [--no-start]"
       echo "  (no option)        ask a few questions, save the answers, then start the family"
@@ -39,6 +40,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --no-start) START=0 ;;
     --answers) shift; ANSWERS="${1:-}" ;;
+    \#*) break ;;
     *) echo "unknown option: $1"; exit 2 ;;
   esac
   shift

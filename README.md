@@ -64,12 +64,14 @@ On a Mac (macOS only for now):
 
 ```sh
 git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots && cd ~/bots
-sh scripts/install.sh     # everything it needs, checked and installed; safe to run again
-sh scripts/setup.sh       # a few questions and one free model key, then the family starts
+sh scripts/install.sh
+sh scripts/setup.sh
 ```
 
-[SETUP.md](SETUP.md) says what each step does. Working with an AI coding agent? Point it at [AGENTS.md](AGENTS.md).
-Optional: [reach it from your phone](docs/remote-access.md), [a hosted team portal](docs/advanced.md).
+`install.sh` checks and installs everything it needs, and is safe to run again. `setup.sh` asks a few questions and for
+one free model key, then the family starts. [SETUP.md](SETUP.md) says what each step does. Working with an AI coding
+agent? Point it at [AGENTS.md](AGENTS.md). Optional: [reach it from your phone](docs/remote-access.md), [a hosted team
+portal](docs/advanced.md).
 
 ## Updating
 

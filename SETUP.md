@@ -6,11 +6,12 @@ choose (one is enough). macOS only for now: the agents are kept alive by launch 
 ## 1. Clone this branch to `~/bots`
 
 ```sh
-git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots   # the folder must be ~/bots
+git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots
 cd ~/bots
 ```
 
-The clone names the starter `starter`, not `origin`, so nothing of yours can be pushed back into it by accident.
+The folder must be `~/bots`. The clone names the starter `starter`, not `origin`, so nothing of yours can be pushed back
+into it by accident.
 
 ## 2. Install
 
@@ -98,9 +99,16 @@ On a checkout from before `update.sh` existed, run it once from the starter:
 
 ## Removing it
 
+See the list first. This removes nothing:
+
 ```sh
-cd ~/bots && sh scripts/uninstall.sh --dry-run    # the list only
-cd ~/bots && sh scripts/uninstall.sh              # asks for "yes", then once more before the keys
+cd ~/bots && sh scripts/uninstall.sh --dry-run
+```
+
+Then remove it. It asks for "yes", then once more before the keys:
+
+```sh
+cd ~/bots && sh scripts/uninstall.sh
 ```
 
 It stops this Mac's `com.ramen-agents.*` launch agents and removes them, then `~/bots`, `~/Projects/bot`,
