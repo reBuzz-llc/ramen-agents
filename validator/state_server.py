@@ -10,7 +10,8 @@ in the same shapes the framework's `bot dashboard` uses, built from the Validato
     /api/interests  one row per bot with open flags (weight = share of open flags)
     /api/journal    workspace/latest-report.md
 
-Binds 127.0.0.1 only (the webapp reads over loopback). Standard library only; no writes anywhere.
+Binds 127.0.0.1 only (the webapp reads over loopback) and answers only when it is asked by an address or by localhost.
+Standard library only; no writes anywhere.
 Run by launchd (com.ramen-agents.validator-state, KeepAlive) or by hand:
 
     ~/Projects/bot/.venv/bin/python ~/bots/validator/state_server.py [--port 8793]
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import ipaddress
 import json
 import os
 import re
@@ -55,6 +57,20 @@ def _settings() -> dict[str, Any]:
         return {}
     return {"name": (data.get("agent") or {}).get("name", "Validator"), "port": int((data.get("dashboard") or {}).get("port", 8793)),
             **(data.get("validator") or {})}
+
+
+def _own_name(value: str, port: int) -> bool:
+    """Does this name, as a request gives it, belong to this server: an IP address or localhost, with its own port?"""
+    m = re.fullmatch(r"(?:\[([0-9A-Fa-f:.]+)\]|([^\s:\[\]]+))(?::([0-9]{1,5}))?", value.strip())
+    if m is None or int(m[3] or 80) != port:
+        return False
+    if (m[2] or "").lower() == "localhost":
+        return True
+    try:
+        ipaddress.ip_address(m[1] or m[2])
+    except ValueError:
+        return False
+    return True
 
 
 def _iso(ts: float) -> str:
@@ -221,7 +237,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _asked_by_own_name(self) -> bool:
+        hosts = self.headers.get_all("Host") or []
+        passed_on = [n for v in self.headers.get_all("X-Forwarded-Host") or [] for n in v.split(",")]
+        port = self.server.server_address[1]
+        return len(hosts) == 1 and all(_own_name(n, port) for n in hosts + passed_on)
+
     def do_GET(self) -> None:  # noqa: N802
+        if not self._asked_by_own_name():
+            self._json({"error": "forbidden"}, HTTPStatus.FORBIDDEN)
+            return
         u = urlparse(self.path)
         d = self.data
         try:

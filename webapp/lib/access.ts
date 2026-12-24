@@ -3,6 +3,7 @@
 // Tailscale user in `Tailscale-User-Login`.
 //
 // - From this Mac (no forwarding headers, loopback Host): allowed.
+// - Either way both names in the request, Host and X-Forwarded-Host, must be this Mac's own.
 // - Forwarded: allowed only when the Tailscale login is in DASHBOARD_ALLOWED_USERS (comma-separated), or,
 //   when that is unset, when it is the login this Mac itself is signed in with. The Host must be this Mac's
 //   tailnet name (from `tailscale status`) or one listed in DASHBOARD_HOSTS.
@@ -20,7 +21,7 @@ const FAILED_CACHE_MS = 5_000;
 type Tailnet = { hosts: string[]; owner: string | null };
 let cached: { at: number; value: Tailnet } | null = null;
 
-export function hostnameOf(host: string): string {
+function hostnameOf(host: string): string {
   const h = host.trim().toLowerCase();
   if (h.startsWith("[")) return h.slice(0, h.indexOf("]") + 1);
   return h.replace(/:\d+$/, "");
@@ -78,8 +79,12 @@ export function requestHost(headers: Headers): string {
   return (headers.get("x-forwarded-host") ?? headers.get("host") ?? "").split(",")[0].trim();
 }
 
-export async function checkAccess(headers: Headers): Promise<Access> {
-  const host = hostnameOf(requestHost(headers));
+/** The names a request calls this dashboard by: the one passed on, and Host itself. Both count, always. */
+const namesOf = (headers: Headers): string[] => [requestHost(headers), headers.get("host") ?? requestHost(headers)].map(hostnameOf);
+
+export async function checkAccess(headers: Headers, lookup: () => Promise<Tailnet> = tailnet): Promise<Access> {
+  const names = namesOf(headers);
+  const [host] = names;
   const login = (headers.get("tailscale-user-login") ?? "").trim().toLowerCase();
   // Next.js adds X-Forwarded-For/-Host itself, naming this Mac, so only a non-loopback value means another hop.
   const via = (headers.get("x-forwarded-for") ?? "")
@@ -87,14 +92,15 @@ export async function checkAccess(headers: Headers): Promise<Access> {
     .map((ip) => ip.trim().replace(/^::ffff:/, ""))
     .filter(Boolean);
   const remoteHop = via.some((ip) => !LOOPBACK.has(ip) && !LOOPBACK.has(`[${ip}]`));
-  const forwarded = Boolean(login) || remoteHop || !LOOPBACK.has(host);
+  const forwarded = Boolean(login) || remoteHop || names.some((n) => !LOOPBACK.has(n));
 
-  if (!forwarded && LOOPBACK.has(host)) return { ok: true, via: "local" };
+  if (!forwarded) return { ok: true, via: "local" };
 
-  const net = await tailnet();
+  const net = await lookup();
   const hosts = new Set([...list(process.env.DASHBOARD_HOSTS), ...net.hosts]);
-  if (!LOOPBACK.has(host) && !hosts.has(host)) {
-    return { ok: false, status: 403, reason: `This dashboard does not answer to ${host || "an unnamed host"}.` };
+  const strange = names.find((n) => !LOOPBACK.has(n) && !hosts.has(n));
+  if (strange !== undefined) {
+    return { ok: false, status: 403, reason: `This dashboard does not answer to ${strange || "an unnamed host"}.` };
   }
   if (!login) {
     return { ok: false, status: 403, reason: "Open the dashboard from this Mac, or from a device signed in to your tailnet through tailscale serve." };
@@ -107,9 +113,10 @@ export async function checkAccess(headers: Headers): Promise<Access> {
   return { ok: true, via: "tailscale", user: login, host };
 }
 
-/** Hosts a write request may name in Host and Origin: loopback, this Mac's tailnet name, DASHBOARD_HOSTS. */
-export async function isAllowedHost(hostname: string): Promise<boolean> {
-  if (LOOPBACK.has(hostname)) return true;
-  const net = await tailnet();
-  return list(process.env.DASHBOARD_HOSTS).includes(hostname) || net.hosts.includes(hostname);
+/** Does every name in a write request belong here: loopback, this Mac's tailnet name, DASHBOARD_HOSTS? */
+export async function namesAllowed(headers: Headers, lookup: () => Promise<Tailnet> = tailnet): Promise<boolean> {
+  const others = namesOf(headers).filter((n) => !LOOPBACK.has(n));
+  if (!others.length) return true;
+  const hosts = [...list(process.env.DASHBOARD_HOSTS), ...(await lookup()).hosts];
+  return others.every((n) => hosts.includes(n));
 }

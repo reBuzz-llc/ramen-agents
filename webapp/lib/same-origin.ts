@@ -3,11 +3,11 @@
 // cannot reach it; the Origin must be that same host, so no other site open in the browser can post here;
 // and the body must be JSON, which a cross-site form cannot send without a CORS preflight.
 // Who is asking is checked before this, in proxy.ts.
-import { hostnameOf, isAllowedHost, requestHost } from "./access";
+import { namesAllowed, requestHost } from "./access";
 
 export async function sameOrigin(req: Request): Promise<boolean> {
   const host = requestHost(req.headers);
-  if (!host || !(await isAllowedHost(hostnameOf(host)))) return false;
+  if (!host || !(await namesAllowed(req.headers))) return false;
   const origin = (req.headers.get("origin") ?? "").replace(/\/$/, "");
   if (origin !== `http://${host}` && origin !== `https://${host}`) return false;
   const site = req.headers.get("sec-fetch-site");
