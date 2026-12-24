@@ -185,7 +185,7 @@ function ImportCsv({ onDone }: { onDone: (msg: string, added: boolean) => void }
           const f = e.target.files?.[0];
           if (!f) return;
           setBusy(true);
-          const res = await fetch("/api/local-board/import", { method: "POST", body: await f.text() });
+          const res = await fetch("/api/local-board/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ csv: await f.text() }) });
           const b = (await res.json().catch(() => ({}))) as { error?: string; created?: number; filled?: number; keptFilled?: number; skipped?: number; unmatched?: string[]; errors?: string[] };
           setBusy(false);
           e.target.value = "";
