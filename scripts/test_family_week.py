@@ -168,6 +168,18 @@ def test_a_file_of_weeks_that_cannot_be_read_is_left_alone(tmp_path):
     assert [(p["slug"], p["counted_from"], p["counted_to"]) for p in json.loads(weeks.read_text())] == [("2026-11-08", "2026-11-02T00:00:00", "2026-11-09T00:00:00")]
 
 
+def test_a_run_after_sunday_writes_the_week_that_is_over(tmp_path):
+    assert [fw.last_sunday(dt.date(2026, 11, d)).day for d in (8, 9, 14, 15)] == [8, 8, 8, 15]
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "common-data").mkdir()
+    script = shutil.copy(Path(__file__).with_name("family_week.py"), tmp_path / "scripts")
+    monday = ("import datetime as d, runpy, sys\nclass D(d.date):\n    today = classmethod(lambda c: c(2026, 11, 9))\n"
+              f"d.date = D\nsys.argv = ['family_week.py']\nrunpy.run_path({str(script)!r}, run_name='__main__')")
+    r = subprocess.run([sys.executable, "-c", monday], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [p["slug"] for p in json.loads((tmp_path / "common-data/family-weeks.json").read_text())] == ["2026-11-08"]
+
+
 def test_a_missing_source_is_left_out_not_zero(tmp_path):
     post = fw.compose(START, END, {"leads": {"listed": 2, "no_site": 0}, "drafts": None, "roles": None, "refused": [], "drain": {"days": []},
                                    "providers": {"joined": [], "left": []}, "fixes": []}, fw.Masker({}))

@@ -24,7 +24,7 @@ writes neither, says so and exits 1.
 A week is counted from where the week before it was counted to, so nothing that comes in after the job has run is lost or
 counted twice.
 
-    ~/Projects/bot/.venv/bin/python scripts/family_week.py                  # the week ending today (Sunday)
+    ~/Projects/bot/.venv/bin/python scripts/family_week.py                  # the week ending today (Sunday), later the one that ended last Sunday
     ~/Projects/bot/.venv/bin/python scripts/family_week.py --end 2026-11-08 # a given week (Monday to that Sunday)
     ~/Projects/bot/.venv/bin/python scripts/family_week.py --print          # print it, write nothing
 """
@@ -112,6 +112,12 @@ def week_of(end: dt.date) -> tuple[dt.date, dt.date]:
     """Monday to Sunday: the week `end` falls in."""
     start = end - dt.timedelta(days=end.weekday())
     return start, start + dt.timedelta(days=6)
+
+
+def last_sunday(day: dt.date) -> dt.date:
+    """The Sunday that closes the week to write. When the Mac sleeps at Sunday 21:00, launchd starts the missed run as it
+    wakes: on the Monday that wrote the week just begun, and the one that was over got no post."""
+    return day - dt.timedelta(days=(day.weekday() + 1) % 7)
 
 
 def _db(root: Path, slug: str) -> Path:
@@ -382,7 +388,7 @@ def save(post: dict, root: Path = ROOT) -> Path:
 
 
 def main(argv: list[str]) -> int:
-    end = dt.date.fromisoformat(argv[argv.index("--end") + 1]) if "--end" in argv else dt.date.today()
+    end = dt.date.fromisoformat(argv[argv.index("--end") + 1]) if "--end" in argv else last_sunday(dt.date.today())
     start, end = week_of(end)
     try:
         a, b = count_span(start, end, read_posts(), dt.datetime.now())
