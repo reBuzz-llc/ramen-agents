@@ -5,9 +5,12 @@ anywhere except the one free model key you choose. Notion is gone from every bra
 
 ```sh
 git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots && cd ~/bots
-sh scripts/install.sh     # everything it needs, checked and installed; safe to run again
-sh scripts/setup.sh       # a few questions and one free model key, then the family starts
+sh scripts/install.sh
+sh scripts/setup.sh
 ```
+
+`install.sh` checks and installs everything it needs, and is safe to run again. `setup.sh` asks a few questions and for
+one free model key, then the family starts.
 
 ## What's new
 
