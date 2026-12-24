@@ -19,7 +19,10 @@ common-data/team.json, everything in common-data/configs/family-week.toml (copy 
 your people, any other words), and every email address, phone number and web address.
 
 What it writes: common-data/family-weeks.json (newest first, one entry per week; a week already there is replaced) and
-common-data/family-weeks/<Sunday>.md, the same post in Markdown.
+common-data/family-weeks/<Sunday>.md, the same post in Markdown. When family-weeks.json is there but cannot be read, it
+writes neither, says so and exits 1.
+A week is counted from where the week before it was counted to, so nothing that comes in after the job has run is lost or
+counted twice.
 
     ~/Projects/bot/.venv/bin/python scripts/family_week.py                  # the week ending today (Sunday)
     ~/Projects/bot/.venv/bin/python scripts/family_week.py --end 2026-11-08 # a given week (Monday to that Sunday)
@@ -40,6 +43,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent  # this repository (the fleet branch, normally ~/bots)
 WEB_BOTS = "common-data/configs/web-bots.toml"
+WEEKS = "common-data/family-weeks.json"
 
 
 # ---- masking ------------------------------------------------------------------------------------------------------------
@@ -128,33 +132,54 @@ def _rows(db: Path, sql: str, args: tuple) -> list[tuple] | None:
         return None
 
 
-def _span(start: dt.date, end: dt.date) -> tuple[str, str]:
-    return start.isoformat(), (end + dt.timedelta(days=1)).isoformat()
+def _midnight(day: dt.date) -> dt.datetime:
+    return dt.datetime.combine(day, dt.time())
 
 
-def leads(root: Path, start: dt.date, end: dt.date) -> dict | None:
-    a, b = _span(start, end)
-    rows = _rows(_db(root, "lead-gen"), "SELECT coalesce(json_extract(payload, '$.website'), '') FROM actions WHERE action_type = 'lead' AND verdict = 'allowed' AND ts >= ? AND ts < ?", (a, b))
+def _ts(at: dt.datetime) -> str:
+    return at.isoformat(timespec="seconds")  # as the actions tables write it
+
+
+def _counted_to(post: dict) -> dt.datetime:
+    """Where a post's count ended. A post from before this was kept ends at the minute it was written, or with its week
+    when it was written later."""
+    if post.get("counted_to"):
+        return dt.datetime.fromisoformat(post["counted_to"])
+    week_end = _midnight(dt.date.fromisoformat(post["to"]) + dt.timedelta(days=1))
+    return min(dt.datetime.fromisoformat(post["generated_at"]), week_end) if post.get("generated_at") else week_end
+
+
+def count_span(start: dt.date, end: dt.date, posts: list[dict], now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
+    """What this week's post counts: from the last count to this one. The job runs before its Sunday is over, so counting
+    from Monday 00:00 would leave that evening out of every post. With no post for the week before, it begins on its
+    Monday; a week counted again later ends where the next one began."""
+    by_end = {p["to"]: p for p in posts}
+    before = by_end.get((start - dt.timedelta(days=1)).isoformat())
+    after = by_end.get((end + dt.timedelta(days=7)).isoformat()) or {}
+    b = dt.datetime.fromisoformat(after["counted_from"]) if after.get("counted_from") else min(now, _midnight(end + dt.timedelta(days=1)))
+    return min(_counted_to(before) if before else _midnight(start), b), b
+
+
+def leads(root: Path, a: dt.datetime, b: dt.datetime) -> dict | None:
+    rows = _rows(_db(root, "lead-gen"), "SELECT coalesce(json_extract(payload, '$.website'), '') FROM actions WHERE action_type = 'lead' AND verdict = 'allowed' AND ts >= ? AND ts < ?", (_ts(a), _ts(b)))
     if rows is None:
         return None
     return {"listed": len(rows), "no_site": sum(1 for (w,) in rows if str(w).strip().lower() in {"", "none", "null", "-"})}
 
 
-def drafts(root: Path, start: dt.date, end: dt.date) -> dict | None:
-    a, b = _span(start, end)
+def drafts(root: Path, a: dt.datetime, b: dt.datetime) -> dict | None:
     q = ("SELECT COUNT(DISTINCT json_extract(payload, '$.name')) FROM actions WHERE action_type = 'update_lead' AND verdict = 'allowed' "
          "AND ts >= ? AND ts < ? AND coalesce(json_extract(payload, '$.{c}'), '') != '' AND lower(json_extract(payload, '$.{c}')) NOT LIKE 'skip:%'")
     db = _db(root, "outreach-writer")
-    email, wa = _rows(db, q.format(c="draft_email"), (a, b)), _rows(db, q.format(c="draft_whatsapp"), (a, b))
+    email, wa = _rows(db, q.format(c="draft_email"), (_ts(a), _ts(b))), _rows(db, q.format(c="draft_whatsapp"), (_ts(a), _ts(b)))
     if email is None:
         return None
     return {"emails": int(email[0][0] or 0), "whatsapp": int(wa[0][0] or 0) if wa else 0}
 
 
-def roles(root: Path, start: dt.date, end: dt.date) -> Counter | None:
-    a, b = _span(start, end)
+def roles(root: Path, a: dt.datetime, b: dt.datetime) -> Counter | None:
     rows = _rows(_db(root, "lead-enricher"), "SELECT json_extract(payload, '$.name'), json_extract(payload, '$.contact_role') FROM actions WHERE action_type = 'update_lead' "
-                 "AND verdict = 'allowed' AND ts >= ? AND ts < ? AND coalesce(json_extract(payload, '$.contact_role'), '') != ''", (a, b))
+                 "AND verdict = 'allowed' AND ts >= ? AND ts < ? AND coalesce(json_extract(payload, '$.contact_role'), '') != ''", (_ts(a), _ts(b)))
     if rows is None:
         return None
     last: dict[str, str] = {}
@@ -177,13 +202,13 @@ def members(root: Path = ROOT) -> list[tuple[str, str]]:
     return out
 
 
-def refused(root: Path, start: dt.date, end: dt.date) -> list[dict]:
+def refused(root: Path, a: dt.datetime, b: dt.datetime) -> list[dict]:
+    """Each agent's refused share in the span, and in the same span a week earlier."""
     out = []
     for slug, name in members(root):
         weeks = []
-        for s, e in ((start, end), (start - dt.timedelta(days=7), end - dt.timedelta(days=7))):
-            a, b = _span(s, e)
-            r = _rows(_db(root, slug), "SELECT COUNT(*), SUM(verdict LIKE 'rejected%') FROM actions WHERE ts >= ? AND ts < ?", (a, b)) or [(0, 0)]
+        for back in (dt.timedelta(0), dt.timedelta(days=7)):
+            r = _rows(_db(root, slug), "SELECT COUNT(*), SUM(verdict LIKE 'rejected%') FROM actions WHERE ts >= ? AND ts < ?", (_ts(a - back), _ts(b - back))) or [(0, 0)]
             n, bad = int(r[0][0] or 0), int(r[0][1] or 0)
             weeks.append((n, round(100 * bad / n) if n else None))
         if weeks[0][0] or weeks[1][0]:
@@ -191,13 +216,15 @@ def refused(root: Path, start: dt.date, end: dt.date) -> list[dict]:
     return out
 
 
-def drain(shared: Path, start: dt.date, end: dt.date) -> dict:
+def drain(shared: Path, a: dt.datetime, b: dt.datetime) -> dict:
+    """Model calls are kept per day, so they are counted on whole days: the day of the last count up to the day before
+    this one, whose own numbers are not complete yet."""
     days = _json(shared / "usage-history.json", {}).get("days") or {}
     calls: Counter = Counter()
     tokens: Counter = Counter()
     measured = []
     for day, v in sorted(days.items()):
-        if start.isoformat() <= day <= end.isoformat():
+        if a.date().isoformat() <= day < b.date().isoformat():
             measured.append(day)
             for host, h in (v.get("hosts") or {}).items():
                 calls[host] += int(h.get("calls") or 0)
@@ -219,8 +246,9 @@ def chain_of(text: str) -> list[str]:
         return []
 
 
-def providers(root: Path, start: dt.date) -> dict:
-    rev = _git(["log", "-1", f"--before={start.isoformat()}T00:00", "--format=%H", "--", WEB_BOTS], root).strip()
+def providers(root: Path, a: dt.datetime) -> dict:
+    """The chain at the last count against now."""
+    rev = _git(["log", "-1", f"--before={_ts(a)}", "--format=%H", "--", WEB_BOTS], root).strip()
     before = chain_of(_git(["show", f"{rev}:{WEB_BOTS}"], root)) if rev else []
     try:
         now = chain_of((root / WEB_BOTS).read_text(encoding="utf-8"))
@@ -242,8 +270,9 @@ def plain(subject: str) -> str:
     return s[0].upper() + s[1:] if s else s
 
 
-def broke_and_fixed(root: Path, start: dt.date, end: dt.date, limit: int = 8) -> list[str]:
-    log = _git(["log", f"--since={start.isoformat()}T00:00", f"--until={(end + dt.timedelta(days=1)).isoformat()}T00:00", "--format=%s"], root)
+def broke_and_fixed(root: Path, a: dt.datetime, b: dt.datetime, limit: int = 8) -> list[str]:
+    until = b - dt.timedelta(seconds=1)  # git counts the second it is given too, and that one is the next week's
+    log = _git(["log", f"--since={_ts(a)}", f"--until={_ts(until)}", "--format=%s"], root)
     out: list[str] = []
     for line in log.splitlines():
         if not FIXES.search(line) or line.startswith("Merge "):
@@ -321,15 +350,27 @@ def markdown(post: dict) -> str:
     return "\n".join(out + ["— the family", ""])
 
 
-def gather(start: dt.date, end: dt.date, root: Path = ROOT) -> dict:
-    return {"leads": leads(root, start, end), "drafts": drafts(root, start, end), "roles": roles(root, start, end),
-            "refused": refused(root, start, end), "drain": drain(root / "common-data/shared-state", start, end),
-            "providers": providers(root, start), "fixes": broke_and_fixed(root, start, end)}
+def gather(a: dt.datetime, b: dt.datetime, root: Path = ROOT) -> dict:
+    return {"leads": leads(root, a, b), "drafts": drafts(root, a, b), "roles": roles(root, a, b),
+            "refused": refused(root, a, b), "drain": drain(root / "common-data/shared-state", a, b),
+            "providers": providers(root, a), "fixes": broke_and_fixed(root, a, b)}
+
+
+def read_posts(root: Path = ROOT) -> list[dict]:
+    """Every week written so far; [] only when there is no file yet. One that cannot be read raises: taken as empty, the
+    next save would leave this week alone in it."""
+    try:
+        posts = json.loads((root / WEEKS).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    if not isinstance(posts, list) or not all(isinstance(p, dict) and isinstance(p.get("to"), str) for p in posts):
+        raise ValueError("it is not a list of weeks")
+    return posts
 
 
 def save(post: dict, root: Path = ROOT) -> Path:
-    out = root / "common-data" / "family-weeks.json"
-    posts = [p for p in _json(out, []) if p.get("slug") != post["slug"]] + [post]
+    out = root / WEEKS
+    posts = [p for p in read_posts(root) if p.get("slug") != post["slug"]] + [post]
     posts.sort(key=lambda p: p["to"], reverse=True)
     tmp = out.with_suffix(".tmp")
     tmp.write_text(json.dumps(posts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -343,7 +384,12 @@ def save(post: dict, root: Path = ROOT) -> Path:
 def main(argv: list[str]) -> int:
     end = dt.date.fromisoformat(argv[argv.index("--end") + 1]) if "--end" in argv else dt.date.today()
     start, end = week_of(end)
-    post = compose(start, end, gather(start, end), Masker(mask_terms()))
+    try:
+        a, b = count_span(start, end, read_posts(), dt.datetime.now())
+    except (OSError, ValueError, TypeError) as exc:
+        print(f"family week {start} to {end}: not written, because {WEEKS} could not be read ({exc}). Nothing was changed: repair that file or move it away, then run this again.")
+        return 1
+    post = {**compose(start, end, gather(a, b), Masker(mask_terms())), "counted_from": _ts(a), "counted_to": _ts(b)}
     if "--print" in argv:
         print(markdown(post))
         return 0
