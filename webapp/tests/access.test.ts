@@ -1,6 +1,7 @@
 // Run: npm test. Who may open the dashboard. Made-up names; Tailscale is never asked here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 // @ts-expect-error TS5097 -- the extension lets Node's own test runner load it
 import { checkAccess, namesAllowed } from "../lib/access.ts";
 
@@ -47,4 +48,9 @@ test("a write asks the same of both names", async () => {
   assert.equal(await ok({ host: TAIL, "x-forwarded-host": TAIL }), true);
   assert.equal(await ok({ host: OTHER, "x-forwarded-host": PORT }), false);
   assert.equal(await ok({ host: PORT, "x-forwarded-host": OTHER }), false);
+});
+
+test("every answer says that only the dashboard itself may show it in a frame", () => {
+  const config = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
+  assert.match(config, /async headers\(\) \{\s*return \[\{ source: "\/:path\*", headers: \[\{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" \}\] \}\];/);
 });
