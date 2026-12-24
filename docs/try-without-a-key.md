@@ -12,11 +12,13 @@ heuristic model and reads a bundled set of eight local pages.
 ```sh
 git clone -b engine https://github.com/reBuzz-llc/ramen-agents ramen-engine
 cd ramen-engine
-python3 -m venv .venv && . .venv/bin/activate   # keeps the install inside this folder
-pip install -e .            # or: uv pip install -e .
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e .
 bot new "My Explorer" --fake --dir ./demo-fleet
 bot --config ./demo-fleet/my-explorer/config.toml demo
 ```
+
+The third line keeps the install inside this folder. With uv, `uv pip install -e .` works too.
 
 `bot demo` runs one research session in about a second and prints every step, then the journal entry the agent wrote.
 Two steps show the fence: at step 6 the agent tries a login page and the policy refuses it, because agents never log

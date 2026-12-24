@@ -43,11 +43,13 @@ bundled set of eight local pages.
 ```sh
 git clone -b engine https://github.com/reBuzz-llc/ramen-agents ramen-engine
 cd ramen-engine
-python3 -m venv .venv && . .venv/bin/activate   # keeps the install inside this folder
-pip install -e .            # or: uv pip install -e .
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e .
 bot new "My Explorer" --fake --dir ./demo-fleet
 bot --config ./demo-fleet/my-explorer/config.toml demo
 ```
+
+The third line keeps the install inside this folder. With uv, `uv pip install -e .` works too.
 
 `bot demo` runs one research session in about a second and prints every step: a search, the pages it follows, the
 notes it takes, the summary, then its journal entry. Two steps show the fence at work. At step 6 the agent tries a
@@ -139,15 +141,16 @@ On a Mac (macOS only for now; the agents are kept alive by launch agents), three
 
 ```sh
 git clone -b fleet -o starter https://github.com/reBuzz-llc/ramen-agents ~/bots && cd ~/bots
-sh scripts/install.sh     # checks what it needs and installs what is missing; safe to run again
-sh scripts/setup.sh       # a few questions and one free model key, then the family starts
+sh scripts/install.sh
+sh scripts/setup.sh
 ```
 
 `install.sh` checks or installs, one line per step, the Xcode command line tools and Homebrew (it stops and prints the
-command when one is missing), Python 3.11+ and Node.js 22.12 or newer, the engine (cloned to `~/Projects/bot`), keyless search
-(SearXNG) and the dashboard. It never asks for a key and never signs in to anything. If a step needs you, it stops and
-prints the command to run. The demo above is tested on macOS and Linux on every change to the engine. A full install on a
-brand-new Mac is not tested yet, so [tell us](https://github.com/reBuzz-llc/ramen-agents/issues) if a step fails.
+command when one is missing), Python 3.11+ and Node.js 22.12 or newer, the engine (cloned to `~/Projects/bot`), keyless
+search (SearXNG) and the dashboard. It never asks for a key and never signs in to anything. If a step needs you, it
+stops and prints the command to run. It is safe to run again. The demo above is tested on macOS and Linux on every
+change to the engine. A full install on a brand-new Mac is not tested yet, so [tell
+us](https://github.com/reBuzz-llc/ramen-agents/issues) if a step fails.
 
 `setup.sh` asks who you are and who you sell to (your company, what you sell, who buys it, where), keeps the answers in
 `common-data/local/family.toml` (out of git, so updates never touch them), helps you add one free model key with
