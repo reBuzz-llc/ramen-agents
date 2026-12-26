@@ -206,6 +206,36 @@ def test_script_runs_the_demo_and_installs_only_once(tmp_path: Path):
     assert not (tmp_path / "home").exists()  # nothing under ~
 
 
+def test_the_lines_to_paste_hold_in_a_folder_with_a_space_or_an_apostrophe(tmp_path: Path):
+    """They are pasted into a shell: `rm -rf /Users/jo/my agents/ramen-engine/.venv` removed the person's own folder "my"."""
+    home = tmp_path / "home"
+    parent = home / "my agents of Jo's"
+    parent.mkdir(parents=True)
+    repo = _clone(parent)
+    own = home / "my"      # what the line without quotes would hit
+    own.mkdir()
+    (own / "letter.txt").write_text("mine")
+    env = {"PATH": f"{_bin(tmp_path, 'python3')}:/usr/bin:/bin", "HOME": str(home), "STUB_LOG": str(tmp_path / "calls.log")}
+
+    def sh(line: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["/bin/sh", "-c", line], cwd=home, env=env, capture_output=True, text=True, timeout=60)
+
+    first = subprocess.run(["/bin/sh", str(repo / "scripts" / "demo.sh")], cwd=home, env=env, capture_output=True, text=True, timeout=60)
+    assert first.returncode == 0, first.stderr
+    again = next(line for line in first.stdout.splitlines() if line.startswith("Run it again: ")).removeprefix("Run it again: ")
+    assert "summarize -> allowed" in sh(again).stdout
+    remove = next(line for line in first.stdout.splitlines() if line.startswith("Remove what it installed: "))
+    assert (repo / ".venv").exists()
+    assert sh(remove.removeprefix("Remove what it installed: ").split(" (and the folder")[0]).returncode == 0
+    assert not (repo / ".venv").exists() and (repo / "scripts" / "demo.sh").exists()
+    assert (own / "letter.txt").read_text() == "mine"
+
+
+def test_every_line_to_paste_names_the_folder_in_quotes():
+    said = [line for line in SCRIPT.read_text().splitlines() if "then run: sh " in line or line.startswith("say \"R")]
+    assert len(said) == 6 and all("$quoted/" in line and "$here/" not in line for line in said)
+
+
 def test_script_has_no_sudo_curl_or_profile_edit():
     text = "\n".join(line for line in SCRIPT.read_text().splitlines() if not line.lstrip().startswith("#"))
     code = "\n".join(line.split('stop "')[0] for line in text.splitlines())  # the hints may name sudo; the code not
